@@ -408,20 +408,9 @@
                                 <p class="text-[11px] text-slate-500">Código del Establecimiento: <strong class="text-navy-900">09-07-0005-45</strong> • Toca A1–A10 para ver la actividad</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-                                <button type="button" onclick="openNewCourseSheetModal()" class="px-2.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-xs font-bold flex items-center gap-1">
-                                    <i data-lucide="file-plus-2" class="w-3.5 h-3.5 text-amber-300"></i> Nuevo Cuadro
-                                </button>
-                                <button type="button" onclick="openActivitiesConfigModal()" class="px-2.5 py-2 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold flex items-center gap-1">
-                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-crimson-600"></i> Actividades
-                                </button>
-                                <button type="button" onclick="sendGradebookToGuide()" class="px-2.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1">
-                                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Enviar al Guía
-                                </button>
-                                <button type="button" onclick="exportGradesToExcel()" class="px-2.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1">
-                                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i> Excel Cotejo
-                                </button>
-                                <button type="button" onclick="exportReportCardsToExcel()" class="px-2.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1">
-                                    <i data-lucide="id-card" class="w-3.5 h-3.5"></i> Tarjetas Calificación
+                                <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300"></i>
+                                    <span>Opciones</span>
                                 </button>
                             </div>
                         </div>
@@ -450,9 +439,9 @@
                                 <span>Tot: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
                             </div>
                         </div>
-                        <!-- Bandeja de cuadros enviados al maestro guía de este grado -->
-                        <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
+                        <!-- Bandeja de cuadros enviados al maestro guía de este grado + botón de tarjetas -->
+                        <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
                                     <i data-lucide="inbox" class="w-4 h-4 text-crimson-600"></i>
                                     Cuadros Enviados por Docentes en este Grado
@@ -460,6 +449,12 @@
                                 <span id="receivedGradebooksCount" class="text-[11px] font-bold bg-navy-900 text-white px-2 py-0.5 rounded-full">0</span>
                             </div>
                             <div id="receivedGradebooksList" class="space-y-1.5"></div>
+                            <div class="pt-1 border-t border-slate-200 flex justify-end">
+                                <button type="button" onclick="exportReportCardsToExcel()" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="id-card" class="w-4 h-4"></i>
+                                    <span>Tarjetas Calificación</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
@@ -477,6 +472,39 @@
                 <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
+    </div>
+
+    <!-- Recuadro de opciones agrupadas en Punteos -->
+    <div id="gradesOptionsModal" onclick="if(event.target === this) closeGradesOptionsModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                    <h3 class="font-bold text-navy-900 text-base">Opciones de Punteos</h3>
+                    <p class="text-[11px] text-slate-500">Selecciona una acción para este cuadro.</p>
+                </div>
+                <button type="button" onclick="closeGradesOptionsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+                <button type="button" onclick="closeGradesOptionsModal(); openNewCourseSheetModal();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-300 shrink-0"></i>
+                    <span>Nuevo Cuadro</span>
+                </button>
+                <button type="button" onclick="closeGradesOptionsModal(); openActivitiesConfigModal();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-crimson-600 shrink-0"></i>
+                    <span>Actividades</span>
+                </button>
+                <button type="button" onclick="closeGradesOptionsModal(); sendGradebookToGuide();" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="send" class="w-4 h-4 text-white shrink-0"></i>
+                    <span>Enviar al Guía</span>
+                </button>
+                <button type="button" onclick="closeGradesOptionsModal(); exportGradesToExcel();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <span>Excel Cotejo</span>
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- Recuadro al tocar A1 - A10 para mostrar actividad registrada -->
@@ -908,6 +936,15 @@
             'Educación Física'
         ];
 
+        window.openGradesOptionsModal = () => {
+            document.getElementById('gradesOptionsModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeGradesOptionsModal = () => {
+            document.getElementById('gradesOptionsModal').classList.add('hidden');
+        };
+
         function normalizeUnitName(rawUnit) {
             if (!rawUnit) return 'Primera Unidad';
             const u = String(rawUnit).trim();
@@ -1291,31 +1328,27 @@
                 sheetSelector.value = activeSheetId;
             }
 
-            // Panel de cuadros recibidos en este grado (visible al guía o si hay cuadros recibidos)
+            // Panel de cuadros recibidos en este grado + botón Tarjetas Calificación
             const receivedPanel = document.getElementById('receivedGradebooksPanel');
             const receivedList = document.getElementById('receivedGradebooksList');
             const receivedCount = document.getElementById('receivedGradebooksCount');
             const items = receivedGradebooksByClass[cls.id] || [];
             if (receivedPanel && receivedList && receivedCount) {
-                if (isCurrentUserGuide(cls) || items.length > 0) {
-                    receivedPanel.classList.remove('hidden');
-                    receivedCount.textContent = items.length;
-                    receivedList.innerHTML = items.length === 0
-                        ? '<p class="text-[11px] text-slate-500">Aún no se han recibido cuadros enviados de otros cursos en este grado.</p>'
-                        : items.map(it => `
-                            <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs">
-                                <div class="min-w-0">
-                                    <span class="font-bold text-navy-900">${it.courseName}</span>
-                                    <span class="text-slate-500">• Enviado por <strong>${it.senderName}</strong></span>
-                                </div>
-                                <button type="button" onclick="loadReceivedGradebookIntoEditor('${it.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
-                                    Cargar Cuadro
-                                </button>
+                receivedPanel.classList.remove('hidden');
+                receivedCount.textContent = items.length;
+                receivedList.innerHTML = items.length === 0
+                    ? '<p class="text-[11px] text-slate-500">Aún no se han recibido cuadros enviados de otros cursos en este grado.</p>'
+                    : items.map(it => `
+                        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs">
+                            <div class="min-w-0">
+                                <span class="font-bold text-navy-900">${it.courseName}</span>
+                                <span class="text-slate-500">• Enviado por <strong>${it.senderName}</strong></span>
                             </div>
-                        `).join('');
-                } else {
-                    receivedPanel.classList.add('hidden');
-                }
+                            <button type="button" onclick="loadReceivedGradebookIntoEditor('${it.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
+                                Cargar Cuadro
+                            </button>
+                        </div>
+                    `).join('');
             }
 
             const gb = getOrCreateClassGradebook(cls.id);
@@ -1574,29 +1607,32 @@
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
 
-        // Genera tarjetas de calificaciones con diseño igual al modelo adjunto (con foto y promedio total)
+        // Genera tarjetas de calificaciones usando el mismo encabezado de asistencia (encabezado1.png + barra de título)
         window.exportReportCardsToExcel = async () => {
             const cls = getActiveClass();
             if (!cls) return;
             ensureClassSheetsStructure(cls.id);
             const sheetsObj = myGradebooksByClass[cls.id].sheets;
             const receivedList = receivedGradebooksByClass[cls.id] || [];
-
-            // Combinar cursos propios y cuadros recibidos para buscar notas por área y unidad
             const allCourseSources = Object.values(sheetsObj).concat(receivedList);
 
-            let logoBuffer = null;
-            let logoExt = 'png';
-            for (const fname of ['logoineb.png', 'logoineb-icon.png']) {
-                try {
-                    const resp = await fetch(fname);
-                    if (resp.ok) {
-                        logoBuffer = await resp.arrayBuffer();
-                        logoExt = fname.endsWith('.jpg') ? 'jpeg' : 'png';
-                        break;
-                    }
-                } catch (_) {}
-            }
+            let headerAsset = null;
+            try {
+                const resp = await fetch('encabezado1.png');
+                if (resp.ok) {
+                    const buffer = await resp.arrayBuffer();
+                    const blob = new Blob([buffer], { type: 'image/png' });
+                    const imgUrl = URL.createObjectURL(blob);
+                    const dims = await new Promise((resolve) => {
+                        const img = new Image();
+                        img.onload = () => resolve({ width: img.naturalWidth || 900, height: img.naturalHeight || 110 });
+                        img.onerror = () => resolve({ width: 900, height: 110 });
+                        img.src = imgUrl;
+                    });
+                    URL.revokeObjectURL(imgUrl);
+                    headerAsset = { buffer, dims };
+                }
+            } catch (_) {}
 
             const workbook = new ExcelJS.Workbook();
             const guideNameUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
@@ -1615,7 +1651,6 @@
                 const sheet = workbook.addWorksheet(rawSheetTitle);
                 sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
 
-                // Columnas A..H: A=No. en área, B=Logo/Foto, C=ÁREAS, D=1ra, E=2da, F=3ra, G=4ta, H=Promedios Finales
                 sheet.columns = [
                     { width: 5 },
                     { width: 12 },
@@ -1627,65 +1662,49 @@
                     { width: 15 }
                 ];
 
-                // Encabezado superior azul marino (#0A1E40) y franja roja izquierda (#C8102E)
-                for (let r = 1; r <= 4; r++) {
-                    sheet.getRow(r).height = 18;
-                    for (let c = 1; c <= 8; c++) {
-                        const cell = sheet.getCell(r, c);
-                        cell.fill = {
-                            type: 'pattern',
-                            pattern: 'solid',
-                            fgColor: { argb: (c <= 2 && r <= 3) ? 'FFC8102E' : 'FF0A1E40' }
-                        };
-                    }
+                if (headerAsset) {
+                    const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: 'png' });
+                    const totalSheetWidthPx = Math.round(sheet.columns.reduce((sum, col) => sum + ((col.width || 10) * 7.2), 0));
+                    const targetHeight = Math.round((headerAsset.dims.height / headerAsset.dims.width) * totalSheetWidthPx);
+                    sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: totalSheetWidthPx, height: targetHeight } });
+                    const perRowHeight = Math.max(16, Math.round((targetHeight / 4) * 0.75));
+                    for (let r = 1; r <= 4; r++) sheet.getRow(r).height = perRowHeight;
+                } else {
+                    for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 18;
                 }
 
-                sheet.mergeCells('C1:H1');
-                sheet.getCell('C1').value = 'Instituto Nacional de Educación Básica';
-                sheet.getCell('C1').font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
-                sheet.getCell('C1').alignment = { horizontal: 'center', vertical: 'middle' };
+                // Fila 5: misma barra de título usada en el reporte de asistencia
+                sheet.mergeCells('A5:H5');
+                const titleCell = sheet.getCell('A5');
+                titleCell.value = 'TARJETA DE CALIFICACIONES 2026';
+                titleCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+                titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
+                sheet.getRow(5).height = 26;
 
-                sheet.mergeCells('C2:H2');
-                sheet.getCell('C2').value = 'INEB';
-                sheet.getCell('C2').font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' } };
-                sheet.getCell('C2').alignment = { horizontal: 'center', vertical: 'middle' };
-
-                sheet.mergeCells('A4:H4');
-                sheet.getCell('A4').value = 'TARJETA DE CALIFICACIONES 2026';
-                sheet.getCell('A4').font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
-                sheet.getCell('A4').alignment = { horizontal: 'center', vertical: 'middle' };
-                for (let c = 1; c <= 8; c++) {
-                    sheet.getCell(4, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-                }
-
-                if (logoBuffer) {
-                    const logoId = workbook.addImage({ buffer: logoBuffer, extension: logoExt });
-                    sheet.addImage(logoId, { tl: { col: 1.15, row: 0.15 }, ext: { width: 52, height: 52 } });
-                }
-
-                // Fila 5: Estudiante | Clave | Grado
-                sheet.mergeCells('A5:C5');
-                sheet.getCell('A5').value = `Estudiante: ${String(st.name || '').toUpperCase()}`;
-                sheet.mergeCells('D5:E5');
-                sheet.getCell('D5').value = `Clave: ${st.id}`;
-                sheet.mergeCells('F5:H5');
-                sheet.getCell('F5').value = `Grado: ${gradeUpper}`;
-                sheet.getRow(5).height = 20;
-
-                // Fila 6: Docente Guía | Código | Sección
+                // Fila 6: Estudiante | Clave | Grado
                 sheet.mergeCells('A6:C6');
-                sheet.getCell('A6').value = `Docente Guía: ${guideNameUpper}`;
+                sheet.getCell('A6').value = `Estudiante: ${String(st.name || '').toUpperCase()}`;
                 sheet.mergeCells('D6:E6');
-                sheet.getCell('D6').value = `Codigo: ${(st.studentCode || '—').toUpperCase()}`;
+                sheet.getCell('D6').value = `Clave: ${st.id}`;
                 sheet.mergeCells('F6:H6');
-                sheet.getCell('F6').value = `Sección: "${sectionClean}"`;
+                sheet.getCell('F6').value = `Grado: ${gradeUpper}`;
                 sheet.getRow(6).height = 20;
 
-                for (let r = 5; r <= 6; r++) {
+                // Fila 7: Docente Guía | Código | Sección
+                sheet.mergeCells('A7:C7');
+                sheet.getCell('A7').value = `Docente Guía: ${guideNameUpper}`;
+                sheet.mergeCells('D7:E7');
+                sheet.getCell('D7').value = `Codigo: ${(st.studentCode || '—').toUpperCase()}`;
+                sheet.mergeCells('F7:H7');
+                sheet.getCell('F7').value = `Sección: "${sectionClean}"`;
+                sheet.getRow(7).height = 20;
+
+                for (let r = 6; r <= 7; r++) {
                     for (let c = 1; c <= 8; c++) {
                         const cell = sheet.getCell(r, c);
                         cell.font = { bold: true, size: 9, color: { argb: 'FF0A1E40' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
                         cell.alignment = {
                             horizontal: c <= 3 ? 'left' : 'center',
                             vertical: 'middle'
@@ -1694,26 +1713,26 @@
                     }
                 }
 
-                // Fila 7: Cabecera de tabla de áreas y unidades
-                sheet.mergeCells('A7:C7');
-                sheet.getCell('A7').value = 'AREAS';
-                sheet.getCell('D7').value = 'Primera\nUnidad';
-                sheet.getCell('E7').value = 'Segunda\nUnidad';
-                sheet.getCell('F7').value = 'Tercera\nUnidad';
-                sheet.getCell('G7').value = 'Cuarta Unidad';
-                sheet.getCell('H7').value = 'Promedios\nFinales';
-                sheet.getRow(7).height = 28;
+                // Fila 8: Cabecera de tabla de áreas y unidades
+                sheet.mergeCells('A8:C8');
+                sheet.getCell('A8').value = 'AREAS';
+                sheet.getCell('D8').value = 'Primera\nUnidad';
+                sheet.getCell('E8').value = 'Segunda\nUnidad';
+                sheet.getCell('F8').value = 'Tercera\nUnidad';
+                sheet.getCell('G8').value = 'Cuarta Unidad';
+                sheet.getCell('H8').value = 'Promedios\nFinales';
+                sheet.getRow(8).height = 28;
 
                 for (let c = 1; c <= 8; c++) {
-                    const cell = sheet.getCell(7, c);
+                    const cell = sheet.getCell(8, c);
                     cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
                     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
                     cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle', wrapText: true };
                     cell.border = thinBorder;
                 }
 
-                // Filas 8..17: 10 Áreas
-                const startRow = 8;
+                // Filas 9..18: 10 Áreas
+                const startRow = 9;
                 CNB_AREAS.forEach((areaName, aIdx) => {
                     const rNum = startRow + aIdx;
                     const row = sheet.getRow(rNum);
@@ -1739,7 +1758,6 @@
                         row.getCell(4 + uIdx).value = uv === '' ? '' : Number(uv);
                     });
 
-                    // Promedio Final de cada área usando AVERAGE sobre las unidades con nota
                     row.getCell(8).value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),0),"")` };
 
                     for (let c = 1; c <= 8; c++) {
@@ -1757,13 +1775,13 @@
                     }
                 });
 
-                // Fila 18: TOTAL DE PROMEDIOS
+                // Fila 19: TOTAL DE PROMEDIOS
                 const totRowNum = startRow + CNB_AREAS.length;
                 sheet.mergeCells(`A${totRowNum}:C${totRowNum}`);
                 sheet.getCell(`A${totRowNum}`).value = 'TOTAL DE PROMEDIOS.';
                 sheet.getRow(totRowNum).height = 22;
 
-                ['D', 'E', 'F', 'G', 'H'].forEach((colLet, idx) => {
+                ['D', 'E', 'F', 'G', 'H'].forEach((colLet) => {
                     const cell = sheet.getCell(`${colLet}${totRowNum}`);
                     cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${startRow}:${colLet}${totRowNum - 1}),0),"")` };
                 });
@@ -1776,7 +1794,6 @@
                     cell.border = thinBorder;
                 }
 
-                // Adjuntar fotografía del estudiante al lado derecho de la tarjeta si existe
                 if (st.photo && st.photo.startsWith('data:image/')) {
                     try {
                         const base64Part = st.photo.split(',')[1];
@@ -1786,7 +1803,7 @@
                         const bytes = new Uint8Array(len);
                         for (let b = 0; b < len; b++) bytes[b] = binaryStr.charCodeAt(b);
                         const photoId = workbook.addImage({ buffer: bytes.buffer, extension: isPng ? 'png' : 'jpeg' });
-                        sheet.addImage(photoId, { tl: { col: 8.4, row: 4 }, ext: { width: 92, height: 112 } });
+                        sheet.addImage(photoId, { tl: { col: 8.4, row: 5 }, ext: { width: 92, height: 112 } });
                     } catch (_) {}
                 }
             });
