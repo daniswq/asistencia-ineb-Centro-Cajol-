@@ -121,6 +121,22 @@
         body #view-grades input[type="number"]::-webkit-inner-spin-button,
         body #view-grades input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         body #view-grades input[type="number"] { -moz-appearance: textfield; }
+        .grades-action-scroll {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 8px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            padding-bottom: 2px;
+        }
+        .grades-action-scroll > button {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
         body .fixed.inset-0.z-50:not(#loadingOverlay) { backdrop-filter: blur(3px); }
         body .fixed.inset-0.z-50 .border-crimson-600.border-t-4,
         body .fixed.inset-0.z-50 .border-t-8.border-crimson-600 { border-top-color: var(--brass); }
@@ -401,19 +417,19 @@
                 </section>
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
-                        <div id="gradesSubjectBanner" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
-                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <div id="gradesSubjectBanner" class="border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
+                            <div class="grades-action-scroll">
                                 <button type="button" onclick="openMyCoursesPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
-                                    <i data-lucide="book-open" class="w-4 h-4 text-sky-300"></i>
+                                    <i data-lucide="book-open" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <span>Mis Cursos</span>
                                     <span id="myCoursesCountBadge" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
                                 <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
-                                    <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300"></i>
+                                    <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300 shrink-0"></i>
                                     <span>Opciones</span>
                                 </button>
                                 <button type="button" onclick="toggleReceivedGradebooksPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
-                                    <i data-lucide="inbox" class="w-4 h-4 text-emerald-300"></i>
+                                    <i data-lucide="inbox" class="w-4 h-4 text-emerald-300 shrink-0"></i>
                                     <span>Cuadro cursos</span>
                                     <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
@@ -1007,17 +1023,18 @@
             activeSheetId = sheetKey;
             myGradebooksByClass[cls.id].activeSheetId = sheetKey;
             renderGradesUI();
+            scheduleSaveGradebook();
         };
 
         window.deleteCourseFromMyCourses = async (sheetKey) => {
             const cls = getActiveClass();
-            if (!cls) return;
+            if (!cls || !currentUser) return;
             ensureClassSheetsStructure(cls.id);
             const sheetsObj = myGradebooksByClass[cls.id].sheets;
             const targetSheet = sheetsObj[sheetKey];
             if (!targetSheet) return;
             const label = (targetSheet.courseName || '').trim() || 'este curso';
-            if (!confirm(`¿Seguro que deseas borrar el curso "${label}"?`)) return;
+            if (!confirm(`¿Seguro que deseas borrar el curso "${label}" de la base de datos?`)) return;
             delete sheetsObj[sheetKey];
             const remainingKeys = Object.keys(sheetsObj);
             if (remainingKeys.length === 0) {
@@ -1027,8 +1044,20 @@
                 activeSheetId = remainingKeys[0];
             }
             myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
+            if (loadedReadOnlyItem && loadedReadOnlyItem.sheetId === sheetKey && loadedReadOnlyItem.senderUid === currentUser.uid) {
+                loadedReadOnlyItem = null;
+            }
             renderGradesUI();
-            await window.saveCurrentGradebookToCloud(true);
+            const saved = await window.saveCurrentGradebookToCloud(false);
+            const targetDocId = cls._docId || cls.id;
+            const safeSheetId = String(sheetKey || 'sheet_default').replace(/[\/\\]+/g, '_');
+            const payloadId = `${currentUser.uid}_${safeSheetId}`;
+            try {
+                await deleteDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId));
+                await loadReceivedGradebooksForClass(cls);
+                renderGradesUI();
+            } catch (_) {}
+            if (saved) showToast(`Curso "${label}" eliminado de la base de datos.`, 'success');
         };
 
         window.toggleSentItemMenu = (itemId, event) => {
@@ -1164,7 +1193,7 @@
                     name: shownName,
                     email: currentUser.email || '',
                     gradebooksByClass: myGradebooksByClass
-                }, { merge: true });
+                });
                 if (notify) showToast('Punteos guardados en la nube.', 'success');
                 return true;
             } catch (err) {
@@ -1213,7 +1242,7 @@
 
         window.deleteCurrentCourseSheet = async () => {
             const cls = getActiveClass();
-            if (!cls) return;
+            if (!cls || !currentUser) return;
             if (loadedReadOnlyItem) {
                 showToast('Estás viendo un cuadro en solo lectura. Usa "Eliminar" en la lista de cuadros enviados si deseas eliminarlo.', 'error');
                 return;
@@ -1222,9 +1251,10 @@
             const sheetsObj = myGradebooksByClass[cls.id].sheets;
             const currentSheet = sheetsObj[activeSheetId];
             const sheetLabel = (currentSheet && currentSheet.courseName) ? currentSheet.courseName : 'este cuadro';
-            if (!confirm(`¿Seguro que deseas borrar el cuadro "${sheetLabel}"?`)) return;
+            if (!confirm(`¿Seguro que deseas borrar el cuadro "${sheetLabel}" de la base de datos?`)) return;
 
-            delete sheetsObj[activeSheetId];
+            const deletedSheetId = activeSheetId;
+            delete sheetsObj[deletedSheetId];
             const remainingKeys = Object.keys(sheetsObj);
             if (remainingKeys.length === 0) {
                 sheetsObj.sheet_default = { id: 'sheet_default', courseName: '', units: {} };
@@ -1234,7 +1264,15 @@
             }
             myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
             renderGradesUI();
-            await window.saveCurrentGradebookToCloud(true);
+            const saved = await window.saveCurrentGradebookToCloud(false);
+            const targetDocId = cls._docId || cls.id;
+            const safeSheetId = String(deletedSheetId || 'sheet_default').replace(/[\/\\]+/g, '_');
+            try {
+                await deleteDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", `${currentUser.uid}_${safeSheetId}`));
+                await loadReceivedGradebooksForClass(cls);
+                renderGradesUI();
+            } catch (_) {}
+            if (saved) showToast(`Curso "${sheetLabel}" eliminado de la base de datos.`, 'success');
         };
 
         window.handleGradebookSheetChange = () => {
@@ -1246,6 +1284,7 @@
             ensureClassSheetsStructure(cls.id);
             myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
             renderGradesUI();
+            scheduleSaveGradebook();
         };
 
         window.handleGradebookUnitChange = () => {
@@ -1399,9 +1438,20 @@
                 if (loadedReadOnlyItem && loadedReadOnlyItem.id === payloadId) {
                     loadedReadOnlyItem = null;
                 }
+                if (currentUser && item.senderUid === currentUser.uid && item.sheetId) {
+                    ensureClassSheetsStructure(cls.id);
+                    const sheetsObj = myGradebooksByClass[cls.id].sheets;
+                    if (sheetsObj[item.sheetId]) {
+                        delete sheetsObj[item.sheetId];
+                        const rem = Object.keys(sheetsObj);
+                        if (rem.length === 0) sheetsObj.sheet_default = { id: 'sheet_default', courseName: '', units: {} };
+                        activeSheetId = myGradebooksByClass[cls.id].activeSheetId = rem[0] || 'sheet_default';
+                        await window.saveCurrentGradebookToCloud(false);
+                    }
+                }
                 await loadReceivedGradebooksForClass(cls);
                 renderGradesUI();
-                showToast('Cuadro enviado eliminado.', 'success');
+                showToast('Cuadro eliminado de la base de datos.', 'success');
             } catch (err) {
                 showToast('No se pudo eliminar: ' + (err.code || err.message), 'error');
             }
@@ -2839,6 +2889,7 @@
             if (!cls) return;
             ensureClassSheetsStructure(cls.id);
             activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
+            renderGradesUI();
             loadReceivedGradebooksForClass(cls).then(() => renderGradesUI());
             const title = `${cls.grade} (${cls.section})`;
             document.getElementById('scannerClassTitle').textContent = title;
