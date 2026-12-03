@@ -399,7 +399,6 @@
                         </table>
                     </div>
                 </section>
-                <!-- SECCIÓN 4: LISTA DE COTEJO / CUADROS POR CURSO / ENVÍO A GUÍA / TARJETAS -->
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
@@ -439,7 +438,6 @@
                                 <span>Tot: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
                             </div>
                         </div>
-                        <!-- Bandeja de cuadros enviados al maestro guía de este grado + botón de tarjetas -->
                         <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
@@ -474,7 +472,6 @@
         </footer>
     </div>
 
-    <!-- Recuadro de opciones agrupadas en Punteos -->
     <div id="gradesOptionsModal" onclick="if(event.target === this) closeGradesOptionsModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -507,7 +504,6 @@
         </div>
     </div>
 
-    <!-- Recuadro al tocar A1 - A10 para mostrar actividad registrada -->
     <div id="activityDetailModal" onclick="if(event.target === this) closeActivityDetailModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3">
             <div class="flex items-start justify-between gap-2">
@@ -531,7 +527,6 @@
         </div>
     </div>
 
-    <!-- Recuadro para crear otro cuadro (curso) en el mismo grado -->
     <div id="newCourseSheetModal" onclick="if(event.target === this) closeNewCourseSheetModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <form onsubmit="createNewCourseSheet(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -552,7 +547,6 @@
         </form>
     </div>
 
-    <!-- Recuadro emergente para configurar actividades de zona y evaluación final -->
     <div id="activitiesConfigModal" onclick="if(event.target === this) closeActivitiesConfigModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <form onsubmit="saveActivitiesConfig(event)" class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -580,7 +574,6 @@
         </form>
     </div>
 
-    <!-- Recuadro emergente para registrar un nuevo alumno -->
     <div id="registerStudentModal" onclick="if(event.target === this) closeRegisterStudentModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -671,7 +664,6 @@
         </div>
     </div>
 
-    <!-- Recuadro de información del alumno, encargados, salud y contacto -->
     <div id="guardianInfoModal" onclick="if(event.target === this) closeGuardianInfoModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-2">
@@ -1133,96 +1125,68 @@
         };
 
         window.sendGradebookToGuide = async () => {
-    const cls = getActiveClass();
-    if (!cls || !currentUser) {
-        showToast('Selecciona un grado y verifica tu sesión.', 'error');
-        return;
-    }
-
-    try {
-        await window.saveCurrentGradebookToCloud(false);
-    } catch (_) {
-        // Continúa intentando enviar al guía aunque falle el respaldo en docentes
-    }
-
-    const gb = getOrCreateClassGradebook(cls.id);
-    const courseTitle = (gb.courseName || '').trim();
-    if (!courseTitle) {
-        showToast('Escribe el nombre del Área / Curso antes de enviar al guía.', 'error');
-        return;
-    }
-
-    const senderName = (
-        document.getElementById('currentTeacherName')?.textContent?.trim() ||
-        currentUser.displayName ||
-        currentUser.email ||
-        'Docente'
-    ).trim();
-
-    const targetDocId = cls._docId || cls.id;
-    const safeSheetId = String(activeSheetId || 'sheet_default').replace(/[\/\\]+/g, '_');
-    const payloadId = `${currentUser.uid}_${safeSheetId}`;
-
-    const cleanUnits = {};
-    Object.keys(gb.units || {}).forEach((uKey) => {
-        const uData = gb.units[uKey] || {};
-        cleanUnits[uKey] = {
-            activities: Array.isArray(uData.activities) ? uData.activities : [],
-            examMax: Number(uData.examMax) || 30,
-            scores: uData.scores && typeof uData.scores === 'object' ? uData.scores : {}
-        };
-    });
-
-    try {
-        await setDoc(
-            doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId),
-            {
-                id: payloadId,
-                sheetId: activeSheetId,
-                classId: cls.id,
-                grade: cls.grade || '',
-                section: cls.section || '',
-                courseName: courseTitle,
-                senderUid: currentUser.uid,
-                senderName,
-                updatedAt: new Date().toISOString(),
-                units: cleanUnits
-            },
-            { merge: true }
-        );
-
-        await loadReceivedGradebooksForClass(cls);
-        renderGradesUI();
-        showToast(`Cuadro "${courseTitle}" enviado al maestro guía (${cls.guideName || 'Guía'}).`, 'success');
-    } catch (err) {
-        console.error('Error sendGradebookToGuide:', err);
-        showToast(`No se pudo enviar (${err.code || 'error'}): ${err.message}`, 'error');
-    }
-};
+            const cls = getActiveClass();
+            if (!cls || !currentUser) {
+                showToast('Selecciona un grado y verifica tu sesión.', 'error');
+                return;
+            }
             try {
-                await setDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId), {
-                    id: payloadId,
-                    sheetId: activeSheetId,
-                    classId: cls.id,
-                    grade: cls.grade,
-                    section: cls.section,
-                    courseName: courseTitle,
-                    senderUid: currentUser.uid,
-                    senderName,
-                    updatedAt: new Date().toISOString(),
-                    units: cleanUnits
-                }, { merge: true });
+                await window.saveCurrentGradebookToCloud(false);
+            } catch (_) {}
+            const gb = getOrCreateClassGradebook(cls.id);
+            const courseTitle = (gb.courseName || '').trim();
+            if (!courseTitle) {
+                showToast('Escribe el nombre del Área / Curso antes de enviar al guía.', 'error');
+                return;
+            }
+            const senderName = (
+                document.getElementById('currentTeacherName')?.textContent?.trim() ||
+                currentUser.displayName ||
+                currentUser.email ||
+                'Docente'
+            ).trim();
+            const targetDocId = cls._docId || cls.id;
+            const safeSheetId = String(activeSheetId || 'sheet_default').replace(/[\/\\]+/g, '_');
+            const payloadId = `${currentUser.uid}_${safeSheetId}`;
+            const cleanUnits = {};
+            Object.keys(gb.units || {}).forEach((uKey) => {
+                const uData = gb.units[uKey] || {};
+                cleanUnits[uKey] = {
+                    activities: Array.isArray(uData.activities) ? uData.activities : [],
+                    examMax: Number(uData.examMax) || 30,
+                    scores: uData.scores && typeof uData.scores === 'object' ? uData.scores : {}
+                };
+            });
+            try {
+                await setDoc(
+                    doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId),
+                    {
+                        id: payloadId,
+                        sheetId: activeSheetId,
+                        classId: cls.id,
+                        grade: cls.grade || '',
+                        section: cls.section || '',
+                        courseName: courseTitle,
+                        senderUid: currentUser.uid,
+                        senderName,
+                        updatedAt: new Date().toISOString(),
+                        units: cleanUnits
+                    },
+                    { merge: true }
+                );
                 await loadReceivedGradebooksForClass(cls);
                 renderGradesUI();
-                showToast(`Cuadro "${courseTitle}" enviado al maestro guía (${cls.guideName}).`, 'success');
+                showToast(`Cuadro "${courseTitle}" enviado al maestro guía (${cls.guideName || 'Guía'}).`, 'success');
             } catch (err) {
-                showToast('No se pudo enviar el cuadro: ' + (err.code || err.message), 'error');
+                console.error('Error sendGradebookToGuide:', err);
+                showToast(`No se pudo enviar (${err.code || 'error'}): ${err.message}`, 'error');
             }
         };
 
         async function loadReceivedGradebooksForClass(cls) {
             if (!cls) return;
             const targetDocId = cls._docId || cls.id;
+            if (!targetDocId) return;
             try {
                 const snap = await getDocs(collection(db, "aulas_catalogo", targetDocId, "cuadros_enviados"));
                 const items = [];
@@ -1377,7 +1341,6 @@
                 sheetSelector.value = activeSheetId;
             }
 
-            // Panel de cuadros recibidos en este grado + botón Tarjetas Calificación
             const receivedPanel = document.getElementById('receivedGradebooksPanel');
             const receivedList = document.getElementById('receivedGradebooksList');
             const receivedCount = document.getElementById('receivedGradebooksCount');
@@ -1656,7 +1619,6 @@
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
 
-        // Genera tarjetas de calificaciones usando el mismo encabezado de asistencia (encabezado1.png + barra de título)
         window.exportReportCardsToExcel = async () => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1722,7 +1684,6 @@
                     for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 18;
                 }
 
-                // Fila 5: misma barra de título usada en el reporte de asistencia
                 sheet.mergeCells('A5:H5');
                 const titleCell = sheet.getCell('A5');
                 titleCell.value = 'TARJETA DE CALIFICACIONES 2026';
@@ -1731,7 +1692,6 @@
                 titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
                 sheet.getRow(5).height = 26;
 
-                // Fila 6: Estudiante | Clave | Grado
                 sheet.mergeCells('A6:C6');
                 sheet.getCell('A6').value = `Estudiante: ${String(st.name || '').toUpperCase()}`;
                 sheet.mergeCells('D6:E6');
@@ -1740,7 +1700,6 @@
                 sheet.getCell('F6').value = `Grado: ${gradeUpper}`;
                 sheet.getRow(6).height = 20;
 
-                // Fila 7: Docente Guía | Código | Sección
                 sheet.mergeCells('A7:C7');
                 sheet.getCell('A7').value = `Docente Guía: ${guideNameUpper}`;
                 sheet.mergeCells('D7:E7');
@@ -1762,7 +1721,6 @@
                     }
                 }
 
-                // Fila 8: Cabecera de tabla de áreas y unidades
                 sheet.mergeCells('A8:C8');
                 sheet.getCell('A8').value = 'AREAS';
                 sheet.getCell('D8').value = 'Primera\nUnidad';
@@ -1780,7 +1738,6 @@
                     cell.border = thinBorder;
                 }
 
-                // Filas 9..18: 10 Áreas
                 const startRow = 9;
                 CNB_AREAS.forEach((areaName, aIdx) => {
                     const rNum = startRow + aIdx;
@@ -1824,7 +1781,6 @@
                     }
                 });
 
-                // Fila 19: TOTAL DE PROMEDIOS
                 const totRowNum = startRow + CNB_AREAS.length;
                 sheet.mergeCells(`A${totRowNum}:C${totRowNum}`);
                 sheet.getCell(`A${totRowNum}`).value = 'TOTAL DE PROMEDIOS.';
@@ -2270,16 +2226,23 @@
         };
         window.logoutTeacher = async () => { stopAttendanceCamera(); stopRegCamera(); window.stopVoiceAttendance(); await signOut(auth); };
         onAuthStateChanged(auth, async (user) => {
-            document.getElementById('loadingOverlay').classList.add('hidden');
             if (user) {
                 currentUser = user;
                 document.getElementById('currentTeacherName').textContent = user.displayName || user.email;
                 document.getElementById('authScreen').classList.add('hidden');
                 document.getElementById('appContainer').classList.remove('hidden');
-                await loadSharedCatalogAndPrivateAttendance();
-                await loadFaceApiModels();
+                try {
+                    await loadSharedCatalogAndPrivateAttendance();
+                } catch (err) {
+                    console.error('Error carga inicial:', err);
+                    showToast('Carga parcial por red o permisos.', 'error');
+                } finally {
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                }
+                loadFaceApiModels().catch(() => {});
             } else {
                 currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; selectedReportStudentId = null; selectedGradeStudentId = null;
+                document.getElementById('loadingOverlay').classList.add('hidden');
                 document.getElementById('appContainer').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
             }
@@ -2345,7 +2308,7 @@
             try {
                 const catalogSnap = await getDocs(collection(db, "aulas_catalogo"));
                 for (const docSnap of catalogSnap.docs) {
-                    const data = docSnap.data();
+                    const data = docSnap.data() || {};
                     const classId = data.id || docSnap.id;
                     const studentsMap = new Map();
                     (data.students || []).forEach((s, idx) => {
@@ -2394,61 +2357,12 @@
                 const teacherRef = doc(db, "docentes", currentUser.uid);
                 const teacherSnap = await getDoc(teacherRef);
                 if (teacherSnap.exists()) {
-                    const tData = teacherSnap.data();
+                    const tData = teacherSnap.data() || {};
                     if (tData.name && document.getElementById('currentTeacherName')) {
                         document.getElementById('currentTeacherName').textContent = tData.name;
                     }
                     myAttendanceByClass = tData.attendanceByClass || {};
                     myGradebooksByClass = tData.gradebooksByClass || {};
-                    if (Array.isArray(tData.classes) && tData.classes.length > 0) {
-                        let recoveredAny = false;
-                        for (const legacyCls of tData.classes) {
-                            const existing = loadedClasses.find(c => c.id === legacyCls.id || (c.grade === legacyCls.grade && c.section === legacyCls.section));
-                            const legacyStudents = (legacyCls.students || []).map((s, idx) => mapStudentRecord(s, idx));
-                            if (!existing) {
-                                const migratedClass = {
-                                    id: legacyCls.id,
-                                    grade: legacyCls.grade,
-                                    section: legacyCls.section,
-                                    guideUid: currentUser.uid,
-                                    guideName: currentUser.displayName || currentUser.email || 'Docente Guía',
-                                    students: legacyStudents
-                                };
-                                await saveClassCatalogToCloud(migratedClass);
-                                loadedClasses.push(migratedClass);
-                                recoveredAny = true;
-                            } else if (legacyStudents.length > 0) {
-                                let classUpdated = false;
-                                legacyStudents.forEach((legSt, idx) => {
-                                    const curIdx = existing.students.findIndex(st => String(st.id).trim() === String(legSt.id).trim());
-                                    if (curIdx === -1) {
-                                        existing.students.push(legSt);
-                                        classUpdated = true;
-                                    } else {
-                                        const before = existing.students[curIdx];
-                                        const merged = mergeStudentSources(before, legSt, idx);
-                                        if ((!extractStudentName(before) && extractStudentName(merged)) ||
-                                            ((!before.photo || before.photo === 'logoineb.png') && merged.photo !== 'logoineb.png') ||
-                                            ((!before.descriptor || before.descriptor.length === 0) && merged.descriptor.length > 0)) {
-                                            existing.students[curIdx] = merged;
-                                            classUpdated = true;
-                                        }
-                                    }
-                                });
-                                if (classUpdated) {
-                                    await saveClassCatalogToCloud(existing);
-                                    recoveredAny = true;
-                                }
-                            }
-                            if (legacyCls.attendance && !myAttendanceByClass[legacyCls.id]) {
-                                myAttendanceByClass[legacyCls.id] = legacyCls.attendance;
-                            }
-                        }
-                        if (recoveredAny) {
-                            showToast('Se recuperaron los nombres y fotos de tus alumnos.', 'success');
-                        }
-                        await setDoc(teacherRef, { name: tData.name || currentUser.displayName || '', email: currentUser.email || '', attendanceByClass: myAttendanceByClass, gradebooksByClass: myGradebooksByClass, classesMigrated: true }, { merge: true });
-                    }
                 } else {
                     myAttendanceByClass = {};
                     myGradebooksByClass = {};
@@ -2459,7 +2373,6 @@
             }
             if (debugErrors.length > 0) {
                 console.error("Errores Firestore:", debugErrors);
-                showToast('Aviso nube: ' + debugErrors[0], 'error');
             }
             loadedClasses.sort((a, b) => `${a.grade} ${a.section}`.localeCompare(`${b.grade} ${b.section}`));
             catalogClasses = loadedClasses;
@@ -2534,23 +2447,6 @@
                 await batch.commit();
                 return true;
             } catch (err) { showToast('Error al guardar orden en Firestore: ' + (err.code || err.message), 'error'); return false; }
-        }
-        async function saveClassCatalogToCloud(cls) {
-            if (!currentUser || !cls) return false;
-            try {
-                const metaOk = await saveClassMetaToCloud(cls);
-                if (!metaOk) return false;
-                const targetClassDocId = cls._docId || cls.id;
-                const batch = writeBatch(db);
-                (cls.students || []).forEach((s, idx) => {
-                    const safeStudentDocId = sanitizeFirestoreDocId(s.id);
-                    if (safeStudentDocId) {
-                        batch.set(doc(db, "aulas_catalogo", targetClassDocId, "alumnos", safeStudentDocId), serializeStudentDoc(s, idx));
-                    }
-                });
-                await batch.commit();
-                return true;
-            } catch (err) { showToast('Error al guardar en Firestore: ' + (err.code || err.message), 'error'); return false; }
         }
         async function saveMyPrivateAttendanceToCloud() {
             if (!currentUser) return false;
@@ -2650,22 +2546,6 @@
                 }
                 if (myAttendanceByClass[deletedId]) delete myAttendanceByClass[deletedId];
                 if (myGradebooksByClass[deletedId]) delete myGradebooksByClass[deletedId];
-                if (currentUser) {
-                    const teacherRef = doc(db, "docentes", currentUser.uid);
-                    const teacherSnap = await getDoc(teacherRef);
-                    if (teacherSnap.exists()) {
-                        const tData = teacherSnap.data();
-                        const cleanedLegacy = Array.isArray(tData.classes)
-                            ? tData.classes.filter(c => c.id !== deletedId && !(c.grade === cls.grade && c.section === cls.section))
-                            : [];
-                        await setDoc(teacherRef, {
-                            classes: cleanedLegacy,
-                            attendanceByClass: myAttendanceByClass,
-                            gradebooksByClass: myGradebooksByClass,
-                            classesMigrated: true
-                        }, { merge: true });
-                    }
-                }
                 catalogClasses = catalogClasses.filter(c => c.id !== deletedId);
                 activeClassId = null;
                 renderClassSelector();
