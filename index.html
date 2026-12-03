@@ -117,9 +117,9 @@
         body #registeredStudentsList > div:hover { border-color: #C3CBDA; box-shadow: 0 2px 10px -6px rgba(11,31,63,.3); }
         body #registeredStudentsList img { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
         body .student-action-menu { box-shadow: 0 18px 36px -12px rgba(11,31,63,.35); }
-        /* Tabla de reporte */
-        body #view-report table { border-collapse: separate; border-spacing: 0; }
-        body #view-report thead { background: var(--navy); }
+        /* Tabla de reporte y cotejo */
+        body #view-report table, body #view-grades table { border-collapse: separate; border-spacing: 0; }
+        body #view-report thead, body #view-grades thead { background: var(--navy); }
         body #view-report thead th {
             text-transform: none; font-size: 12px; font-weight: 600; letter-spacing: .03em;
             border-bottom: 3px solid var(--brass); padding-top: 12px; padding-bottom: 12px;
@@ -129,6 +129,10 @@
         body #view-report tbody tr.row-selected-sky td { border-bottom-color: #7DD3FC; }
         body #view-report tbody td { border-bottom: 1px solid #EDF0F5; }
         body #view-report tbody td .rounded-full { letter-spacing: .04em; font-weight: 700; }
+        body #view-grades tbody tr.row-selected-sky { background-color: #E0F2FE !important; }
+        body #view-grades input[type="number"]::-webkit-inner-spin-button,
+        body #view-grades input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        body #view-grades input[type="number"] { -moz-appearance: textfield; }
         /* Modales */
         body .fixed.inset-0.z-50:not(#loadingOverlay) { backdrop-filter: blur(3px); }
         body .fixed.inset-0.z-50 .border-crimson-600.border-t-4,
@@ -160,7 +164,7 @@
   <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
 </div>
                 <h1 class="font-extrabold text-navy-900 text-xl tracking-wide">INEB CENTRO CAJOLÁ</h1>
-                <p class="text-xs text-slate-500 font-medium">Aula Virtual • Control de Asistencia Facial</p>
+                <p class="text-xs text-slate-500 font-medium">Aula Virtual • Control de Asistencia y Punteos</p>
             </div>
             <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
                 <button type="button" id="btnShowLogin" onclick="toggleAuthMode('login')" class="py-2 rounded-lg bg-white text-navy-900 shadow-xs transition-all">Iniciar Sesión</button>
@@ -182,7 +186,7 @@
             <form id="registerForm" onsubmit="handleRegisterTeacher(event)" class="hidden space-y-3.5">
                 <div>
                     <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Docente</label>
-                    <input type="text" id="regTeacherName" required placeholder="Ej. Prof. Nelson Danilo Pérez  Díaz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
+                    <input type="text" id="regTeacherName" required placeholder="Ej. Prof. Nelson Danilo Pérez Díaz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-navy-900 mb-1">Correo Electrónico</label>
@@ -254,18 +258,22 @@
                 </div>
             </div>
             <nav class="bg-white border-b border-slate-200 w-full">
-                <div class="max-w-5xl mx-auto px-1.5 sm:px-4 grid grid-cols-3 gap-1">
-                    <button onclick="switchTab('scanner')" id="tab-scanner" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[11px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0">
+                <div class="max-w-5xl mx-auto px-1.5 sm:px-4 grid grid-cols-4 gap-1">
+                    <button onclick="switchTab('scanner')" id="tab-scanner" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0">
                         <i data-lucide="camera" class="w-4 h-4 text-crimson-600 shrink-0"></i>
                         <span class="truncate">1. Escáner</span>
                     </button>
-                    <button onclick="switchTab('register')" id="tab-register" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[11px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
+                    <button onclick="switchTab('register')" id="tab-register" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
                         <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
                         <span class="truncate">2. Alumnos (<span id="badgeStudentCount">0</span>)</span>
                     </button>
-                    <button onclick="switchTab('report')" id="tab-report" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[11px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
+                    <button onclick="switchTab('report')" id="tab-report" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
                         <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
                         <span class="truncate">3. Lista/Excel</span>
+                    </button>
+                    <button onclick="switchTab('grades')" id="tab-grades" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
+                        <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">4. Punteos</span>
                     </button>
                 </div>
             </nav>
@@ -407,6 +415,54 @@
                         </table>
                     </div>
                 </section>
+                <!-- SECCIÓN 4: LISTA DE COTEJO / REGISTRO DE ACTIVIDADES CON PONDERACIÓN -->
+                <section id="view-grades" class="hidden space-y-4 min-w-0">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div class="min-w-0">
+                                <h2 class="font-bold text-navy-900 text-sm sm:text-base truncate">Registro de Actividades con Ponderación • <span id="gradesClassTitle" class="text-crimson-600"></span></h2>
+                                <p class="text-[11px] text-slate-500">Código del Establecimiento: <strong class="text-navy-900">09-07-0005-45</strong> • Listo para Comisión de Evaluación</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" onclick="openActivitiesConfigModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold flex items-center gap-1.5">
+                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-crimson-600"></i> Actividades y Punteos
+                                </button>
+                                <button type="button" onclick="saveCurrentGradebookToCloud(true)" class="px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5">
+                                    <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-400"></i> Guardar Notas
+                                </button>
+                                <button type="button" onclick="exportGradesToExcel()" class="px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5">
+                                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Exportar Excel
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                            <div class="sm:col-span-5">
+                                <label class="block text-[11px] font-bold text-navy-900 mb-1">Área / Curso *</label>
+                                <input type="text" id="gradebookCourseInput" onchange="handleGradebookMetaChange()" placeholder="Ej. Comunicación y Lenguaje L2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-[11px] font-bold text-navy-900 mb-1">Bloque / Unidad *</label>
+                                <select id="gradebookUnitSelect" onchange="handleGradebookUnitChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-navy-900 text-xs sm:text-sm font-bold">
+                                    <option value="I - 2026">Bloque I - 2026</option>
+                                    <option value="II - 2026">Bloque II - 2026</option>
+                                    <option value="III - 2026">Bloque III - 2026</option>
+                                    <option value="IV - 2026">Bloque IV - 2026</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 flex items-center justify-between gap-2">
+                                <span>Zona Configurada: <strong id="gradebookMaxZonaBadge" class="text-navy-900">70</strong> pts</span>
+                                <span>Eval. Final: <strong id="gradebookMaxExamBadge" class="text-navy-900">30</strong> pts</span>
+                                <span>Total: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead id="gradesTableHead" class="bg-navy-900 text-white text-[10px]"></thead>
+                            <tbody id="gradesTableBody" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
         </main>
         <footer class="bg-navy-950 text-slate-300 border-t-2 border-navy-800 py-3 px-4 text-center text-xs mt-auto">
@@ -415,6 +471,33 @@
                 <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
+    </div>
+    <!-- Recuadro emergente para configurar actividades de zona y evaluación final -->
+    <div id="activitiesConfigModal" onclick="if(event.target === this) closeActivitiesConfigModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
+        <form onsubmit="saveActivitiesConfig(event)" class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div>
+                    <h3 class="font-bold text-navy-900 text-base">Configurar Actividades del Bloque</h3>
+                    <p class="text-[11px] text-slate-500">Define el nombre y punteo máximo de cada actividad (Zona = 70 pts) y Evaluación Final (30 pts).</p>
+                </div>
+                <button type="button" onclick="closeActivitiesConfigModal()" class="p-1 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="activitiesConfigRows" class="space-y-2"></div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
+                <label class="text-xs font-bold text-navy-900">Punteo Máximo Evaluación Final:</label>
+                <input type="number" id="configExamMaxInput" min="0" max="100" step="1" oninput="recalcConfigModalSum()" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-sm">
+            </div>
+            <div class="flex items-center justify-between text-xs font-bold px-1">
+                <span>Suma Zona: <strong id="configZonaSumLabel" class="text-navy-900">70</strong> pts</span>
+                <span>Nota Total Bloque: <strong id="configTotalSumLabel" class="text-crimson-600">100</strong> pts</span>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeActivitiesConfigModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Aplicar Actividades</button>
+            </div>
+        </form>
     </div>
     <!-- Recuadro emergente para registrar un nuevo alumno -->
     <div id="registerStudentModal" onclick="if(event.target === this) closeRegisterStudentModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
@@ -700,8 +783,12 @@
         let currentUser = null;
         let catalogClasses = [];
         let myAttendanceByClass = {};
+        let myGradebooksByClass = {};
         let activeClassId = null;
         let selectedReportStudentId = null;
+        let selectedGradeStudentId = null;
+        let activeGradeUnit = 'I - 2026';
+        let gradebookSaveTimer = null;
         let modelsLoaded = false;
         let faceMatcher = null;
         let isScanning = false;
@@ -717,6 +804,493 @@
         let isListeningVoice = false;
         let voiceFinalBuffer = '';
         let voiceLatestHeard = '';
+
+        const DEFAULT_ACTIVITIES = [
+            { name: 'Asistencia, participación y uniforme', max: 5 },
+            { name: 'Carátula, separador y cuaderno forrado', max: 10 },
+            { name: 'Actividad 3', max: 5 },
+            { name: 'Actividad 4', max: 10 },
+            { name: 'Actividad 5', max: 5 },
+            { name: 'Actividad 6', max: 10 },
+            { name: 'Actividad 7', max: 5 },
+            { name: 'Actividad 8', max: 5 },
+            { name: 'Actividad 9', max: 10 },
+            { name: 'Actividad 10', max: 5 }
+        ];
+
+        function getOrCreateClassGradebook(classId) {
+            if (!myGradebooksByClass[classId]) {
+                myGradebooksByClass[classId] = { courseName: '', units: {} };
+            }
+            const gb = myGradebooksByClass[classId];
+            if (!gb.units) gb.units = {};
+            if (!gb.units[activeGradeUnit]) {
+                gb.units[activeGradeUnit] = {
+                    activities: DEFAULT_ACTIVITIES.map(a => ({ ...a })),
+                    examMax: 30,
+                    scores: {}
+                };
+            }
+            const unitObj = gb.units[activeGradeUnit];
+            if (!Array.isArray(unitObj.activities) || unitObj.activities.length !== 10) {
+                unitObj.activities = DEFAULT_ACTIVITIES.map((def, i) => ({
+                    name: (unitObj.activities && unitObj.activities[i]?.name) || def.name,
+                    max: Number(unitObj.activities && unitObj.activities[i]?.max) || def.max
+                }));
+            }
+            if (typeof unitObj.examMax !== 'number') unitObj.examMax = 30;
+            if (!unitObj.scores) unitObj.scores = {};
+            return gb;
+        }
+
+        function computeStudentGradeTotals(unitObj, studentId) {
+            const stScores = unitObj.scores[studentId] || { acts: [], exam: '' };
+            const acts = Array.isArray(stScores.acts) ? stScores.acts : [];
+            let zona = 0;
+            for (let i = 0; i < 10; i++) {
+                const val = parseFloat(acts[i]);
+                if (!isNaN(val)) zona += val;
+            }
+            const examVal = parseFloat(stScores.exam);
+            const exam = !isNaN(examVal) ? examVal : 0;
+            const total = Math.round((zona + exam) * 100) / 100;
+            zona = Math.round(zona * 100) / 100;
+            return { zona, exam, total, hasAnyScore: acts.some(v => v !== '' && v !== null && v !== undefined) || (stScores.exam !== '' && stScores.exam !== null && stScores.exam !== undefined) };
+        }
+
+        function scheduleSaveGradebook() {
+            if (gradebookSaveTimer) clearTimeout(gradebookSaveTimer);
+            gradebookSaveTimer = setTimeout(() => {
+                window.saveCurrentGradebookToCloud(false);
+            }, 900);
+        }
+
+        window.saveCurrentGradebookToCloud = async (notify = false) => {
+            if (!currentUser) return false;
+            try {
+                const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
+                await setDoc(doc(db, "docentes", currentUser.uid), {
+                    name: shownName,
+                    email: currentUser.email || '',
+                    gradebooksByClass: myGradebooksByClass
+                }, { merge: true });
+                if (notify) showToast('Punteos guardados en la nube.', 'success');
+                return true;
+            } catch (err) {
+                if (notify) showToast('Error al guardar punteos: ' + (err.code || err.message), 'error');
+                return false;
+            }
+        };
+
+        window.handleGradebookMetaChange = () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            gb.courseName = document.getElementById('gradebookCourseInput').value.trim();
+            scheduleSaveGradebook();
+        };
+
+        window.handleGradebookUnitChange = () => {
+            activeGradeUnit = document.getElementById('gradebookUnitSelect').value;
+            renderGradesUI();
+        };
+
+        window.selectGradeStudentRow = (studentId) => {
+            selectedGradeStudentId = selectedGradeStudentId === studentId ? null : studentId;
+            renderGradesUI();
+        };
+
+        window.updateStudentActivityScore = (studentId, actIndex, rawVal) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            if (!unitObj.scores[studentId]) unitObj.scores[studentId] = { acts: Array(10).fill(''), exam: '' };
+            if (!Array.isArray(unitObj.scores[studentId].acts)) unitObj.scores[studentId].acts = Array(10).fill('');
+            const maxAllowed = Number(unitObj.activities[actIndex]?.max) || 0;
+            if (rawVal === '') {
+                unitObj.scores[studentId].acts[actIndex] = '';
+            } else {
+                let num = parseFloat(rawVal);
+                if (isNaN(num) || num < 0) num = 0;
+                if (num > maxAllowed) num = maxAllowed;
+                unitObj.scores[studentId].acts[actIndex] = num;
+            }
+            const { zona, total } = computeStudentGradeTotals(unitObj, studentId);
+            const zonaEl = document.getElementById(`gradeZona_${studentId}`);
+            const totalEl = document.getElementById(`gradeTotal_${studentId}`);
+            if (zonaEl) zonaEl.textContent = zona;
+            if (totalEl) {
+                totalEl.textContent = total;
+                totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}`;
+            }
+            scheduleSaveGradebook();
+        };
+
+        window.updateStudentExamScore = (studentId, rawVal) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            if (!unitObj.scores[studentId]) unitObj.scores[studentId] = { acts: Array(10).fill(''), exam: '' };
+            const maxExam = Number(unitObj.examMax) || 30;
+            if (rawVal === '') {
+                unitObj.scores[studentId].exam = '';
+            } else {
+                let num = parseFloat(rawVal);
+                if (isNaN(num) || num < 0) num = 0;
+                if (num > maxExam) num = maxExam;
+                unitObj.scores[studentId].exam = num;
+            }
+            const { zona, total } = computeStudentGradeTotals(unitObj, studentId);
+            const zonaEl = document.getElementById(`gradeZona_${studentId}`);
+            const totalEl = document.getElementById(`gradeTotal_${studentId}`);
+            if (zonaEl) zonaEl.textContent = zona;
+            if (totalEl) {
+                totalEl.textContent = total;
+                totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}`;
+            }
+            scheduleSaveGradebook();
+        };
+
+        window.openActivitiesConfigModal = () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            document.getElementById('activitiesConfigRows').innerHTML = unitObj.activities.map((act, idx) => `
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <span class="col-span-1 text-xs font-bold text-slate-400 text-center">${idx + 1}.</span>
+                    <input type="text" id="cfgActName_${idx}" value="${String(act.name || '').replace(/"/g, '&quot;')}" required placeholder="Nombre actividad ${idx + 1}" class="col-span-8 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium">
+                    <input type="number" id="cfgActMax_${idx}" value="${act.max}" min="0" max="100" step="1" required oninput="recalcConfigModalSum()" class="col-span-3 px-2 py-1.5 rounded-lg border border-slate-300 text-center font-bold text-xs">
+                </div>
+            `).join('');
+            document.getElementById('configExamMaxInput').value = unitObj.examMax;
+            window.recalcConfigModalSum();
+            document.getElementById('activitiesConfigModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeActivitiesConfigModal = () => {
+            document.getElementById('activitiesConfigModal').classList.add('hidden');
+        };
+
+        window.recalcConfigModalSum = () => {
+            let zonaSum = 0;
+            for (let i = 0; i < 10; i++) {
+                zonaSum += parseFloat(document.getElementById(`cfgActMax_${i}`)?.value) || 0;
+            }
+            const examMax = parseFloat(document.getElementById('configExamMaxInput')?.value) || 0;
+            document.getElementById('configZonaSumLabel').textContent = zonaSum;
+            document.getElementById('configTotalSumLabel').textContent = zonaSum + examMax;
+        };
+
+        window.saveActivitiesConfig = async (e) => {
+            e.preventDefault();
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            const nextActs = [];
+            for (let i = 0; i < 10; i++) {
+                const name = document.getElementById(`cfgActName_${i}`).value.trim() || `Actividad ${i + 1}`;
+                const max = Math.max(0, parseFloat(document.getElementById(`cfgActMax_${i}`).value) || 0);
+                nextActs.push({ name, max });
+            }
+            unitObj.activities = nextActs;
+            unitObj.examMax = Math.max(0, parseFloat(document.getElementById('configExamMaxInput').value) || 0);
+            window.closeActivitiesConfigModal();
+            renderGradesUI();
+            await window.saveCurrentGradebookToCloud(true);
+        };
+
+        function renderGradesUI() {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            const courseInput = document.getElementById('gradebookCourseInput');
+            if (courseInput && document.activeElement !== courseInput) {
+                courseInput.value = gb.courseName || '';
+            }
+            const unitSelect = document.getElementById('gradebookUnitSelect');
+            if (unitSelect) unitSelect.value = activeGradeUnit;
+            const zonaMax = unitObj.activities.reduce((s, a) => s + (Number(a.max) || 0), 0);
+            const examMax = Number(unitObj.examMax) || 30;
+            document.getElementById('gradebookMaxZonaBadge').textContent = zonaMax;
+            document.getElementById('gradebookMaxExamBadge').textContent = examMax;
+            document.getElementById('gradebookMaxTotalBadge').textContent = zonaMax + examMax;
+
+            const actHeaders = unitObj.activities.map((a, idx) => `
+                <th class="py-2 px-1 text-center border-l border-navy-800 min-w-[46px]" title="${a.name} (${a.max} pts)">
+                    <div class="text-[9px] text-slate-300 font-normal truncate max-w-[54px] mx-auto">A${idx + 1}</div>
+                    <div class="text-[11px] font-extrabold text-amber-300">${a.max}</div>
+                </th>
+            `).join('');
+
+            document.getElementById('gradesTableHead').innerHTML = `
+                <tr>
+                    <th class="py-2.5 px-2 text-center sticky left-0 bg-navy-900 z-10">No.</th>
+                    <th class="py-2.5 px-2.5 min-w-[165px]">Estudiante</th>
+                    ${actHeaders}
+                    <th class="py-2.5 px-1.5 text-center border-l border-navy-700 bg-navy-800 min-w-[48px]">
+                        <div class="text-[9px] text-slate-300">ZONA</div>
+                        <div class="text-[11px] font-extrabold text-white">${zonaMax}</div>
+                    </th>
+                    <th class="py-2.5 px-1.5 text-center border-l border-navy-700 min-w-[54px]">
+                        <div class="text-[9px] text-slate-300">FINAL</div>
+                        <div class="text-[11px] font-extrabold text-amber-300">${examMax}</div>
+                    </th>
+                    <th class="py-2.5 px-2 text-center border-l border-navy-700 bg-crimson-700 min-w-[54px]">
+                        <div class="text-[9px] text-white/90">TOTAL</div>
+                        <div class="text-[11px] font-extrabold text-white">${zonaMax + examMax}</div>
+                    </th>
+                </tr>
+            `;
+
+            document.getElementById('gradesTableBody').innerHTML = cls.students.map((s) => {
+                const isActive = s.active !== false;
+                const isSelected = selectedGradeStudentId === s.id;
+                const stScores = unitObj.scores[s.id] || { acts: [], exam: '' };
+                const { zona, total } = computeStudentGradeTotals(unitObj, s.id);
+                const actInputs = unitObj.activities.map((act, idx) => {
+                    const val = (stScores.acts && stScores.acts[idx] !== undefined && stScores.acts[idx] !== null) ? stScores.acts[idx] : '';
+                    return `
+                        <td class="p-1 text-center border-l border-slate-200">
+                            <input type="number" min="0" max="${act.max}" step="1" value="${val}" ${isActive ? '' : 'disabled'}
+                                onclick="event.stopPropagation()"
+                                onchange="updateStudentActivityScore('${s.id}', ${idx}, this.value)"
+                                class="w-11 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 disabled:bg-slate-100">
+                        </td>
+                    `;
+                }).join('');
+                const examVal = (stScores.exam !== undefined && stScores.exam !== null) ? stScores.exam : '';
+                return `
+                    <tr onclick="selectGradeStudentRow('${s.id}')" class="cursor-pointer transition-colors ${isSelected ? 'row-selected-sky bg-sky-100' : (isActive ? 'hover:bg-slate-50' : 'bg-slate-100/80 opacity-65')}">
+                        <td class="py-2 px-2 text-center font-bold text-navy-900 sticky left-0 ${isSelected ? 'bg-sky-100' : 'bg-white'} z-10">${s.id}</td>
+                        <td class="py-2 px-2.5 font-semibold text-navy-900 whitespace-nowrap">${s.name}${isActive ? '' : ' <span class="text-[9px] text-amber-800">(Retirado)</span>'}</td>
+                        ${actInputs}
+                        <td id="gradeZona_${s.id}" class="py-2 px-1.5 text-center font-extrabold text-navy-900 bg-slate-100/90 border-l border-slate-300">${zona}</td>
+                        <td class="p-1 text-center border-l border-slate-200">
+                            <input type="number" min="0" max="${examMax}" step="1" value="${examVal}" ${isActive ? '' : 'disabled'}
+                                onclick="event.stopPropagation()"
+                                onchange="updateStudentExamScore('${s.id}', this.value)"
+                                class="w-12 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 disabled:bg-slate-100">
+                        </td>
+                        <td id="gradeTotal_${s.id}" class="py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}">${total}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function splitFullNameGuatemala(fullName) {
+            const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+            if (parts.length <= 1) return { apellidos: parts[0] || '', nombres: '' };
+            if (parts.length === 2) return { apellidos: parts[1], nombres: parts[0] };
+            if (parts.length === 3) return { apellidos: `${parts[1]} ${parts[2]}`, nombres: parts[0] };
+            const nombres = parts.slice(0, parts.length - 2).join(' ');
+            const apellidos = parts.slice(parts.length - 2).join(' ');
+            return { apellidos, nombres };
+        }
+
+        window.exportGradesToExcel = async () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            const courseName = (gb.courseName || 'ÁREA / CURSO').toUpperCase();
+            const teacherName = (document.getElementById('currentTeacherName')?.textContent?.trim() || (currentUser && (currentUser.displayName || currentUser.email)) || 'Docente').toUpperCase();
+            const gradeUpper = String(cls.grade || '').toUpperCase();
+            const sectionUpper = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
+
+            const workbook = new ExcelJS.Workbook();
+            const safeSheetName = `Cotejo_${activeGradeUnit.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 31);
+            const sheet = workbook.addWorksheet(safeSheetName);
+            sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+
+            // 16 columnas: A=No., B=APELLIDOS, C=NOMBRE, D..M=10 Actividades, N=ZONA, O=EVALUACIÓN FINAL, P=NOTA FINAL
+            sheet.columns = [
+                { width: 5.5 },
+                { width: 22 },
+                { width: 22 },
+                { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
+                { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
+                { width: 6.5 },
+                { width: 7.5 },
+                { width: 7.5 }
+            ];
+
+            // Encabezado oficial (filas 1 a 4)
+            try {
+                const response = await fetch('encabezado1.png');
+                if (response.ok) {
+                    const buffer = await response.arrayBuffer();
+                    const imageId = workbook.addImage({ buffer, extension: 'png' });
+                    const totalWidth = Math.round(sheet.columns.reduce((sum, col) => sum + ((col.width || 8) * 7.2), 0));
+                    sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: totalWidth, height: 82 } });
+                    for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 20;
+                }
+            } catch (_) {}
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FF334155' } },
+                left: { style: 'thin', color: { argb: 'FF334155' } },
+                bottom: { style: 'thin', color: { argb: 'FF334155' } },
+                right: { style: 'thin', color: { argb: 'FF334155' } }
+            };
+
+            // Fila 5: REGISTRO DE ACTIVIDADES CON PONDERACIÓN | ÁREA | BLOQUE
+            sheet.mergeCells('A5:C5');
+            sheet.getCell('A5').value = 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:';
+            sheet.mergeCells('D5:M5');
+            sheet.getCell('D5').value = `ÁREA: ${courseName}`;
+            sheet.mergeCells('N5:P5');
+            sheet.getCell('N5').value = `BLOQUE: ${activeGradeUnit}`;
+            sheet.getRow(5).height = 20;
+
+            // Fila 6: NOMBRE DEL DOCENTE | GRADO | SECCIÓN
+            sheet.mergeCells('A6:F6');
+            sheet.getCell('A6').value = `NOMBRE DEL DOCENTE: ${teacherName}`;
+            sheet.mergeCells('G6:M6');
+            sheet.getCell('G6').value = `GRADO: ${cls.grade}`;
+            sheet.mergeCells('N6:P6');
+            sheet.getCell('N6').value = `SECCIÓN: "${sectionUpper}"`;
+            sheet.getRow(6).height = 20;
+
+            for (let r = 5; r <= 6; r++) {
+                for (let c = 1; c <= 16; c++) {
+                    const cell = sheet.getCell(r, c);
+                    cell.font = { bold: true, size: 9, color: { argb: 'FF0F172A' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+                    cell.alignment = { vertical: 'middle', horizontal: c >= 14 ? 'center' : 'left' };
+                    cell.border = thinBorder;
+                }
+            }
+
+            // Fila 7: Bloques de encabezado de tabla (Grado/Sección, Curso, 10 actividades en vertical, Zona, Eval Final, Nota Final)
+            sheet.mergeCells('A7:B7');
+            sheet.getCell('A7').value = `GRADO: ${gradeUpper}\nSECCIÓN: "${sectionUpper}"`;
+            sheet.getCell('C7').value = `CURSO:\n${courseName}`;
+            for (let i = 0; i < 10; i++) {
+                const cell = sheet.getCell(7, 4 + i);
+                cell.value = unitObj.activities[i]?.name || `Actividad ${i + 1}`;
+                cell.alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom', wrapText: true };
+            }
+            sheet.getCell('N7').value = 'ZONA';
+            sheet.getCell('N7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
+            sheet.getCell('O7').value = 'EVALUACIÓN FINAL';
+            sheet.getCell('O7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
+            sheet.getCell('P7').value = 'NOTA FINAL';
+            sheet.getCell('P7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
+            sheet.getRow(7).height = 105;
+
+            for (let c = 1; c <= 16; c++) {
+                const cell = sheet.getCell(7, c);
+                cell.font = { bold: true, size: 8.5, color: { argb: 'FF0F172A' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } };
+                if (c <= 3) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                cell.border = thinBorder;
+            }
+
+            // Fila 8: NO. | APELLIDOS | NOMBRE | Punteos máximos
+            sheet.getCell('A8').value = 'NO.';
+            sheet.getCell('B8').value = 'APELLIDOS';
+            sheet.getCell('C8').value = 'NOMBRE';
+            for (let i = 0; i < 10; i++) {
+                sheet.getCell(8, 4 + i).value = Number(unitObj.activities[i]?.max) || 0;
+            }
+            const zonaMax = unitObj.activities.reduce((s, a) => s + (Number(a.max) || 0), 0);
+            const examMax = Number(unitObj.examMax) || 30;
+            sheet.getCell('N8').value = zonaMax;
+            sheet.getCell('O8').value = examMax;
+            sheet.getCell('P8').value = zonaMax + examMax;
+            sheet.getRow(8).height = 20;
+
+            for (let c = 1; c <= 16; c++) {
+                const cell = sheet.getCell(8, c);
+                cell.font = { bold: true, size: 9, color: { argb: 'FF0F172A' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                cell.border = thinBorder;
+            }
+
+            // Filas de estudiantes (a partir de fila 9)
+            const startDataRow = 9;
+            cls.students.forEach((s, index) => {
+                const rIdx = startDataRow + index;
+                const { apellidos, nombres } = splitFullNameGuatemala(s.name);
+                const stScores = unitObj.scores[s.id] || { acts: [], exam: '' };
+                const row = sheet.getRow(rIdx);
+                row.height = 18;
+                row.getCell(1).value = Number(s.id) || s.id;
+                row.getCell(2).value = apellidos.toUpperCase();
+                row.getCell(3).value = nombres.toUpperCase();
+
+                for (let i = 0; i < 10; i++) {
+                    const val = stScores.acts && stScores.acts[i] !== '' && stScores.acts[i] !== undefined && stScores.acts[i] !== null
+                        ? Number(stScores.acts[i])
+                        : 0;
+                    row.getCell(4 + i).value = val;
+                }
+                row.getCell(14).value = { formula: `SUM(D${rIdx}:M${rIdx})` };
+                const examVal = stScores.exam !== '' && stScores.exam !== undefined && stScores.exam !== null
+                    ? Number(stScores.exam)
+                    : 0;
+                row.getCell(15).value = examVal;
+                row.getCell(16).value = { formula: `N${rIdx}+O${rIdx}` };
+
+                const { total } = computeStudentGradeTotals(unitObj, s.id);
+                for (let c = 1; c <= 16; c++) {
+                    const cell = row.getCell(c);
+                    cell.font = {
+                        size: 9,
+                        bold: c === 1 || c >= 14,
+                        color: { argb: (c === 16 && total < 60) ? 'FFB91C1C' : 'FF0F172A' }
+                    };
+                    if (c === 14 || c === 16) {
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    }
+                    cell.alignment = {
+                        horizontal: (c === 2 || c === 3) ? 'left' : 'center',
+                        vertical: 'middle'
+                    };
+                    cell.border = thinBorder;
+                }
+            });
+
+            // Firmas al pie del documento (Comisión de Evaluación y Docente)
+            const sigRow = startDataRow + cls.students.length + 3;
+            sheet.mergeCells(`B${sigRow}:F${sigRow}`);
+            sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
+            sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
+            sheet.getCell(`B${sigRow}`).alignment = { horizontal: 'center' };
+
+            sheet.mergeCells(`B${sigRow + 1}:F${sigRow + 1}`);
+            sheet.getCell(`B${sigRow + 1}`).value = 'COMISIÓN DE EVALUACIÓN';
+            sheet.getCell(`B${sigRow + 1}`).font = { bold: true, size: 9 };
+            sheet.getCell(`B${sigRow + 1}`).alignment = { horizontal: 'center' };
+
+            sheet.mergeCells(`J${sigRow}:P${sigRow}`);
+            sheet.getCell(`J${sigRow}`).value = 'F. ______________________________________';
+            sheet.getCell(`J${sigRow}`).font = { bold: true, size: 9 };
+            sheet.getCell(`J${sigRow}`).alignment = { horizontal: 'center' };
+
+            sheet.mergeCells(`J${sigRow + 1}:P${sigRow + 1}`);
+            sheet.getCell(`J${sigRow + 1}`).value = `DOCENTE: ${teacherName}`;
+            sheet.getCell(`J${sigRow + 1}`).font = { bold: true, size: 9 };
+            sheet.getCell(`J${sigRow + 1}`).alignment = { horizontal: 'center' };
+
+            const outBuffer = await workbook.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Cotejo_${cls.grade}_${cls.section}_${courseName.replace(/\s+/g, '_')}_${activeGradeUnit.replace(/\s+/g, '')}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        };
+
         window.openEditGuideModal = () => {
             const cls = getActiveClass();
             if (!cls || !isCurrentUserGuide(cls)) {
@@ -757,7 +1331,6 @@
                     guideUid: cls.guideUid,
                     guideName: cls.guideName
                 }, { merge: true });
-                // Actualizar también el nombre registrado del docente en Firebase y debajo de INEB CENTRO CAJOLÁ
                 if (currentUser && cls.guideUid === currentUser.uid) {
                     const headerTeacherEl = document.getElementById('currentTeacherName');
                     if (headerTeacherEl) headerTeacherEl.textContent = nextGuideName;
@@ -1105,7 +1678,7 @@
             try {
                 const userCredential = await createUserWithEmailAndPassword(auth, email, password);
                 await updateProfile(userCredential.user, { displayName: name });
-                await setDoc(doc(db, "docentes", userCredential.user.uid), { name, email, attendanceByClass: {}, classesMigrated: true }, { merge: true });
+                await setDoc(doc(db, "docentes", userCredential.user.uid), { name, email, attendanceByClass: {}, gradebooksByClass: {}, classesMigrated: true }, { merge: true });
                 showToast('¡Cuenta creada!', 'success');
             } catch (error) { showToast('Error al registrar: ' + error.message, 'error'); }
             finally { btn.disabled = false; btn.textContent = 'Crear Cuenta en la Nube'; }
@@ -1131,7 +1704,7 @@
                 await loadSharedCatalogAndPrivateAttendance();
                 await loadFaceApiModels();
             } else {
-                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; activeClassId = null; selectedReportStudentId = null;
+                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; activeClassId = null; selectedReportStudentId = null; selectedGradeStudentId = null;
                 document.getElementById('appContainer').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
             }
@@ -1248,6 +1821,7 @@
                         document.getElementById('currentTeacherName').textContent = tData.name;
                     }
                     myAttendanceByClass = tData.attendanceByClass || {};
+                    myGradebooksByClass = tData.gradebooksByClass || {};
                     if (Array.isArray(tData.classes) && tData.classes.length > 0) {
                         let recoveredAny = false;
                         for (const legacyCls of tData.classes) {
@@ -1295,11 +1869,12 @@
                         if (recoveredAny) {
                             showToast('Se recuperaron los nombres y fotos de tus alumnos.', 'success');
                         }
-                        await setDoc(teacherRef, { name: tData.name || currentUser.displayName || '', email: currentUser.email || '', attendanceByClass: myAttendanceByClass, classesMigrated: true }, { merge: true });
+                        await setDoc(teacherRef, { name: tData.name || currentUser.displayName || '', email: currentUser.email || '', attendanceByClass: myAttendanceByClass, gradebooksByClass: myGradebooksByClass, classesMigrated: true }, { merge: true });
                     }
                 } else {
                     myAttendanceByClass = {};
-                    await setDoc(teacherRef, { name: currentUser.displayName || '', email: currentUser.email || '', attendanceByClass: {}, classesMigrated: true }, { merge: true });
+                    myGradebooksByClass = {};
+                    await setDoc(teacherRef, { name: currentUser.displayName || '', email: currentUser.email || '', attendanceByClass: {}, gradebooksByClass: {}, classesMigrated: true }, { merge: true });
                 }
             } catch (docErr) {
                 debugErrors.push(`docentes: ${docErr.code || docErr.message}`);
@@ -1459,12 +2034,15 @@
             stopAttendanceCamera(); window.stopVoiceAttendance();
             activeClassId = document.getElementById('activeClassSelector').value;
             selectedReportStudentId = null;
+            selectedGradeStudentId = null;
             const cls = getActiveClass();
             if (!cls) return;
             const title = `${cls.grade} (${cls.section})`;
             document.getElementById('scannerClassTitle').textContent = title;
             document.getElementById('regClassLabel').textContent = title;
             document.getElementById('reportClassTitle').textContent = title;
+            const gradesTitleEl = document.getElementById('gradesClassTitle');
+            if (gradesTitleEl) gradesTitleEl.textContent = title;
             const shownTeacher = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser?.displayName || currentUser?.email || 'Docente';
             document.getElementById('reportDateBadge').textContent = `${getTodayStr()} • ${shownTeacher}`;
             updateGuidePermissionsUI(cls);
@@ -1491,6 +2069,9 @@
                 if (myAttendanceByClass[deletedId]) {
                     delete myAttendanceByClass[deletedId];
                 }
+                if (myGradebooksByClass[deletedId]) {
+                    delete myGradebooksByClass[deletedId];
+                }
                 if (currentUser) {
                     const teacherRef = doc(db, "docentes", currentUser.uid);
                     const teacherSnap = await getDoc(teacherRef);
@@ -1502,6 +2083,7 @@
                         await setDoc(teacherRef, {
                             classes: cleanedLegacy,
                             attendanceByClass: myAttendanceByClass,
+                            gradebooksByClass: myGradebooksByClass,
                             classesMigrated: true
                         }, { merge: true });
                     }
@@ -1748,7 +2330,15 @@
                 Object.keys(classAtt).forEach((dKey) => {
                     if (classAtt[dKey]?.[prev.id]) { classAtt[dKey][newId] = classAtt[dKey][prev.id]; delete classAtt[dKey][prev.id]; }
                 });
+                const gb = getOrCreateClassGradebook(cls.id);
+                Object.keys(gb.units || {}).forEach((uKey) => {
+                    if (gb.units[uKey]?.scores?.[prev.id]) {
+                        gb.units[uKey].scores[newId] = gb.units[uKey].scores[prev.id];
+                        delete gb.units[uKey].scores[prev.id];
+                    }
+                });
                 await saveMyPrivateAttendanceToCloud();
+                await window.saveCurrentGradebookToCloud(false);
             }
             const studentIdx = cls.students.findIndex(st => st.id === newId);
             if (!(await saveSingleStudentToCloud(cls, student, studentIdx >= 0 ? studentIdx : 0))) {
@@ -1831,13 +2421,14 @@
             setTimeout(() => banner.classList.add('hidden'), 3500);
         }
         window.switchTab = (tabId) => {
-            ['scanner', 'register', 'report'].forEach(t => {
+            ['scanner', 'register', 'report', 'grades'].forEach(t => {
                 document.getElementById(`view-${t}`).classList.add('hidden');
-                document.getElementById(`tab-${t}`).className = 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[11px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 min-w-0';
+                document.getElementById(`tab-${t}`).className = 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 min-w-0';
             });
             document.getElementById(`view-${tabId}`).classList.remove('hidden');
-            document.getElementById(`tab-${tabId}`).className = 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[11px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0';
+            document.getElementById(`tab-${tabId}`).className = 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0';
             if (tabId !== 'scanner') { stopAttendanceCamera(); window.stopVoiceAttendance(); }
+            if (tabId === 'grades') renderGradesUI();
         };
         function updateExportMonthSelector() {
             const selector = document.getElementById('exportMonthSelector');
@@ -1945,6 +2536,7 @@
                     <td class="py-2.5 px-2 sm:px-4 text-right whitespace-nowrap align-middle"><button type="button" onclick="event.stopPropagation(); toggleManualStatus('${s.id}')" class="px-2 py-1 rounded-lg bg-navy-900 text-white text-[11px] sm:text-xs font-bold">Cambiar</button></td>
                 </tr>`;
             }).join('');
+            renderGradesUI();
             updateExportMonthSelector();
             lucide.createIcons();
         }
