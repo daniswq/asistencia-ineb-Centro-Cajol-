@@ -1133,23 +1133,72 @@
         };
 
         window.sendGradebookToGuide = async () => {
-            const cls = getActiveClass();
-            if (!cls || !currentUser) return;
-            await window.saveCurrentGradebookToCloud(false);
-            const gb = getOrCreateClassGradebook(cls.id);
-            const courseTitle = (gb.courseName || 'Curso sin nombre').trim();
-            const senderName = (document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || currentUser.email || 'Docente').trim();
-            const targetDocId = cls._docId || cls.id;
-            const payloadId = `${currentUser.uid}_${activeSheetId}`;
-            const cleanUnits = {};
-            Object.keys(gb.units || {}).forEach((uKey) => {
-                const uData = gb.units[uKey];
-                cleanUnits[uKey] = {
-                    activities: uData.activities || [],
-                    examMax: Number(uData.examMax) || 30,
-                    scores: uData.scores || {}
-                };
-            });
+    const cls = getActiveClass();
+    if (!cls || !currentUser) {
+        showToast('Selecciona un grado y verifica tu sesión.', 'error');
+        return;
+    }
+
+    try {
+        await window.saveCurrentGradebookToCloud(false);
+    } catch (_) {
+        // Continúa intentando enviar al guía aunque falle el respaldo en docentes
+    }
+
+    const gb = getOrCreateClassGradebook(cls.id);
+    const courseTitle = (gb.courseName || '').trim();
+    if (!courseTitle) {
+        showToast('Escribe el nombre del Área / Curso antes de enviar al guía.', 'error');
+        return;
+    }
+
+    const senderName = (
+        document.getElementById('currentTeacherName')?.textContent?.trim() ||
+        currentUser.displayName ||
+        currentUser.email ||
+        'Docente'
+    ).trim();
+
+    const targetDocId = cls._docId || cls.id;
+    const safeSheetId = String(activeSheetId || 'sheet_default').replace(/[\/\\]+/g, '_');
+    const payloadId = `${currentUser.uid}_${safeSheetId}`;
+
+    const cleanUnits = {};
+    Object.keys(gb.units || {}).forEach((uKey) => {
+        const uData = gb.units[uKey] || {};
+        cleanUnits[uKey] = {
+            activities: Array.isArray(uData.activities) ? uData.activities : [],
+            examMax: Number(uData.examMax) || 30,
+            scores: uData.scores && typeof uData.scores === 'object' ? uData.scores : {}
+        };
+    });
+
+    try {
+        await setDoc(
+            doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId),
+            {
+                id: payloadId,
+                sheetId: activeSheetId,
+                classId: cls.id,
+                grade: cls.grade || '',
+                section: cls.section || '',
+                courseName: courseTitle,
+                senderUid: currentUser.uid,
+                senderName,
+                updatedAt: new Date().toISOString(),
+                units: cleanUnits
+            },
+            { merge: true }
+        );
+
+        await loadReceivedGradebooksForClass(cls);
+        renderGradesUI();
+        showToast(`Cuadro "${courseTitle}" enviado al maestro guía (${cls.guideName || 'Guía'}).`, 'success');
+    } catch (err) {
+        console.error('Error sendGradebookToGuide:', err);
+        showToast(`No se pudo enviar (${err.code || 'error'}): ${err.message}`, 'error');
+    }
+};
             try {
                 await setDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId), {
                     id: payloadId,
