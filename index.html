@@ -43,15 +43,12 @@
             -webkit-font-smoothing: antialiased;
         }
         body.bg-slate-50 { background: var(--paper); }
-        /* Tipografía: serif en títulos y cifras, sans en la interfaz */
         body h1, body h2, body h3 { font-family: 'Source Serif 4', Georgia, serif; }
         body h1.font-extrabold, body h2.font-bold, body h3.font-bold { font-weight: 600; letter-spacing: .005em; }
-        /* Radios más sobrios */
         body .rounded-3xl { border-radius: 18px; }
         body .rounded-2xl { border-radius: 12px; }
         body .rounded-xl  { border-radius: 9px; }
         body .rounded-lg  { border-radius: 7px; }
-        /* Encabezado institucional */
         body header.sticky {
             background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
             border-bottom: 3px solid var(--brass);
@@ -60,16 +57,13 @@
         body header .bg-navy-950 { background: rgba(7,20,41,.55); border-color: rgba(255,255,255,.08); }
         body header .border-crimson-600 { border-color: var(--brass); }
         body header select { border-color: rgba(255,255,255,.18); }
-        /* Pestañas */
         body nav.bg-white { border-bottom: 1px solid var(--line); }
         body .tab-btn { transition: color .15s, background-color .15s; letter-spacing: .01em; }
         body .tab-btn.border-crimson-600 { border-bottom-color: var(--brass); background: #FAFBFD; }
         body .tab-btn i { color: var(--burgundy); }
-        /* Tarjetas */
         body .bg-white.rounded-2xl { border: 1px solid var(--line); box-shadow: var(--shadow); }
         body #view-scanner .grid > div, body #view-scanner .grid > div p { text-transform: none; letter-spacing: .01em; }
         body #view-scanner .grid > div > p:first-child { font-size: 12px; font-weight: 600; }
-        /* Indicadores */
         body #statTotal, body #statPresent, body #statAbsent {
             font-family: 'Source Serif 4', Georgia, serif; font-weight: 600;
             font-variant-numeric: tabular-nums; font-size: 1.6rem; line-height: 1.2;
@@ -81,19 +75,16 @@
         body #view-scanner .grid > .bg-white { border: 1px solid var(--line); box-shadow: var(--shadow); }
         body #view-scanner .grid > .border-navy-800\/20 { border-bottom: 3px solid #2F7D5B; }
         body #view-scanner .grid > .border-crimson-600\/25 { border-bottom: 3px solid var(--burgundy); }
-        /* Botones */
         body button { font-weight: 600; letter-spacing: .01em; transition: background-color .15s, box-shadow .15s, transform .1s; }
         body button:active:not(:disabled) { transform: translateY(1px); }
         body button.bg-crimson-600 { box-shadow: 0 1px 0 rgba(255,255,255,.14) inset, 0 6px 12px -6px rgba(140,29,47,.6); }
         body .border-slate-300:is(button) { background: #fff; }
         body .border-slate-300:is(button):hover { background: var(--soft); }
-        /* Formularios */
         body input, body select, body textarea { border-color: #CBD2DF; transition: border-color .15s, box-shadow .15s; }
         body input:focus, body select:focus, body textarea:focus {
             outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(176,141,76,.3);
         }
         body label.block { color: var(--navy); font-weight: 600; letter-spacing: .01em; }
-        /* Acceso */
         body #authScreen {
             background:
                 radial-gradient(900px 500px at 12% -10%, rgba(176,141,76,.18), transparent 60%),
@@ -106,18 +97,15 @@
         }
         body #authScreen .bg-slate-100 { background: var(--soft); }
         body #authScreen button.bg-white { box-shadow: 0 1px 3px rgba(11,31,63,.14); }
-        /* Video */
         .video-wrapper { position: relative; width: 100%; overflow: hidden; border-radius: 12px; background-color: var(--navy-deep); }
         .video-wrapper video { width: 100%; height: auto; display: block; object-fit: cover; }
         .video-wrapper canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
         body .video-wrapper.border-navy-900 { border: 1px solid var(--navy); box-shadow: var(--shadow); }
         body #lastDetectedBanner { border-left-color: var(--brass); backdrop-filter: blur(6px); }
-        /* Lista de alumnos */
         body #registeredStudentsList > div { transition: border-color .15s, box-shadow .15s; }
         body #registeredStudentsList > div:hover { border-color: #C3CBDA; box-shadow: 0 2px 10px -6px rgba(11,31,63,.3); }
         body #registeredStudentsList img { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
         body .student-action-menu { box-shadow: 0 18px 36px -12px rgba(11,31,63,.35); }
-        /* Tabla de reporte y cotejo */
         body #view-report table, body #view-grades table { border-collapse: separate; border-spacing: 0; }
         body #view-report thead, body #view-grades thead { background: var(--navy); }
         body #view-report thead th {
@@ -133,19 +121,15 @@
         body #view-grades input[type="number"]::-webkit-inner-spin-button,
         body #view-grades input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         body #view-grades input[type="number"] { -moz-appearance: textfield; }
-        /* Modales */
         body .fixed.inset-0.z-50:not(#loadingOverlay) { backdrop-filter: blur(3px); }
         body .fixed.inset-0.z-50 .border-crimson-600.border-t-4,
         body .fixed.inset-0.z-50 .border-t-8.border-crimson-600 { border-top-color: var(--brass); }
         body .fixed.inset-0.z-50 > .bg-white, body .fixed.inset-0.z-50 > form.bg-white {
             box-shadow: 0 30px 60px -20px rgba(7,20,41,.55);
         }
-        /* Pie de página */
         body footer { background: var(--navy-deep); border-top: 3px solid var(--brass); color: #AEB8CC; }
-        /* Avisos */
         @keyframes slideInUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         .toast-enter { animation: slideInUp .25s ease-out forwards; }
-        /* Accesibilidad */
         body :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -161,8 +145,8 @@
         <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-t-8 border-crimson-600 space-y-6">
             <div class="text-center space-y-2">
                 <div class="w-14 h-14 mx-auto rounded-2xl bg-[#0A1E40] p-2 flex items-center justify-center overflow-hidden">
-  <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
-</div>
+                    <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
+                </div>
                 <h1 class="font-extrabold text-navy-900 text-xl tracking-wide">INEB CENTRO CAJOLÁ</h1>
                 <p class="text-xs text-slate-500 font-medium">Aula Virtual • Control de Asistencia y Punteos</p>
             </div>
@@ -415,45 +399,67 @@
                         </table>
                     </div>
                 </section>
-                <!-- SECCIÓN 4: LISTA DE COTEJO / REGISTRO DE ACTIVIDADES CON PONDERACIÓN -->
+                <!-- SECCIÓN 4: LISTA DE COTEJO / CUADROS POR CURSO / ENVÍO A GUÍA / TARJETAS -->
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
                             <div class="min-w-0">
                                 <h2 class="font-bold text-navy-900 text-sm sm:text-base truncate">Registro de Actividades con Ponderación • <span id="gradesClassTitle" class="text-crimson-600"></span></h2>
-                                <p class="text-[11px] text-slate-500">Código del Establecimiento: <strong class="text-navy-900">09-07-0005-45</strong> • Listo para Comisión de Evaluación</p>
+                                <p class="text-[11px] text-slate-500">Código del Establecimiento: <strong class="text-navy-900">09-07-0005-45</strong> • Toca A1–A10 para ver la actividad</p>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                <button type="button" onclick="openActivitiesConfigModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold flex items-center gap-1.5">
-                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-crimson-600"></i> Actividades y Punteos
+                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                                <button type="button" onclick="openNewCourseSheetModal()" class="px-2.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-900 text-white text-xs font-bold flex items-center gap-1">
+                                    <i data-lucide="file-plus-2" class="w-3.5 h-3.5 text-amber-300"></i> Nuevo Cuadro
                                 </button>
-                                <button type="button" onclick="saveCurrentGradebookToCloud(true)" class="px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5">
-                                    <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-emerald-400"></i> Guardar Notas
+                                <button type="button" onclick="openActivitiesConfigModal()" class="px-2.5 py-2 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold flex items-center gap-1">
+                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-crimson-600"></i> Actividades
                                 </button>
-                                <button type="button" onclick="exportGradesToExcel()" class="px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5">
-                                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Exportar Excel
+                                <button type="button" onclick="sendGradebookToGuide()" class="px-2.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1">
+                                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Enviar al Guía
+                                </button>
+                                <button type="button" onclick="exportGradesToExcel()" class="px-2.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1">
+                                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i> Excel Cotejo
+                                </button>
+                                <button type="button" onclick="exportReportCardsToExcel()" class="px-2.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1">
+                                    <i data-lucide="id-card" class="w-3.5 h-3.5"></i> Tarjetas Calificación
                                 </button>
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                            <div class="sm:col-span-5">
+                            <div class="sm:col-span-4">
+                                <label class="block text-[11px] font-bold text-navy-900 mb-1">Cuadro / Curso en este Grado</label>
+                                <select id="gradebookSheetSelector" onchange="handleGradebookSheetChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-navy-900 text-xs sm:text-sm font-bold">
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Área / Curso *</label>
                                 <input type="text" id="gradebookCourseInput" onchange="handleGradebookMetaChange()" placeholder="Ej. Comunicación y Lenguaje L2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold">
                             </div>
-                            <div class="sm:col-span-3">
-                                <label class="block text-[11px] font-bold text-navy-900 mb-1">Bloque / Unidad *</label>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-navy-900 mb-1">Unidad *</label>
                                 <select id="gradebookUnitSelect" onchange="handleGradebookUnitChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-navy-900 text-xs sm:text-sm font-bold">
-                                    <option value="I - 2026">Bloque I - 2026</option>
-                                    <option value="II - 2026">Bloque II - 2026</option>
-                                    <option value="III - 2026">Bloque III - 2026</option>
-                                    <option value="IV - 2026">Bloque IV - 2026</option>
+                                    <option value="Primera Unidad">Primera Unidad</option>
+                                    <option value="Segunda Unidad">Segunda Unidad</option>
+                                    <option value="Tercera Unidad">Tercera Unidad</option>
+                                    <option value="Cuarta Unidad">Cuarta Unidad</option>
                                 </select>
                             </div>
-                            <div class="sm:col-span-4 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 flex items-center justify-between gap-2">
-                                <span>Zona Configurada: <strong id="gradebookMaxZonaBadge" class="text-navy-900">70</strong> pts</span>
-                                <span>Eval. Final: <strong id="gradebookMaxExamBadge" class="text-navy-900">30</strong> pts</span>
-                                <span>Total: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
+                            <div class="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[11px] text-slate-600 flex items-center justify-between gap-1">
+                                <span>Zona: <strong id="gradebookMaxZonaBadge" class="text-navy-900">70</strong></span>
+                                <span>Final: <strong id="gradebookMaxExamBadge" class="text-navy-900">30</strong></span>
+                                <span>Tot: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
                             </div>
+                        </div>
+                        <!-- Bandeja de cuadros enviados al maestro guía de este grado -->
+                        <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
+                                    <i data-lucide="inbox" class="w-4 h-4 text-crimson-600"></i>
+                                    Cuadros Enviados por Docentes en este Grado
+                                </p>
+                                <span id="receivedGradebooksCount" class="text-[11px] font-bold bg-navy-900 text-white px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <div id="receivedGradebooksList" class="space-y-1.5"></div>
                         </div>
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
@@ -472,6 +478,52 @@
             </div>
         </footer>
     </div>
+
+    <!-- Recuadro al tocar A1 - A10 para mostrar actividad registrada -->
+    <div id="activityDetailModal" onclick="if(event.target === this) closeActivityDetailModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <span id="activityDetailCodeBadge" class="inline-block text-[11px] font-extrabold bg-navy-900 text-amber-300 px-2.5 py-0.5 rounded-md">A1</span>
+                    <h3 id="activityDetailTitle" class="font-bold text-navy-900 text-base mt-1.5 break-words"></h3>
+                </div>
+                <button type="button" onclick="closeActivityDetailModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1.5">
+                <p class="text-slate-500">Área / Curso: <strong id="activityDetailCourse" class="text-navy-900"></strong></p>
+                <p class="text-slate-500">Unidad: <strong id="activityDetailUnit" class="text-navy-900"></strong></p>
+                <p class="text-slate-500">Punteo Máximo: <strong id="activityDetailMax" class="text-crimson-600 text-sm"></strong> pts</p>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeActivityDetailModal(); openActivitiesConfigModal();" class="px-3.5 py-2 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold">Editar Actividad</button>
+                <button type="button" onclick="closeActivityDetailModal()" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recuadro para crear otro cuadro (curso) en el mismo grado -->
+    <div id="newCourseSheetModal" onclick="if(event.target === this) closeNewCourseSheetModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
+        <form onsubmit="createNewCourseSheet(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 class="font-bold text-navy-900 text-base">Crear Nuevo Cuadro de Curso</h3>
+                <button type="button" onclick="closeNewCourseSheetModal()" class="p-1 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500">Agrega otro curso en este mismo grado para registrar o enviar sus notas.</p>
+            <div>
+                <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Área / Curso *</label>
+                <input type="text" id="newCourseSheetName" required placeholder="Ej. Matemáticas / Ciencias Naturales" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeNewCourseSheetModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Crear Cuadro</button>
+            </div>
+        </form>
+    </div>
+
     <!-- Recuadro emergente para configurar actividades de zona y evaluación final -->
     <div id="activitiesConfigModal" onclick="if(event.target === this) closeActivitiesConfigModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <form onsubmit="saveActivitiesConfig(event)" class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
@@ -499,28 +551,33 @@
             </div>
         </form>
     </div>
+
     <!-- Recuadro emergente para registrar un nuevo alumno -->
     <div id="registerStudentModal" onclick="if(event.target === this) closeRegisterStudentModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div>
                     <h3 class="font-bold text-navy-900 text-base">Registrar Nuevo Alumno</h3>
-                    <p class="text-[11px] text-slate-500">Registra clave, nombre, encargados y salud.</p>
+                    <p class="text-[11px] text-slate-500">Registra clave, código, nombre, encargados y salud.</p>
                 </div>
                 <button type="button" onclick="closeRegisterStudentModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" title="Cerrar">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
             <div class="space-y-2.5">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                         <label class="block text-xs font-bold text-navy-900 mb-1">Clave *</label>
                         <input type="text" id="regStudentId" placeholder="Ej. 01" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Estudiante *</label>
-                        <input type="text" id="regStudentName" placeholder="Ej. María Fernanda Gómez" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                    <div>
+                        <label class="block text-xs font-bold text-navy-900 mb-1">Código Estudiante</label>
+                        <input type="text" id="regStudentCode" placeholder="Ej. K301VHS" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase">
                     </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Estudiante *</label>
+                    <input type="text" id="regStudentName" placeholder="Ej. María Fernanda Gómez" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
@@ -585,6 +642,7 @@
             </div>
         </div>
     </div>
+
     <!-- Recuadro de información del alumno, encargados, salud y contacto -->
     <div id="guardianInfoModal" onclick="if(event.target === this) closeGuardianInfoModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
@@ -592,7 +650,10 @@
                 <div class="flex items-center gap-3 min-w-0">
                     <img id="guardianModalPhoto" src="" alt="Foto del alumno" class="w-14 h-14 rounded-2xl object-cover border-2 border-navy-900 shrink-0">
                     <div class="min-w-0">
-                        <span id="guardianModalCode" class="inline-block text-[11px] font-extrabold bg-navy-900 text-white px-2 py-0.5 rounded-md">Clave: —</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span id="guardianModalCode" class="inline-block text-[11px] font-extrabold bg-navy-900 text-white px-2 py-0.5 rounded-md">Clave: —</span>
+                            <span id="guardianModalStudentCode" class="inline-block text-[11px] font-extrabold bg-slate-200 text-navy-900 px-2 py-0.5 rounded-md">Código: —</span>
+                        </div>
                         <h3 id="guardianModalStudentName" class="font-extrabold text-navy-900 text-base leading-tight mt-1 break-words"></h3>
                     </div>
                 </div>
@@ -665,6 +726,7 @@
             </div>
         </div>
     </div>
+
     <div id="newClassModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 flex items-center justify-center p-4">
         <form onsubmit="createNewClass(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border-t-4 border-crimson-600 space-y-4">
             <h3 class="font-bold text-navy-900 text-base">Crear Grado Guía</h3>
@@ -683,6 +745,7 @@
             </div>
         </form>
     </div>
+
     <div id="editGuideModal" onclick="if(event.target === this) closeEditGuideModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <form onsubmit="saveEditedGuide(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -711,19 +774,24 @@
             </div>
         </form>
     </div>
+
     <div id="editStudentModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 flex items-center justify-center p-4 overflow-y-auto">
         <form onsubmit="saveEditedStudent(event)" class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border-t-4 border-navy-900 space-y-3 my-auto max-h-[90vh] overflow-y-auto">
             <h3 class="font-bold text-navy-900 text-base">Editar Datos del Alumno</h3>
             <input type="hidden" id="editStudentOriginalId">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                     <label class="block text-xs font-bold text-navy-900 mb-1">Clave *</label>
                     <input type="text" id="editStudentId" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-bold text-navy-900 mb-1">Nombre Completo *</label>
-                    <input type="text" id="editStudentName" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <div>
+                    <label class="block text-xs font-bold text-navy-900 mb-1">Código Estudiante</label>
+                    <input type="text" id="editStudentCode" placeholder="Ej. K301VHS" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase">
                 </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-navy-900 mb-1">Nombre Completo *</label>
+                <input type="text" id="editStudentName" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
@@ -762,11 +830,14 @@
             </div>
         </form>
     </div>
+
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
         import { getFirestore, doc, setDoc, getDoc, getDocs, collection, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
             authDomain: "ineb-cajola-asistencia.firebaseapp.com",
@@ -776,18 +847,22 @@
             appId: "1:325897112815:web:986e224de175b230b85f1a",
             measurementId: "G-0PWY2RY9EP"
         };
+
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
         const MODEL_URL = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
+
         let currentUser = null;
         let catalogClasses = [];
         let myAttendanceByClass = {};
         let myGradebooksByClass = {};
+        let receivedGradebooksByClass = {};
         let activeClassId = null;
+        let activeSheetId = 'sheet_default';
         let selectedReportStudentId = null;
         let selectedGradeStudentId = null;
-        let activeGradeUnit = 'I - 2026';
+        let activeGradeUnit = 'Primera Unidad';
         let gradebookSaveTimer = null;
         let modelsLoaded = false;
         let faceMatcher = null;
@@ -805,6 +880,8 @@
         let voiceFinalBuffer = '';
         let voiceLatestHeard = '';
 
+        const UNIT_KEYS = ['Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad'];
+
         const DEFAULT_ACTIVITIES = [
             { name: 'Asistencia, participación y uniforme', max: 5 },
             { name: 'Carátula, separador y cuaderno forrado', max: 10 },
@@ -818,20 +895,79 @@
             { name: 'Actividad 10', max: 5 }
         ];
 
-        function getOrCreateClassGradebook(classId) {
+        const CNB_AREAS = [
+            'Matemáticas',
+            'Cultura e Idiomas Mayas Garífunas o Xincas',
+            'Comunicación y Lenguaje, Idioma Español',
+            'Comunicación y Lenguaje, Idioma Extranjero',
+            'Ciencias Naturales',
+            'Ciencias Sociales, Formación Ciudadana e Interculturalidad',
+            'Educación Artística (Musical-Artes Visuales-Teatro-Danza)',
+            'Emprendimiento',
+            'Tecnología del Aprendizaje y la Comunicación',
+            'Educación Física'
+        ];
+
+        function normalizeUnitName(rawUnit) {
+            if (!rawUnit) return 'Primera Unidad';
+            const u = String(rawUnit).trim();
+            if (UNIT_KEYS.includes(u)) return u;
+            if (/^I\b/i.test(u) || /primera/i.test(u)) return 'Primera Unidad';
+            if (/^II\b/i.test(u) || /segunda/i.test(u)) return 'Segunda Unidad';
+            if (/^III\b/i.test(u) || /tercera/i.test(u)) return 'Tercera Unidad';
+            if (/^IV\b/i.test(u) || /cuarta/i.test(u)) return 'Cuarta Unidad';
+            return 'Primera Unidad';
+        }
+
+        function ensureClassSheetsStructure(classId) {
             if (!myGradebooksByClass[classId]) {
-                myGradebooksByClass[classId] = { courseName: '', units: {} };
+                myGradebooksByClass[classId] = {
+                    activeSheetId: 'sheet_default',
+                    sheets: {
+                        sheet_default: {
+                            id: 'sheet_default',
+                            courseName: '',
+                            units: {}
+                        }
+                    }
+                };
             }
-            const gb = myGradebooksByClass[classId];
-            if (!gb.units) gb.units = {};
-            if (!gb.units[activeGradeUnit]) {
-                gb.units[activeGradeUnit] = {
+            const container = myGradebooksByClass[classId];
+            if (!container.sheets || typeof container.sheets !== 'object') {
+                const legacyCourse = container.courseName || '';
+                const legacyUnits = container.units || {};
+                container.sheets = {
+                    sheet_default: {
+                        id: 'sheet_default',
+                        courseName: legacyCourse,
+                        units: legacyUnits
+                    }
+                };
+            }
+            const sheetIds = Object.keys(container.sheets);
+            if (sheetIds.length === 0) {
+                container.sheets.sheet_default = { id: 'sheet_default', courseName: '', units: {} };
+            }
+            if (!activeSheetId || !container.sheets[activeSheetId]) {
+                activeSheetId = container.activeSheetId && container.sheets[container.activeSheetId]
+                    ? container.activeSheetId
+                    : Object.keys(container.sheets)[0];
+            }
+            container.activeSheetId = activeSheetId;
+            return container.sheets[activeSheetId];
+        }
+
+        function getOrCreateClassGradebook(classId) {
+            const sheet = ensureClassSheetsStructure(classId);
+            if (!sheet.units) sheet.units = {};
+            if (!sheet.units[activeGradeUnit]) {
+                sheet.units[activeGradeUnit] = {
                     activities: DEFAULT_ACTIVITIES.map(a => ({ ...a })),
                     examMax: 30,
                     scores: {}
                 };
             }
-            const unitObj = gb.units[activeGradeUnit];
+            const unitObj = sheet.units[activeGradeUnit];
             if (!Array.isArray(unitObj.activities) || unitObj.activities.length !== 10) {
                 unitObj.activities = DEFAULT_ACTIVITIES.map((def, i) => ({
                     name: (unitObj.activities && unitObj.activities[i]?.name) || def.name,
@@ -840,10 +976,11 @@
             }
             if (typeof unitObj.examMax !== 'number') unitObj.examMax = 30;
             if (!unitObj.scores) unitObj.scores = {};
-            return gb;
+            return sheet;
         }
 
         function computeStudentGradeTotals(unitObj, studentId) {
+            if (!unitObj || !unitObj.scores) return { zona: 0, exam: 0, total: 0, hasAnyScore: false };
             const stScores = unitObj.scores[studentId] || { acts: [], exam: '' };
             const acts = Array.isArray(stScores.acts) ? stScores.acts : [];
             let zona = 0;
@@ -855,7 +992,8 @@
             const exam = !isNaN(examVal) ? examVal : 0;
             const total = Math.round((zona + exam) * 100) / 100;
             zona = Math.round(zona * 100) / 100;
-            return { zona, exam, total, hasAnyScore: acts.some(v => v !== '' && v !== null && v !== undefined) || (stScores.exam !== '' && stScores.exam !== null && stScores.exam !== undefined) };
+            const hasAnyScore = acts.some(v => v !== '' && v !== null && v !== undefined) || (stScores.exam !== '' && stScores.exam !== null && stScores.exam !== undefined);
+            return { zona, exam, total, hasAnyScore };
         }
 
         function scheduleSaveGradebook() {
@@ -882,17 +1020,151 @@
             }
         };
 
+        window.openNewCourseSheetModal = () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            document.getElementById('newCourseSheetName').value = '';
+            document.getElementById('newCourseSheetModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeNewCourseSheetModal = () => {
+            document.getElementById('newCourseSheetModal').classList.add('hidden');
+        };
+
+        window.createNewCourseSheet = async (e) => {
+            e.preventDefault();
+            const cls = getActiveClass();
+            if (!cls) return;
+            const courseName = document.getElementById('newCourseSheetName').value.trim();
+            if (!courseName) return;
+            ensureClassSheetsStructure(cls.id);
+            const newId = 'sheet_' + Date.now();
+            myGradebooksByClass[cls.id].sheets[newId] = {
+                id: newId,
+                courseName,
+                units: {}
+            };
+            activeSheetId = newId;
+            myGradebooksByClass[cls.id].activeSheetId = newId;
+            window.closeNewCourseSheetModal();
+            renderGradesUI();
+            await window.saveCurrentGradebookToCloud(true);
+        };
+
+        window.handleGradebookSheetChange = () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            activeSheetId = document.getElementById('gradebookSheetSelector').value;
+            ensureClassSheetsStructure(cls.id);
+            myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
+            renderGradesUI();
+        };
+
         window.handleGradebookMetaChange = () => {
             const cls = getActiveClass();
             if (!cls) return;
             const gb = getOrCreateClassGradebook(cls.id);
             gb.courseName = document.getElementById('gradebookCourseInput').value.trim();
+            renderGradesUI();
             scheduleSaveGradebook();
         };
 
         window.handleGradebookUnitChange = () => {
             activeGradeUnit = document.getElementById('gradebookUnitSelect').value;
             renderGradesUI();
+        };
+
+        window.openActivityDetailModal = (actIndex) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const gb = getOrCreateClassGradebook(cls.id);
+            const unitObj = gb.units[activeGradeUnit];
+            const act = unitObj.activities[actIndex];
+            if (!act) return;
+            document.getElementById('activityDetailCodeBadge').textContent = `A${actIndex + 1}`;
+            document.getElementById('activityDetailTitle').textContent = act.name || `Actividad ${actIndex + 1}`;
+            document.getElementById('activityDetailCourse').textContent = gb.courseName || 'Sin nombre de curso';
+            document.getElementById('activityDetailUnit').textContent = activeGradeUnit;
+            document.getElementById('activityDetailMax').textContent = act.max;
+            document.getElementById('activityDetailModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeActivityDetailModal = () => {
+            document.getElementById('activityDetailModal').classList.add('hidden');
+        };
+
+        window.sendGradebookToGuide = async () => {
+            const cls = getActiveClass();
+            if (!cls || !currentUser) return;
+            await window.saveCurrentGradebookToCloud(false);
+            const gb = getOrCreateClassGradebook(cls.id);
+            const courseTitle = (gb.courseName || 'Curso sin nombre').trim();
+            const senderName = (document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || currentUser.email || 'Docente').trim();
+            const targetDocId = cls._docId || cls.id;
+            const payloadId = `${currentUser.uid}_${activeSheetId}`;
+            const cleanUnits = {};
+            Object.keys(gb.units || {}).forEach((uKey) => {
+                const uData = gb.units[uKey];
+                cleanUnits[uKey] = {
+                    activities: uData.activities || [],
+                    examMax: Number(uData.examMax) || 30,
+                    scores: uData.scores || {}
+                };
+            });
+            try {
+                await setDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId), {
+                    id: payloadId,
+                    sheetId: activeSheetId,
+                    classId: cls.id,
+                    grade: cls.grade,
+                    section: cls.section,
+                    courseName: courseTitle,
+                    senderUid: currentUser.uid,
+                    senderName,
+                    updatedAt: new Date().toISOString(),
+                    units: cleanUnits
+                }, { merge: true });
+                await loadReceivedGradebooksForClass(cls);
+                renderGradesUI();
+                showToast(`Cuadro "${courseTitle}" enviado al maestro guía (${cls.guideName}).`, 'success');
+            } catch (err) {
+                showToast('No se pudo enviar el cuadro: ' + (err.code || err.message), 'error');
+            }
+        };
+
+        async function loadReceivedGradebooksForClass(cls) {
+            if (!cls) return;
+            const targetDocId = cls._docId || cls.id;
+            try {
+                const snap = await getDocs(collection(db, "aulas_catalogo", targetDocId, "cuadros_enviados"));
+                const items = [];
+                snap.forEach((d) => items.push(d.data()));
+                receivedGradebooksByClass[cls.id] = items;
+            } catch (_) {
+                receivedGradebooksByClass[cls.id] = receivedGradebooksByClass[cls.id] || [];
+            }
+        }
+
+        window.loadReceivedGradebookIntoEditor = (payloadId) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const items = receivedGradebooksByClass[cls.id] || [];
+            const item = items.find(x => x.id === payloadId);
+            if (!item) return;
+            ensureClassSheetsStructure(cls.id);
+            const targetSheetKey = `imported_${item.id}`;
+            myGradebooksByClass[cls.id].sheets[targetSheetKey] = {
+                id: targetSheetKey,
+                courseName: `${item.courseName} (${item.senderName})`,
+                units: item.units || {}
+            };
+            activeSheetId = targetSheetKey;
+            myGradebooksByClass[cls.id].activeSheetId = targetSheetKey;
+            renderGradesUI();
+            scheduleSaveGradebook();
+            showToast(`Cuadro de ${item.senderName} cargado en el editor.`, 'success');
         };
 
         window.selectGradeStudentRow = (studentId) => {
@@ -1007,6 +1279,45 @@
         function renderGradesUI() {
             const cls = getActiveClass();
             if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            const sheetSelector = document.getElementById('gradebookSheetSelector');
+            const sheetsObj = myGradebooksByClass[cls.id].sheets;
+            const sheetKeys = Object.keys(sheetsObj);
+            if (sheetSelector) {
+                sheetSelector.innerHTML = sheetKeys.map((k, idx) => {
+                    const label = (sheetsObj[k].courseName || '').trim() || `Cuadro ${idx + 1}`;
+                    return `<option value="${k}">${label}</option>`;
+                }).join('');
+                sheetSelector.value = activeSheetId;
+            }
+
+            // Panel de cuadros recibidos en este grado (visible al guía o si hay cuadros recibidos)
+            const receivedPanel = document.getElementById('receivedGradebooksPanel');
+            const receivedList = document.getElementById('receivedGradebooksList');
+            const receivedCount = document.getElementById('receivedGradebooksCount');
+            const items = receivedGradebooksByClass[cls.id] || [];
+            if (receivedPanel && receivedList && receivedCount) {
+                if (isCurrentUserGuide(cls) || items.length > 0) {
+                    receivedPanel.classList.remove('hidden');
+                    receivedCount.textContent = items.length;
+                    receivedList.innerHTML = items.length === 0
+                        ? '<p class="text-[11px] text-slate-500">Aún no se han recibido cuadros enviados de otros cursos en este grado.</p>'
+                        : items.map(it => `
+                            <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs">
+                                <div class="min-w-0">
+                                    <span class="font-bold text-navy-900">${it.courseName}</span>
+                                    <span class="text-slate-500">• Enviado por <strong>${it.senderName}</strong></span>
+                                </div>
+                                <button type="button" onclick="loadReceivedGradebookIntoEditor('${it.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
+                                    Cargar Cuadro
+                                </button>
+                            </div>
+                        `).join('');
+                } else {
+                    receivedPanel.classList.add('hidden');
+                }
+            }
+
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = gb.units[activeGradeUnit];
             const courseInput = document.getElementById('gradebookCourseInput');
@@ -1022,9 +1333,9 @@
             document.getElementById('gradebookMaxTotalBadge').textContent = zonaMax + examMax;
 
             const actHeaders = unitObj.activities.map((a, idx) => `
-                <th class="py-2 px-1 text-center border-l border-navy-800 min-w-[46px]" title="${a.name} (${a.max} pts)">
-                    <div class="text-[9px] text-slate-300 font-normal truncate max-w-[54px] mx-auto">A${idx + 1}</div>
-                    <div class="text-[11px] font-extrabold text-amber-300">${a.max}</div>
+                <th onclick="openActivityDetailModal(${idx})" class="py-2 px-1 text-center border-l border-navy-800 min-w-[46px] cursor-pointer hover:bg-navy-800 transition-colors" title="Toca para ver: ${a.name} (${a.max} pts)">
+                    <div class="text-[10px] font-extrabold text-white underline decoration-amber-400">A${idx + 1}</div>
+                    <div class="text-[10px] font-bold text-amber-300">${a.max}</div>
                 </th>
             `).join('');
 
@@ -1108,19 +1419,13 @@
             const sheet = workbook.addWorksheet(safeSheetName);
             sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
 
-            // 16 columnas: A=No., B=APELLIDOS, C=NOMBRE, D..M=10 Actividades, N=ZONA, O=EVALUACIÓN FINAL, P=NOTA FINAL
             sheet.columns = [
-                { width: 5.5 },
-                { width: 22 },
-                { width: 22 },
+                { width: 5.5 }, { width: 22 }, { width: 22 },
                 { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
                 { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
-                { width: 6.5 },
-                { width: 7.5 },
-                { width: 7.5 }
+                { width: 6.5 }, { width: 7.5 }, { width: 7.5 }
             ];
 
-            // Encabezado oficial (filas 1 a 4)
             try {
                 const response = await fetch('encabezado1.png');
                 if (response.ok) {
@@ -1139,16 +1444,14 @@
                 right: { style: 'thin', color: { argb: 'FF334155' } }
             };
 
-            // Fila 5: REGISTRO DE ACTIVIDADES CON PONDERACIÓN | ÁREA | BLOQUE
             sheet.mergeCells('A5:C5');
             sheet.getCell('A5').value = 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:';
             sheet.mergeCells('D5:M5');
             sheet.getCell('D5').value = `ÁREA: ${courseName}`;
             sheet.mergeCells('N5:P5');
-            sheet.getCell('N5').value = `BLOQUE: ${activeGradeUnit}`;
+            sheet.getCell('N5').value = `UNIDAD: ${activeGradeUnit.toUpperCase()}`;
             sheet.getRow(5).height = 20;
 
-            // Fila 6: NOMBRE DEL DOCENTE | GRADO | SECCIÓN
             sheet.mergeCells('A6:F6');
             sheet.getCell('A6').value = `NOMBRE DEL DOCENTE: ${teacherName}`;
             sheet.mergeCells('G6:M6');
@@ -1167,7 +1470,6 @@
                 }
             }
 
-            // Fila 7: Bloques de encabezado de tabla (Grado/Sección, Curso, 10 actividades en vertical, Zona, Eval Final, Nota Final)
             sheet.mergeCells('A7:B7');
             sheet.getCell('A7').value = `GRADO: ${gradeUpper}\nSECCIÓN: "${sectionUpper}"`;
             sheet.getCell('C7').value = `CURSO:\n${courseName}`;
@@ -1192,7 +1494,6 @@
                 cell.border = thinBorder;
             }
 
-            // Fila 8: NO. | APELLIDOS | NOMBRE | Punteos máximos
             sheet.getCell('A8').value = 'NO.';
             sheet.getCell('B8').value = 'APELLIDOS';
             sheet.getCell('C8').value = 'NOMBRE';
@@ -1214,7 +1515,6 @@
                 cell.border = thinBorder;
             }
 
-            // Filas de estudiantes (a partir de fila 9)
             const startDataRow = 9;
             cls.students.forEach((s, index) => {
                 const rIdx = startDataRow + index;
@@ -1225,20 +1525,15 @@
                 row.getCell(1).value = Number(s.id) || s.id;
                 row.getCell(2).value = apellidos.toUpperCase();
                 row.getCell(3).value = nombres.toUpperCase();
-
                 for (let i = 0; i < 10; i++) {
                     const val = stScores.acts && stScores.acts[i] !== '' && stScores.acts[i] !== undefined && stScores.acts[i] !== null
-                        ? Number(stScores.acts[i])
-                        : 0;
+                        ? Number(stScores.acts[i]) : 0;
                     row.getCell(4 + i).value = val;
                 }
                 row.getCell(14).value = { formula: `SUM(D${rIdx}:M${rIdx})` };
-                const examVal = stScores.exam !== '' && stScores.exam !== undefined && stScores.exam !== null
-                    ? Number(stScores.exam)
-                    : 0;
+                const examVal = stScores.exam !== '' && stScores.exam !== undefined && stScores.exam !== null ? Number(stScores.exam) : 0;
                 row.getCell(15).value = examVal;
                 row.getCell(16).value = { formula: `N${rIdx}+O${rIdx}` };
-
                 const { total } = computeStudentGradeTotals(unitObj, s.id);
                 for (let c = 1; c <= 16; c++) {
                     const cell = row.getCell(c);
@@ -1247,34 +1542,25 @@
                         bold: c === 1 || c >= 14,
                         color: { argb: (c === 16 && total < 60) ? 'FFB91C1C' : 'FF0F172A' }
                     };
-                    if (c === 14 || c === 16) {
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-                    }
-                    cell.alignment = {
-                        horizontal: (c === 2 || c === 3) ? 'left' : 'center',
-                        vertical: 'middle'
-                    };
+                    if (c === 14 || c === 16) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
             });
 
-            // Firmas al pie del documento (Comisión de Evaluación y Docente)
             const sigRow = startDataRow + cls.students.length + 3;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
             sheet.getCell(`B${sigRow}`).alignment = { horizontal: 'center' };
-
             sheet.mergeCells(`B${sigRow + 1}:F${sigRow + 1}`);
             sheet.getCell(`B${sigRow + 1}`).value = 'COMISIÓN DE EVALUACIÓN';
             sheet.getCell(`B${sigRow + 1}`).font = { bold: true, size: 9 };
             sheet.getCell(`B${sigRow + 1}`).alignment = { horizontal: 'center' };
-
             sheet.mergeCells(`J${sigRow}:P${sigRow}`);
             sheet.getCell(`J${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`J${sigRow}`).font = { bold: true, size: 9 };
             sheet.getCell(`J${sigRow}`).alignment = { horizontal: 'center' };
-
             sheet.mergeCells(`J${sigRow + 1}:P${sigRow + 1}`);
             sheet.getCell(`J${sigRow + 1}`).value = `DOCENTE: ${teacherName}`;
             sheet.getCell(`J${sigRow + 1}`).font = { bold: true, size: 9 };
@@ -1285,10 +1571,232 @@
             const a = document.createElement('a');
             a.href = url;
             a.download = `Cotejo_${cls.grade}_${cls.section}_${courseName.replace(/\s+/g, '_')}_${activeGradeUnit.replace(/\s+/g, '')}.xlsx`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        };
+
+        // Genera tarjetas de calificaciones con diseño igual al modelo adjunto (con foto y promedio total)
+        window.exportReportCardsToExcel = async () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            const sheetsObj = myGradebooksByClass[cls.id].sheets;
+            const receivedList = receivedGradebooksByClass[cls.id] || [];
+
+            // Combinar cursos propios y cuadros recibidos para buscar notas por área y unidad
+            const allCourseSources = Object.values(sheetsObj).concat(receivedList);
+
+            let logoBuffer = null;
+            let logoExt = 'png';
+            for (const fname of ['logoineb.png', 'logoineb-icon.png']) {
+                try {
+                    const resp = await fetch(fname);
+                    if (resp.ok) {
+                        logoBuffer = await resp.arrayBuffer();
+                        logoExt = fname.endsWith('.jpg') ? 'jpeg' : 'png';
+                        break;
+                    }
+                } catch (_) {}
+            }
+
+            const workbook = new ExcelJS.Workbook();
+            const guideNameUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
+            const gradeUpper = String(cls.grade || '').toUpperCase();
+            const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+            };
+
+            cls.students.forEach((st, idx) => {
+                const rawSheetTitle = `${st.id || (idx + 1)}_${st.name}`.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || `Alumno_${idx + 1}`;
+                const sheet = workbook.addWorksheet(rawSheetTitle);
+                sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+
+                // Columnas A..H: A=No. en área, B=Logo/Foto, C=ÁREAS, D=1ra, E=2da, F=3ra, G=4ta, H=Promedios Finales
+                sheet.columns = [
+                    { width: 5 },
+                    { width: 12 },
+                    { width: 46 },
+                    { width: 13 },
+                    { width: 13 },
+                    { width: 13 },
+                    { width: 13 },
+                    { width: 15 }
+                ];
+
+                // Encabezado superior azul marino (#0A1E40) y franja roja izquierda (#C8102E)
+                for (let r = 1; r <= 4; r++) {
+                    sheet.getRow(r).height = 18;
+                    for (let c = 1; c <= 8; c++) {
+                        const cell = sheet.getCell(r, c);
+                        cell.fill = {
+                            type: 'pattern',
+                            pattern: 'solid',
+                            fgColor: { argb: (c <= 2 && r <= 3) ? 'FFC8102E' : 'FF0A1E40' }
+                        };
+                    }
+                }
+
+                sheet.mergeCells('C1:H1');
+                sheet.getCell('C1').value = 'Instituto Nacional de Educación Básica';
+                sheet.getCell('C1').font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+                sheet.getCell('C1').alignment = { horizontal: 'center', vertical: 'middle' };
+
+                sheet.mergeCells('C2:H2');
+                sheet.getCell('C2').value = 'INEB';
+                sheet.getCell('C2').font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' } };
+                sheet.getCell('C2').alignment = { horizontal: 'center', vertical: 'middle' };
+
+                sheet.mergeCells('A4:H4');
+                sheet.getCell('A4').value = 'TARJETA DE CALIFICACIONES 2026';
+                sheet.getCell('A4').font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+                sheet.getCell('A4').alignment = { horizontal: 'center', vertical: 'middle' };
+                for (let c = 1; c <= 8; c++) {
+                    sheet.getCell(4, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
+                }
+
+                if (logoBuffer) {
+                    const logoId = workbook.addImage({ buffer: logoBuffer, extension: logoExt });
+                    sheet.addImage(logoId, { tl: { col: 1.15, row: 0.15 }, ext: { width: 52, height: 52 } });
+                }
+
+                // Fila 5: Estudiante | Clave | Grado
+                sheet.mergeCells('A5:C5');
+                sheet.getCell('A5').value = `Estudiante: ${String(st.name || '').toUpperCase()}`;
+                sheet.mergeCells('D5:E5');
+                sheet.getCell('D5').value = `Clave: ${st.id}`;
+                sheet.mergeCells('F5:H5');
+                sheet.getCell('F5').value = `Grado: ${gradeUpper}`;
+                sheet.getRow(5).height = 20;
+
+                // Fila 6: Docente Guía | Código | Sección
+                sheet.mergeCells('A6:C6');
+                sheet.getCell('A6').value = `Docente Guía: ${guideNameUpper}`;
+                sheet.mergeCells('D6:E6');
+                sheet.getCell('D6').value = `Codigo: ${(st.studentCode || '—').toUpperCase()}`;
+                sheet.mergeCells('F6:H6');
+                sheet.getCell('F6').value = `Sección: "${sectionClean}"`;
+                sheet.getRow(6).height = 20;
+
+                for (let r = 5; r <= 6; r++) {
+                    for (let c = 1; c <= 8; c++) {
+                        const cell = sheet.getCell(r, c);
+                        cell.font = { bold: true, size: 9, color: { argb: 'FF0A1E40' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                        cell.alignment = {
+                            horizontal: c <= 3 ? 'left' : 'center',
+                            vertical: 'middle'
+                        };
+                        cell.border = thinBorder;
+                    }
+                }
+
+                // Fila 7: Cabecera de tabla de áreas y unidades
+                sheet.mergeCells('A7:C7');
+                sheet.getCell('A7').value = 'AREAS';
+                sheet.getCell('D7').value = 'Primera\nUnidad';
+                sheet.getCell('E7').value = 'Segunda\nUnidad';
+                sheet.getCell('F7').value = 'Tercera\nUnidad';
+                sheet.getCell('G7').value = 'Cuarta Unidad';
+                sheet.getCell('H7').value = 'Promedios\nFinales';
+                sheet.getRow(7).height = 28;
+
+                for (let c = 1; c <= 8; c++) {
+                    const cell = sheet.getCell(7, c);
+                    cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
+                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle', wrapText: true };
+                    cell.border = thinBorder;
+                }
+
+                // Filas 8..17: 10 Áreas
+                const startRow = 8;
+                CNB_AREAS.forEach((areaName, aIdx) => {
+                    const rNum = startRow + aIdx;
+                    const row = sheet.getRow(rNum);
+                    row.height = 19;
+                    sheet.mergeCells(`A${rNum}:B${rNum}`);
+                    row.getCell(1).value = aIdx + 1;
+                    row.getCell(3).value = areaName;
+
+                    const unitVals = UNIT_KEYS.map((uLabel) => {
+                        const matchingSrc = allCourseSources.find((src) => {
+                            const sName = String(src.courseName || '').toLowerCase();
+                            const aLower = areaName.toLowerCase();
+                            return sName && (sName.includes(aLower) || aLower.includes(sName.split('(')[0].trim()));
+                        });
+                        if (!matchingSrc || !matchingSrc.units) return '';
+                        const unitKeyFound = Object.keys(matchingSrc.units).find(k => normalizeUnitName(k) === uLabel);
+                        if (!unitKeyFound) return '';
+                        const calc = computeStudentGradeTotals(matchingSrc.units[unitKeyFound], st.id);
+                        return calc.hasAnyScore ? calc.total : '';
+                    });
+
+                    unitVals.forEach((uv, uIdx) => {
+                        row.getCell(4 + uIdx).value = uv === '' ? '' : Number(uv);
+                    });
+
+                    // Promedio Final de cada área usando AVERAGE sobre las unidades con nota
+                    row.getCell(8).value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),0),"")` };
+
+                    for (let c = 1; c <= 8; c++) {
+                        const cell = row.getCell(c);
+                        const numVal = typeof cell.value === 'number' ? cell.value : null;
+                        const isLow = numVal !== null && numVal < 60;
+                        cell.font = {
+                            size: 9,
+                            bold: c === 8 || isLow,
+                            color: { argb: isLow ? 'FFB91C1C' : 'FF0F172A' }
+                        };
+                        if (c === 8) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                        cell.alignment = { horizontal: c === 3 ? 'left' : 'center', vertical: 'middle' };
+                        cell.border = thinBorder;
+                    }
+                });
+
+                // Fila 18: TOTAL DE PROMEDIOS
+                const totRowNum = startRow + CNB_AREAS.length;
+                sheet.mergeCells(`A${totRowNum}:C${totRowNum}`);
+                sheet.getCell(`A${totRowNum}`).value = 'TOTAL DE PROMEDIOS.';
+                sheet.getRow(totRowNum).height = 22;
+
+                ['D', 'E', 'F', 'G', 'H'].forEach((colLet, idx) => {
+                    const cell = sheet.getCell(`${colLet}${totRowNum}`);
+                    cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${startRow}:${colLet}${totRowNum - 1}),0),"")` };
+                });
+
+                for (let c = 1; c <= 8; c++) {
+                    const cell = sheet.getCell(totRowNum, c);
+                    cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
+                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
+                    cell.border = thinBorder;
+                }
+
+                // Adjuntar fotografía del estudiante al lado derecho de la tarjeta si existe
+                if (st.photo && st.photo.startsWith('data:image/')) {
+                    try {
+                        const base64Part = st.photo.split(',')[1];
+                        const isPng = st.photo.includes('image/png');
+                        const binaryStr = atob(base64Part);
+                        const len = binaryStr.length;
+                        const bytes = new Uint8Array(len);
+                        for (let b = 0; b < len; b++) bytes[b] = binaryStr.charCodeAt(b);
+                        const photoId = workbook.addImage({ buffer: bytes.buffer, extension: isPng ? 'png' : 'jpeg' });
+                        sheet.addImage(photoId, { tl: { col: 8.4, row: 4 }, ext: { width: 92, height: 112 } });
+                    } catch (_) {}
+                }
+            });
+
+            const outBuffer = await workbook.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Tarjetas_Calificaciones_${cls.grade}_${cls.section}.xlsx`;
+            document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
 
         window.openEditGuideModal = () => {
@@ -1383,6 +1891,7 @@
             if (!s) return;
             document.getElementById('guardianModalPhoto').src = s.photo || 'logoineb.png';
             document.getElementById('guardianModalCode').textContent = `Clave: ${s.id}`;
+            document.getElementById('guardianModalStudentCode').textContent = `Código: ${(s.studentCode || '—').trim() || '—'}`;
             document.getElementById('guardianModalStudentName').textContent = s.name;
             document.getElementById('guardianModalName').textContent = (s.guardianName || '').trim() || 'No registrado';
             document.getElementById('guardianModalPhone').textContent = (s.guardianPhone || '').trim() || 'No registrado';
@@ -1704,7 +2213,7 @@
                 await loadSharedCatalogAndPrivateAttendance();
                 await loadFaceApiModels();
             } else {
-                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; activeClassId = null; selectedReportStudentId = null; selectedGradeStudentId = null;
+                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; selectedReportStudentId = null; selectedGradeStudentId = null;
                 document.getElementById('appContainer').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
             }
@@ -1747,6 +2256,7 @@
                 ...inc,
                 id: resolvedId,
                 name: resolvedName,
+                studentCode: (inc.studentCode || base.studentCode || '').trim(),
                 _order: resolvedOrder,
                 guardianName: (inc.guardianName || base.guardianName || '').trim(),
                 guardianPhone: (inc.guardianPhone || base.guardianPhone || '').trim(),
@@ -1799,7 +2309,7 @@
                     const orderedStudents = Array.from(studentsMap.values())
                         .sort((a, b) => (a._order ?? 0) - (b._order ?? 0))
                         .map(({ _order, ...rest }) => rest);
-                    loadedClasses.push({
+                    const clsObj = {
                         id: classId,
                         _docId: docSnap.id,
                         grade: data.grade || '',
@@ -1807,7 +2317,9 @@
                         guideUid: data.guideUid || '',
                         guideName: data.guideName || 'Docente Guía',
                         students: orderedStudents
-                    });
+                    };
+                    loadedClasses.push(clsObj);
+                    await loadReceivedGradebooksForClass(clsObj);
                 }
             } catch (catErr) {
                 debugErrors.push(`aulas_catalogo: ${catErr.code || catErr.message}`);
@@ -1890,6 +2402,7 @@
         function serializeStudentDoc(s, orderIndex = 0) {
             return {
                 id: s.id,
+                studentCode: s.studentCode || '',
                 name: s.name,
                 guardianName: s.guardianName || '',
                 guardianPhone: s.guardianPhone || '',
@@ -2037,6 +2550,9 @@
             selectedGradeStudentId = null;
             const cls = getActiveClass();
             if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
+            loadReceivedGradebooksForClass(cls).then(() => renderGradesUI());
             const title = `${cls.grade} (${cls.section})`;
             document.getElementById('scannerClassTitle').textContent = title;
             document.getElementById('regClassLabel').textContent = title;
@@ -2066,12 +2582,8 @@
                 if (docId !== deletedId) {
                     await deleteDoc(doc(db, "aulas_catalogo", deletedId));
                 }
-                if (myAttendanceByClass[deletedId]) {
-                    delete myAttendanceByClass[deletedId];
-                }
-                if (myGradebooksByClass[deletedId]) {
-                    delete myGradebooksByClass[deletedId];
-                }
+                if (myAttendanceByClass[deletedId]) delete myAttendanceByClass[deletedId];
+                if (myGradebooksByClass[deletedId]) delete myGradebooksByClass[deletedId];
                 if (currentUser) {
                     const teacherRef = doc(db, "docentes", currentUser.uid);
                     const teacherSnap = await getDoc(teacherRef);
@@ -2191,6 +2703,7 @@
             const cls = getActiveClass();
             if (!cls || !isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede registrar alumnos.', 'error'); return; }
             const id = document.getElementById('regStudentId').value.trim();
+            const studentCode = document.getElementById('regStudentCode').value.trim().toUpperCase();
             const name = document.getElementById('regStudentName').value.trim();
             const guardianName = document.getElementById('regGuardianName').value.trim();
             const guardianPhone = document.getElementById('regGuardianPhone').value.trim();
@@ -2203,13 +2716,14 @@
             if (!id || !name || !currentRegDescriptor) { showToast('Completa clave, nombre y foto.', 'error'); return; }
             if (cls.students.some(s => s.id === id)) { showToast('Ya existe un alumno con esa clave.', 'error'); return; }
             btn.disabled = true; btn.textContent = 'Subiendo a la nube...';
-            const newStudent = { id, name, guardianName, guardianPhone, guardian2Name, guardian2Phone, healthCondition, healthMedication, emergencyPhone, active: true, photo: currentRegPhotoDataUrl, descriptor: currentRegDescriptor };
+            const newStudent = { id, studentCode, name, guardianName, guardianPhone, guardian2Name, guardian2Phone, healthCondition, healthMedication, emergencyPhone, active: true, photo: currentRegPhotoDataUrl, descriptor: currentRegDescriptor };
             const newIndex = cls.students.length;
             cls.students.push(newStudent);
             try {
                 if (!(await saveSingleStudentToCloud(cls, newStudent, newIndex))) { cls.students.pop(); return; }
                 rebuildFaceMatcher(); renderClassSelector();
                 document.getElementById('regStudentId').value = '';
+                document.getElementById('regStudentCode').value = '';
                 document.getElementById('regStudentName').value = '';
                 document.getElementById('regGuardianName').value = '';
                 document.getElementById('regGuardianPhone').value = '';
@@ -2279,6 +2793,7 @@
             if (!s) return;
             document.getElementById('editStudentOriginalId').value = s.id;
             document.getElementById('editStudentId').value = s.id;
+            document.getElementById('editStudentCode').value = s.studentCode || '';
             document.getElementById('editStudentName').value = s.name;
             document.getElementById('editGuardianName').value = s.guardianName || '';
             document.getElementById('editGuardianPhone').value = s.guardianPhone || '';
@@ -2295,6 +2810,7 @@
             if (!cls || !isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede guardar cambios en este grado.', 'error'); return; }
             const originalId = document.getElementById('editStudentOriginalId').value;
             const newId = document.getElementById('editStudentId').value.trim();
+            const newStudentCode = document.getElementById('editStudentCode').value.trim().toUpperCase();
             const newName = document.getElementById('editStudentName').value.trim();
             const newGuardianName = document.getElementById('editGuardianName').value.trim();
             const newGuardianPhone = document.getElementById('editGuardianPhone').value.trim();
@@ -2307,6 +2823,7 @@
             if (!student) return;
             const prev = {
                 id: student.id,
+                studentCode: student.studentCode || '',
                 name: student.name,
                 guardianName: student.guardianName || '',
                 guardianPhone: student.guardianPhone || '',
@@ -2317,6 +2834,7 @@
                 emergencyPhone: student.emergencyPhone || ''
             };
             student.id = newId;
+            student.studentCode = newStudentCode;
             student.name = newName;
             student.guardianName = newGuardianName;
             student.guardianPhone = newGuardianPhone;
@@ -2330,12 +2848,14 @@
                 Object.keys(classAtt).forEach((dKey) => {
                     if (classAtt[dKey]?.[prev.id]) { classAtt[dKey][newId] = classAtt[dKey][prev.id]; delete classAtt[dKey][prev.id]; }
                 });
-                const gb = getOrCreateClassGradebook(cls.id);
-                Object.keys(gb.units || {}).forEach((uKey) => {
-                    if (gb.units[uKey]?.scores?.[prev.id]) {
-                        gb.units[uKey].scores[newId] = gb.units[uKey].scores[prev.id];
-                        delete gb.units[uKey].scores[prev.id];
-                    }
+                ensureClassSheetsStructure(cls.id);
+                Object.values(myGradebooksByClass[cls.id].sheets || {}).forEach((sh) => {
+                    Object.keys(sh.units || {}).forEach((uKey) => {
+                        if (sh.units[uKey]?.scores?.[prev.id]) {
+                            sh.units[uKey].scores[newId] = sh.units[uKey].scores[prev.id];
+                            delete sh.units[uKey].scores[prev.id];
+                        }
+                    });
                 });
                 await saveMyPrivateAttendanceToCloud();
                 await window.saveCurrentGradebookToCloud(false);
@@ -2476,7 +2996,7 @@
                                     <p class="font-bold text-navy-900 text-xs sm:text-sm truncate underline decoration-slate-300 underline-offset-2 ${isActive ? '' : 'line-through text-slate-500'}">${s.name}</p>
                                     ${isActive ? '' : '<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-extrabold uppercase shrink-0">Desactivado</span>'}
                                 </div>
-                                <p class="text-[11px] text-slate-500">Clave: ${s.id}</p>
+                                <p class="text-[11px] text-slate-500">Clave: ${s.id}${s.studentCode ? ` • Cód: ${s.studentCode}` : ''}</p>
                             </div>
                         </button>
                         ${canEditRoster ? `<div class="relative shrink-0">
@@ -2717,7 +3237,6 @@
             container.appendChild(toast);
             setTimeout(() => toast.remove(), 3500);
         }
-        // Instalación PWA desde Chrome y actualización automática sin intervención del usuario
         let deferredInstallPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -2770,7 +3289,6 @@
         lucide.createIcons();
     </script>
     <script>
-        /* Aviso si la conexión con la nube tarda demasiado */
         setTimeout(function () {
             var ov = document.getElementById('loadingOverlay');
             if (ov && !ov.classList.contains('hidden')) {
