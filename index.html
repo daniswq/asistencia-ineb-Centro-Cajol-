@@ -403,6 +403,11 @@
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
                         <div id="gradesSubjectBanner" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
                             <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" onclick="openMyCoursesPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                    <i data-lucide="book-open" class="w-4 h-4 text-sky-300"></i>
+                                    <span>Mis Cursos</span>
+                                    <span id="myCoursesCountBadge" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
+                                </button>
                                 <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300"></i>
                                     <span>Opciones</span>
@@ -413,6 +418,16 @@
                                     <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
                             </div>
+                        </div>
+
+                        <div id="myCoursesPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
+                                    <i data-lucide="book-open" class="w-4 h-4 text-sky-700"></i>
+                                    Mis Cursos Creados en este Grado
+                                </p>
+                            </div>
+                            <div id="myCoursesList" class="space-y-1.5"></div>
                         </div>
 
                         <div id="loadedReadOnlyBanner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
@@ -896,6 +911,7 @@
         let activeSheetId = 'sheet_default';
         let loadedReadOnlyItem = null;
         let showReceivedPanel = false;
+        let showMyCoursesPanel = false;
         let selectedReportStudentId = null;
         let selectedGradeStudentId = null;
         let activeGradeUnit = 'Primera Unidad';
@@ -969,8 +985,50 @@
         };
 
         window.toggleReceivedGradebooksPanel = () => {
-            showReceivedPanel = !showReceivedPanel;
+            showReceivedPanel = true;
+            showMyCoursesPanel = false;
             renderGradesUI();
+        };
+
+        window.openMyCoursesPanel = () => {
+            showMyCoursesPanel = true;
+            showReceivedPanel = false;
+            renderGradesUI();
+        };
+
+        window.selectCourseFromMyCourses = (sheetKey) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            if (!myGradebooksByClass[cls.id].sheets[sheetKey]) return;
+            loadedReadOnlyItem = null;
+            showMyCoursesPanel = false;
+            showReceivedPanel = false;
+            activeSheetId = sheetKey;
+            myGradebooksByClass[cls.id].activeSheetId = sheetKey;
+            renderGradesUI();
+        };
+
+        window.deleteCourseFromMyCourses = async (sheetKey) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            const sheetsObj = myGradebooksByClass[cls.id].sheets;
+            const targetSheet = sheetsObj[sheetKey];
+            if (!targetSheet) return;
+            const label = (targetSheet.courseName || '').trim() || 'este curso';
+            if (!confirm(`¿Seguro que deseas borrar el curso "${label}"?`)) return;
+            delete sheetsObj[sheetKey];
+            const remainingKeys = Object.keys(sheetsObj);
+            if (remainingKeys.length === 0) {
+                sheetsObj.sheet_default = { id: 'sheet_default', courseName: '', units: {} };
+                activeSheetId = 'sheet_default';
+            } else if (activeSheetId === sheetKey) {
+                activeSheetId = remainingKeys[0];
+            }
+            myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
+            renderGradesUI();
+            await window.saveCurrentGradebookToCloud(true);
         };
 
         window.toggleSentItemMenu = (itemId, event) => {
@@ -1120,6 +1178,7 @@
             if (!cls) return;
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
+            showMyCoursesPanel = false;
             document.getElementById('newCourseSheetName').value = '';
             document.getElementById('newCourseSheetModal').classList.remove('hidden');
             lucide.createIcons();
@@ -1146,6 +1205,7 @@
             myGradebooksByClass[cls.id].activeSheetId = newId;
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
+            showMyCoursesPanel = false;
             window.closeNewCourseSheetModal();
             renderGradesUI();
             await window.saveCurrentGradebookToCloud(true);
@@ -1181,6 +1241,7 @@
             const cls = getActiveClass();
             if (!cls) return;
             loadedReadOnlyItem = null;
+            showMyCoursesPanel = false;
             activeSheetId = document.getElementById('gradebookSheetSelector').value;
             ensureClassSheetsStructure(cls.id);
             myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
@@ -1309,6 +1370,7 @@
             if (!item) return;
             loadedReadOnlyItem = item;
             showReceivedPanel = false;
+            showMyCoursesPanel = false;
             renderGradesUI();
             document.getElementById('gradesTableContainer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             showToast(`Cuadro "${item.courseName}" cargado abajo en solo lectura.`, 'success');
@@ -1490,12 +1552,54 @@
                 sheetSelector.value = activeSheetId;
             }
 
+            const createdSheetsList = sheetKeys
+                .map((k, idx) => ({
+                    key: k,
+                    name: (sheetsObj[k].courseName || '').trim(),
+                    fallbackName: `Cuadro ${idx + 1}`
+                }))
+                .filter(item => Boolean(item.name));
+
+            const myCoursesBadge = document.getElementById('myCoursesCountBadge');
+            if (myCoursesBadge) myCoursesBadge.textContent = createdSheetsList.length;
+
+            const myCoursesPanel = document.getElementById('myCoursesPanel');
+            const myCoursesList = document.getElementById('myCoursesList');
+            if (myCoursesPanel && myCoursesList) {
+                myCoursesPanel.classList.toggle('hidden', !showMyCoursesPanel);
+                myCoursesList.innerHTML = createdSheetsList.length === 0
+                    ? '<p class="text-[11px] text-slate-500">Aún no has creado cursos en este grado. Usa Opciones &rarr; Nuevo Cuadro.</p>'
+                    : createdSheetsList.map(item => {
+                        const badgeColor = getSubjectHeaderStyle(item.name).bg;
+                        const isCurrent = !loadedReadOnlyItem && activeSheetId === item.key;
+                        return `
+                        <div class="flex items-center justify-between gap-2 bg-white border ${isCurrent ? 'border-sky-400 bg-sky-50/40' : 'border-slate-200'} rounded-lg px-3 py-2 text-xs">
+                            <div class="min-w-0 flex items-center gap-2 flex-1">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
+                                <span class="font-bold text-navy-900 truncate">${item.name}</span>
+                                ${isCurrent ? '<span class="text-[10px] font-extrabold bg-sky-100 text-sky-900 px-2 py-0.5 rounded shrink-0">Activo</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="selectCourseFromMyCourses('${item.key}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
+                                    Abrir
+                                </button>
+                                <button type="button" onclick="deleteCourseFromMyCourses('${item.key}')" class="px-2 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Borrar curso">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                        `;
+                    }).join('');
+            }
+
             const items = receivedGradebooksByClass[cls.id] || [];
             const receivedCount = document.getElementById('receivedGradebooksCount');
             if (receivedCount) receivedCount.textContent = items.length;
 
+            const hideTopAndTable = showReceivedPanel || showMyCoursesPanel;
+
             const topControls = document.getElementById('gradebookTopControls');
-            if (topControls) topControls.classList.toggle('hidden', showReceivedPanel);
+            if (topControls) topControls.classList.toggle('hidden', hideTopAndTable);
 
             const receivedPanel = document.getElementById('receivedGradebooksPanel');
             const receivedList = document.getElementById('receivedGradebooksList');
@@ -1536,7 +1640,7 @@
             }
 
             const isReadOnlyMode = Boolean(loadedReadOnlyItem);
-            const showBottomTable = !showReceivedPanel && (isReadOnlyMode || hasCreatedCourseSheet(cls.id));
+            const showBottomTable = !hideTopAndTable && (isReadOnlyMode || hasCreatedCourseSheet(cls.id));
             const tableContainer = document.getElementById('gradesTableContainer');
             if (tableContainer) tableContainer.classList.toggle('hidden', !showBottomTable);
 
@@ -2462,7 +2566,7 @@
                 }
                 loadFaceApiModels().catch(() => {});
             } else {
-                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; loadedReadOnlyItem = null; showReceivedPanel = false; selectedReportStudentId = null; selectedGradeStudentId = null;
+                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; loadedReadOnlyItem = null; showReceivedPanel = false; showMyCoursesPanel = false; selectedReportStudentId = null; selectedGradeStudentId = null;
                 document.getElementById('loadingOverlay').classList.add('hidden');
                 document.getElementById('appContainer').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
@@ -2728,6 +2832,7 @@
             activeClassId = document.getElementById('activeClassSelector').value;
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
+            showMyCoursesPanel = false;
             selectedReportStudentId = null;
             selectedGradeStudentId = null;
             const cls = getActiveClass();
@@ -3114,6 +3219,7 @@
             if (tabId !== 'scanner') { stopAttendanceCamera(); window.stopVoiceAttendance(); }
             if (tabId === 'grades') {
                 showReceivedPanel = false;
+                showMyCoursesPanel = false;
                 renderGradesUI();
             }
         };
