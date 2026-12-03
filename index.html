@@ -107,8 +107,8 @@
         body #registeredStudentsList img { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
         body .student-action-menu { box-shadow: 0 18px 36px -12px rgba(11,31,63,.35); }
         body #view-report table, body #view-grades table { border-collapse: separate; border-spacing: 0; }
-        body #view-report thead, body #view-grades thead { background: var(--navy); }
-        body #view-report thead th {
+        body #view-report thead { background: var(--navy); }
+        body #view-report thead th, body #view-grades thead th {
             text-transform: none; font-size: 12px; font-weight: 600; letter-spacing: .03em;
             border-bottom: 3px solid var(--brass); padding-top: 12px; padding-bottom: 12px;
         }
@@ -401,13 +401,13 @@
                 </section>
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div id="gradesSubjectBanner" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
                             <div class="min-w-0">
-                                <h2 class="font-bold text-navy-900 text-sm sm:text-base truncate">Registro de Actividades con Ponderación • <span id="gradesClassTitle" class="text-crimson-600"></span></h2>
-                                <p class="text-[11px] text-slate-500">Código del Establecimiento: <strong class="text-navy-900">09-07-0005-45</strong> • Toca A1–A10 para ver la actividad</p>
+                                <h2 class="font-bold text-sm sm:text-base truncate">Registro de Actividades con Ponderación • <span id="gradesClassTitle" class="underline decoration-amber-300"></span></h2>
+                                <p id="gradesBannerSubtitle" class="text-[11px] opacity-90">Código del Establecimiento: <strong>09-07-0005-45</strong> • Toca A1–A10 para ver la actividad</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-                                <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300"></i>
                                     <span>Opciones</span>
                                 </button>
@@ -421,7 +421,7 @@
                             </div>
                             <div class="sm:col-span-4">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Área / Curso *</label>
-                                <input type="text" id="gradebookCourseInput" onchange="handleGradebookMetaChange()" placeholder="Ej. Comunicación y Lenguaje L2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold">
+                                <input type="text" id="gradebookCourseInput" onchange="handleGradebookMetaChange()" placeholder="Ej. Matemáticas / Ciencias Naturales" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold">
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Unidad *</label>
@@ -442,7 +442,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
                                     <i data-lucide="inbox" class="w-4 h-4 text-crimson-600"></i>
-                                    Cuadros Enviados por Docentes en este Grado
+                                    Cuadros Enviados por Docentes en este Grado (Solo Lectura)
                                 </p>
                                 <span id="receivedGradebooksCount" class="text-[11px] font-bold bg-navy-900 text-white px-2 py-0.5 rounded-full">0</span>
                             </div>
@@ -457,7 +457,7 @@
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
                         <table class="w-full text-left border-collapse text-xs">
-                            <thead id="gradesTableHead" class="bg-navy-900 text-white text-[10px]"></thead>
+                            <thead id="gradesTableHead" class="text-white text-[10px]" style="background-color: #0B1F3F;"></thead>
                             <tbody id="gradesTableBody" class="divide-y divide-slate-200"></tbody>
                         </table>
                     </div>
@@ -470,6 +470,39 @@
                 <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
+    </div>
+
+    <div id="viewReceivedGradebookModal" onclick="if(event.target === this) closeReceivedGradebookModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-4xl w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div>
+                    <span class="inline-block text-[10px] font-extrabold uppercase bg-slate-200 text-navy-900 px-2 py-0.5 rounded-md">Solo Lectura • No Editable</span>
+                    <h3 id="viewReceivedTitle" class="font-bold text-navy-900 text-base mt-1"></h3>
+                    <p id="viewReceivedMeta" class="text-[11px] text-slate-500"></p>
+                </div>
+                <button type="button" onclick="closeReceivedGradebookModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-bold text-navy-900">Unidad a visualizar:</label>
+                <select id="viewReceivedUnitSelect" onchange="renderReceivedGradebookModalTable()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-navy-900">
+                    <option value="Primera Unidad">Primera Unidad</option>
+                    <option value="Segunda Unidad">Segunda Unidad</option>
+                    <option value="Tercera Unidad">Tercera Unidad</option>
+                    <option value="Cuarta Unidad">Cuarta Unidad</option>
+                </select>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead id="viewReceivedTableHead" class="text-white text-[10px]" style="background-color: #0B1F3F;"></thead>
+                    <tbody id="viewReceivedTableBody" class="divide-y divide-slate-200"></tbody>
+                </table>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" onclick="closeReceivedGradebookModal()" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold">Cerrar Vista</button>
+            </div>
+        </div>
     </div>
 
     <div id="gradesOptionsModal" onclick="if(event.target === this) closeGradesOptionsModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
@@ -883,6 +916,7 @@
         let selectedReportStudentId = null;
         let selectedGradeStudentId = null;
         let activeGradeUnit = 'Primera Unidad';
+        let viewingReceivedItem = null;
         let gradebookSaveTimer = null;
         let modelsLoaded = false;
         let faceMatcher = null;
@@ -927,6 +961,41 @@
             'Tecnología del Aprendizaje y la Comunicación',
             'Educación Física'
         ];
+
+        function getSubjectHeaderStyle(courseName) {
+            const norm = normalizeText(courseName || '');
+            if (norm.includes('matematic')) {
+                return { bg: '#1D4ED8', text: '#FFFFFF' }; // Azul
+            }
+            if (norm.includes('cultura') || norm.includes('idioma') && (norm.includes('maya') || norm.includes('garifuna') || norm.includes('xinca'))) {
+                return { bg: '#6D4C41', text: '#FFFFFF' }; // Café
+            }
+            if (norm.includes('espanol') || norm.includes('l2')) {
+                return { bg: '#0284C7', text: '#FFFFFF' }; // Celeste
+            }
+            if (norm.includes('extranjer') || norm.includes('ingles') || norm.includes('l3')) {
+                return { bg: '#DC2626', text: '#FFFFFF' }; // Rojo
+            }
+            if (norm.includes('ciencias naturales') || norm.includes('naturales')) {
+                return { bg: '#15803D', text: '#FFFFFF' }; // Verde
+            }
+            if (norm.includes('ciencias sociales') || norm.includes('sociales') || norm.includes('ciudadana')) {
+                return { bg: '#EA580C', text: '#FFFFFF' }; // Naranja
+            }
+            if (norm.includes('artistica')) {
+                return { bg: '#CA8A04', text: '#FFFFFF' }; // Amarillo
+            }
+            if (norm.includes('emprendimiento')) {
+                return { bg: '#DB2777', text: '#FFFFFF' }; // Rosado
+            }
+            if (norm.includes('tecnologia') || norm.includes('tic') || norm.includes('aprendizaje y la comunicacion')) {
+                return { bg: '#65A30D', text: '#FFFFFF' }; // Verde Limón
+            }
+            if (norm.includes('educacion fisica') || norm.includes('fisica')) {
+                return { bg: '#4B5563', text: '#FFFFFF' }; // Gris
+            }
+            return { bg: '#0B1F3F', text: '#FFFFFF' };
+        }
 
         window.openGradesOptionsModal = () => {
             document.getElementById('gradesOptionsModal').classList.remove('hidden');
@@ -1169,6 +1238,7 @@
                         courseName: courseTitle,
                         senderUid: currentUser.uid,
                         senderName,
+                        readOnly: true,
                         updatedAt: new Date().toISOString(),
                         units: cleanUnits
                     },
@@ -1176,7 +1246,7 @@
                 );
                 await loadReceivedGradebooksForClass(cls);
                 renderGradesUI();
-                showToast(`Cuadro "${courseTitle}" enviado al maestro guía (${cls.guideName || 'Guía'}).`, 'success');
+                showToast(`Cuadro "${courseTitle}" enviado al maestro guía en modo solo lectura.`, 'success');
             } catch (err) {
                 console.error('Error sendGradebookToGuide:', err);
                 showToast(`No se pudo enviar (${err.code || 'error'}): ${err.message}`, 'error');
@@ -1197,24 +1267,83 @@
             }
         }
 
-        window.loadReceivedGradebookIntoEditor = (payloadId) => {
+        window.openReceivedGradebookModal = (payloadId) => {
             const cls = getActiveClass();
             if (!cls) return;
             const items = receivedGradebooksByClass[cls.id] || [];
             const item = items.find(x => x.id === payloadId);
             if (!item) return;
-            ensureClassSheetsStructure(cls.id);
-            const targetSheetKey = `imported_${item.id}`;
-            myGradebooksByClass[cls.id].sheets[targetSheetKey] = {
-                id: targetSheetKey,
-                courseName: `${item.courseName} (${item.senderName})`,
-                units: item.units || {}
+            viewingReceivedItem = item;
+            document.getElementById('viewReceivedTitle').textContent = `${item.courseName} — ${cls.grade} (${cls.section})`;
+            const fechaTxt = item.updatedAt ? new Date(item.updatedAt).toLocaleString('es-GT') : '';
+            document.getElementById('viewReceivedMeta').textContent = `Enviado por: ${item.senderName || 'Docente'}${fechaTxt ? ` • ${fechaTxt}` : ''} • Solo lectura`;
+            const unitSel = document.getElementById('viewReceivedUnitSelect');
+            if (unitSel) unitSel.value = activeGradeUnit;
+            window.renderReceivedGradebookModalTable();
+            document.getElementById('viewReceivedGradebookModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeReceivedGradebookModal = () => {
+            viewingReceivedItem = null;
+            document.getElementById('viewReceivedGradebookModal').classList.add('hidden');
+        };
+
+        window.renderReceivedGradebookModalTable = () => {
+            const cls = getActiveClass();
+            if (!cls || !viewingReceivedItem) return;
+            const uKey = document.getElementById('viewReceivedUnitSelect')?.value || activeGradeUnit;
+            const unitObj = (viewingReceivedItem.units && viewingReceivedItem.units[uKey]) || {
+                activities: DEFAULT_ACTIVITIES.map(a => ({ ...a })),
+                examMax: 30,
+                scores: {}
             };
-            activeSheetId = targetSheetKey;
-            myGradebooksByClass[cls.id].activeSheetId = targetSheetKey;
-            renderGradesUI();
-            scheduleSaveGradebook();
-            showToast(`Cuadro de ${item.senderName} cargado en el editor.`, 'success');
+            const acts = Array.isArray(unitObj.activities) && unitObj.activities.length === 10
+                ? unitObj.activities
+                : DEFAULT_ACTIVITIES;
+            const zonaMax = acts.reduce((s, a) => s + (Number(a.max) || 0), 0);
+            const examMax = Number(unitObj.examMax) || 30;
+            const subjStyle = getSubjectHeaderStyle(viewingReceivedItem.courseName);
+
+            const headEl = document.getElementById('viewReceivedTableHead');
+            const bodyEl = document.getElementById('viewReceivedTableBody');
+            if (headEl) {
+                headEl.style.backgroundColor = subjStyle.bg;
+                headEl.style.color = subjStyle.text;
+                headEl.innerHTML = `
+                    <tr>
+                        <th class="py-2 px-2 text-center">No.</th>
+                        <th class="py-2 px-2.5 min-w-[160px]">Estudiante</th>
+                        ${acts.map((a, i) => `<th class="py-2 px-1 text-center border-l border-white/20" title="${a.name || `Actividad ${i + 1}`}">A${i + 1}<br><span class="text-amber-200">${a.max}</span></th>`).join('')}
+                        <th class="py-2 px-1.5 text-center border-l border-white/20">ZONA<br>${zonaMax}</th>
+                        <th class="py-2 px-1.5 text-center border-l border-white/20">FINAL<br>${examMax}</th>
+                        <th class="py-2 px-2 text-center border-l border-white/20">TOTAL<br>${zonaMax + examMax}</th>
+                    </tr>
+                `;
+            }
+
+            if (bodyEl) {
+                bodyEl.innerHTML = cls.students.map((s) => {
+                    const stScores = (unitObj.scores && unitObj.scores[s.id]) || { acts: [], exam: '' };
+                    const { zona, exam, total } = computeStudentGradeTotals(unitObj, s.id);
+                    const actCells = acts.map((_, idx) => {
+                        const v = (stScores.acts && stScores.acts[idx] !== undefined && stScores.acts[idx] !== null && stScores.acts[idx] !== '')
+                            ? stScores.acts[idx] : '—';
+                        return `<td class="py-1.5 px-1 text-center border-l border-slate-200 font-semibold text-slate-700">${v}</td>`;
+                    }).join('');
+                    const examDisplay = (stScores.exam !== undefined && stScores.exam !== null && stScores.exam !== '') ? exam : '—';
+                    return `
+                        <tr class="bg-white">
+                            <td class="py-1.5 px-2 text-center font-bold text-navy-900">${s.id}</td>
+                            <td class="py-1.5 px-2.5 font-semibold text-navy-900 whitespace-nowrap">${s.name}</td>
+                            ${actCells}
+                            <td class="py-1.5 px-1.5 text-center font-bold text-navy-900 bg-slate-50 border-l border-slate-200">${zona}</td>
+                            <td class="py-1.5 px-1.5 text-center font-semibold text-slate-700 border-l border-slate-200">${examDisplay}</td>
+                            <td class="py-1.5 px-2 text-center font-extrabold border-l border-slate-200 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}">${total}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
         };
 
         window.selectGradeStudentRow = (studentId) => {
@@ -1350,17 +1479,21 @@
                 receivedCount.textContent = items.length;
                 receivedList.innerHTML = items.length === 0
                     ? '<p class="text-[11px] text-slate-500">Aún no se han recibido cuadros enviados de otros cursos en este grado.</p>'
-                    : items.map(it => `
+                    : items.map(it => {
+                        const badgeColor = getSubjectHeaderStyle(it.courseName).bg;
+                        return `
                         <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs">
-                            <div class="min-w-0">
-                                <span class="font-bold text-navy-900">${it.courseName}</span>
-                                <span class="text-slate-500">• Enviado por <strong>${it.senderName}</strong></span>
+                            <div class="min-w-0 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
+                                <span class="font-bold text-navy-900 truncate">${it.courseName}</span>
+                                <span class="text-slate-500 truncate">• Enviado por <strong>${it.senderName}</strong></span>
                             </div>
-                            <button type="button" onclick="loadReceivedGradebookIntoEditor('${it.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
-                                Cargar Cuadro
+                            <button type="button" onclick="openReceivedGradebookModal('${it.id}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-navy-900 text-white text-[11px] font-bold">
+                                Ver Cuadro
                             </button>
                         </div>
-                    `).join('');
+                    `;
+                    }).join('');
             }
 
             const gb = getOrCreateClassGradebook(cls.id);
@@ -1377,27 +1510,39 @@
             document.getElementById('gradebookMaxExamBadge').textContent = examMax;
             document.getElementById('gradebookMaxTotalBadge').textContent = zonaMax + examMax;
 
+            const subjStyle = getSubjectHeaderStyle(gb.courseName);
+            const bannerEl = document.getElementById('gradesSubjectBanner');
+            const headEl = document.getElementById('gradesTableHead');
+            if (bannerEl) {
+                bannerEl.style.backgroundColor = subjStyle.bg;
+                bannerEl.style.color = subjStyle.text;
+            }
+            if (headEl) {
+                headEl.style.backgroundColor = subjStyle.bg;
+                headEl.style.color = subjStyle.text;
+            }
+
             const actHeaders = unitObj.activities.map((a, idx) => `
-                <th onclick="openActivityDetailModal(${idx})" class="py-2 px-1 text-center border-l border-navy-800 min-w-[46px] cursor-pointer hover:bg-navy-800 transition-colors" title="Toca para ver: ${a.name} (${a.max} pts)">
-                    <div class="text-[10px] font-extrabold text-white underline decoration-amber-400">A${idx + 1}</div>
-                    <div class="text-[10px] font-bold text-amber-300">${a.max}</div>
+                <th onclick="openActivityDetailModal(${idx})" class="py-2 px-1 text-center border-l border-white/20 min-w-[46px] cursor-pointer hover:brightness-95 transition-all" title="Toca para ver: ${a.name} (${a.max} pts)">
+                    <div class="text-[10px] font-extrabold underline decoration-amber-300">A${idx + 1}</div>
+                    <div class="text-[10px] font-bold text-amber-200">${a.max}</div>
                 </th>
             `).join('');
 
-            document.getElementById('gradesTableHead').innerHTML = `
+            headEl.innerHTML = `
                 <tr>
-                    <th class="py-2.5 px-2 text-center sticky left-0 bg-navy-900 z-10">No.</th>
+                    <th class="py-2.5 px-2 text-center sticky left-0 z-10" style="background-color: ${subjStyle.bg}; color: ${subjStyle.text};">No.</th>
                     <th class="py-2.5 px-2.5 min-w-[165px]">Estudiante</th>
                     ${actHeaders}
-                    <th class="py-2.5 px-1.5 text-center border-l border-navy-700 bg-navy-800 min-w-[48px]">
-                        <div class="text-[9px] text-slate-300">ZONA</div>
-                        <div class="text-[11px] font-extrabold text-white">${zonaMax}</div>
+                    <th class="py-2.5 px-1.5 text-center border-l border-white/25 min-w-[48px]" style="background-color: rgba(0,0,0,0.16);">
+                        <div class="text-[9px] opacity-90">ZONA</div>
+                        <div class="text-[11px] font-extrabold">${zonaMax}</div>
                     </th>
-                    <th class="py-2.5 px-1.5 text-center border-l border-navy-700 min-w-[54px]">
-                        <div class="text-[9px] text-slate-300">FINAL</div>
-                        <div class="text-[11px] font-extrabold text-amber-300">${examMax}</div>
+                    <th class="py-2.5 px-1.5 text-center border-l border-white/25 min-w-[54px]">
+                        <div class="text-[9px] opacity-90">FINAL</div>
+                        <div class="text-[11px] font-extrabold text-amber-200">${examMax}</div>
                     </th>
-                    <th class="py-2.5 px-2 text-center border-l border-navy-700 bg-crimson-700 min-w-[54px]">
+                    <th class="py-2.5 px-2 text-center border-l border-white/25 bg-crimson-700 min-w-[54px]">
                         <div class="text-[9px] text-white/90">TOTAL</div>
                         <div class="text-[11px] font-extrabold text-white">${zonaMax + examMax}</div>
                     </th>
@@ -2298,9 +2443,6 @@
                 photo: resolvedPhoto,
                 descriptor: new Float32Array(resolvedDesc)
             };
-        }
-        function mapStudentRecord(s, fallbackOrder = 0) {
-            return mergeStudentSources(null, s, fallbackOrder);
         }
         async function loadSharedCatalogAndPrivateAttendance() {
             const loadedClasses = [];
