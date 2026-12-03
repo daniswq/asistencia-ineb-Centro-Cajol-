@@ -401,15 +401,16 @@
                 </section>
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
-                        <div id="gradesSubjectBanner" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
-                            <div class="min-w-0">
-                                <h2 class="font-bold text-sm sm:text-base truncate">Registro de Actividades con Ponderación • <span id="gradesClassTitle" class="underline decoration-amber-300"></span></h2>
-                                <p id="gradesBannerSubtitle" class="text-[11px] opacity-90">Código del Establecimiento: <strong>09-07-0005-45</strong> • Toca A1–A10 para ver la actividad</p>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                        <div id="gradesSubjectBanner" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
                                 <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300"></i>
                                     <span>Opciones</span>
+                                </button>
+                                <button type="button" onclick="toggleReceivedGradebooksPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                    <i data-lucide="inbox" class="w-4 h-4 text-emerald-300"></i>
+                                    <span>Cuadro cursos</span>
+                                    <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
                             </div>
                         </div>
@@ -426,16 +427,12 @@
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                            <div class="sm:col-span-4">
+                            <div class="sm:col-span-6">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Cuadro / Curso en este Grado</label>
                                 <select id="gradebookSheetSelector" onchange="handleGradebookSheetChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-navy-900 text-xs sm:text-sm font-bold">
                                 </select>
                             </div>
-                            <div class="sm:col-span-4">
-                                <label class="block text-[11px] font-bold text-navy-900 mb-1">Área / Curso *</label>
-                                <input type="text" id="gradebookCourseInput" onchange="handleGradebookMetaChange()" placeholder="Ej. Matemáticas / Ciencias Naturales" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold disabled:bg-slate-100 disabled:text-slate-600">
-                            </div>
-                            <div class="sm:col-span-2">
+                            <div class="sm:col-span-3">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Unidad *</label>
                                 <select id="gradebookUnitSelect" onchange="handleGradebookUnitChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-navy-900 text-xs sm:text-sm font-bold">
                                     <option value="Primera Unidad">Primera Unidad</option>
@@ -444,19 +441,19 @@
                                     <option value="Cuarta Unidad">Cuarta Unidad</option>
                                 </select>
                             </div>
-                            <div class="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[11px] text-slate-600 flex items-center justify-between gap-1">
+                            <div class="sm:col-span-3 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-[11px] text-slate-600 flex items-center justify-between gap-1">
                                 <span>Zona: <strong id="gradebookMaxZonaBadge" class="text-navy-900">70</strong></span>
                                 <span>Final: <strong id="gradebookMaxExamBadge" class="text-navy-900">30</strong></span>
                                 <span>Tot: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
                             </div>
                         </div>
+
                         <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center justify-between gap-2">
                                 <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
                                     <i data-lucide="inbox" class="w-4 h-4 text-crimson-600"></i>
-                                    Cuadros Enviados por Docentes en este Grado
+                                    Cuadros Enviados por Docentes
                                 </p>
-                                <span id="receivedGradebooksCount" class="text-[11px] font-bold bg-navy-900 text-white px-2 py-0.5 rounded-full">0</span>
                             </div>
                             <div id="receivedGradebooksList" class="space-y-1.5"></div>
                             <div class="pt-1 border-t border-slate-200 flex justify-end">
@@ -467,7 +464,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
+
+                    <div id="gradesTableContainer" class="hidden bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead id="gradesTableHead" class="text-white text-[10px]" style="background-color: #0B1F3F;"></thead>
                             <tbody id="gradesTableBody" class="divide-y divide-slate-200"></tbody>
@@ -551,7 +549,7 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <p class="text-xs text-slate-500">Agrega otro curso en este mismo grado para registrar o enviar sus notas.</p>
+            <p class="text-xs text-slate-500">Agrega un cuadro de curso en este grado para mostrar y registrar sus punteos.</p>
             <div>
                 <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Área / Curso *</label>
                 <input type="text" id="newCourseSheetName" required placeholder="Ej. Matemáticas / Ciencias Naturales" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
@@ -897,6 +895,7 @@
         let activeClassId = null;
         let activeSheetId = 'sheet_default';
         let loadedReadOnlyItem = null;
+        let showReceivedPanel = false;
         let selectedReportStudentId = null;
         let selectedGradeStudentId = null;
         let activeGradeUnit = 'Primera Unidad';
@@ -969,6 +968,24 @@
             document.getElementById('gradesOptionsModal').classList.add('hidden');
         };
 
+        window.toggleReceivedGradebooksPanel = () => {
+            showReceivedPanel = !showReceivedPanel;
+            renderGradesUI();
+        };
+
+        window.toggleSentItemMenu = (itemId, event) => {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById(`sentItemMenu_${itemId}`);
+            if (!menu) return;
+            const willOpen = menu.classList.contains('hidden');
+            document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden'));
+            if (willOpen) menu.classList.remove('hidden');
+        };
+
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden'));
+        });
+
         function normalizeUnitName(rawUnit) {
             if (!rawUnit) return 'Primera Unidad';
             const u = String(rawUnit).trim();
@@ -1010,6 +1027,12 @@
             }
             container.activeSheetId = activeSheetId;
             return container.sheets[activeSheetId];
+        }
+
+        function hasCreatedCourseSheet(classId) {
+            const container = myGradebooksByClass[classId];
+            if (!container || !container.sheets) return false;
+            return Object.values(container.sheets).some(sh => Boolean((sh && sh.courseName || '').trim()));
         }
 
         function getOrCreateClassGradebook(classId) {
@@ -1130,7 +1153,7 @@
             const cls = getActiveClass();
             if (!cls) return;
             if (loadedReadOnlyItem) {
-                showToast('Estás viendo un cuadro en solo lectura. Usa "Borrar" en la lista de cuadros enviados si deseas eliminarlo.', 'error');
+                showToast('Estás viendo un cuadro en solo lectura. Usa "Eliminar" en la lista de cuadros enviados si deseas eliminarlo.', 'error');
                 return;
             }
             ensureClassSheetsStructure(cls.id);
@@ -1160,16 +1183,6 @@
             ensureClassSheetsStructure(cls.id);
             myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
             renderGradesUI();
-        };
-
-        window.handleGradebookMetaChange = () => {
-            if (loadedReadOnlyItem) return;
-            const cls = getActiveClass();
-            if (!cls) return;
-            const gb = getOrCreateClassGradebook(cls.id);
-            gb.courseName = document.getElementById('gradebookCourseInput').value.trim();
-            renderGradesUI();
-            scheduleSaveGradebook();
         };
 
         window.handleGradebookUnitChange = () => {
@@ -1224,7 +1237,7 @@
             const gb = getOrCreateClassGradebook(cls.id);
             const courseTitle = (gb.courseName || '').trim();
             if (!courseTitle) {
-                showToast('Escribe el nombre del Área / Curso antes de enviar al guía.', 'error');
+                showToast('Crea un cuadro de curso con nombre (en Opciones -> Nuevo Cuadro) antes de enviar al guía.', 'error');
                 return;
             }
             const senderName = (
@@ -1294,7 +1307,7 @@
             if (!item) return;
             loadedReadOnlyItem = item;
             renderGradesUI();
-            document.getElementById('gradesTableHead')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            document.getElementById('gradesTableContainer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             showToast(`Cuadro "${item.courseName}" cargado abajo en solo lectura.`, 'success');
         };
 
@@ -1311,10 +1324,10 @@
             if (!item) return;
             const canDelete = currentUser && (item.senderUid === currentUser.uid || cls.guideUid === currentUser.uid);
             if (!canDelete) {
-                showToast('Solo el docente que envió el cuadro o el maestro guía pueden borrarlo.', 'error');
+                showToast('Solo el docente que envió el cuadro o el maestro guía pueden eliminarlo.', 'error');
                 return;
             }
-            if (!confirm(`¿Seguro que deseas borrar el cuadro enviado de "${item.courseName}"?`)) return;
+            if (!confirm(`¿Seguro que deseas eliminar el cuadro enviado de "${item.courseName}"?`)) return;
             const targetDocId = cls._docId || cls.id;
             try {
                 await deleteDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId));
@@ -1325,7 +1338,7 @@
                 renderGradesUI();
                 showToast('Cuadro enviado eliminado.', 'success');
             } catch (err) {
-                showToast('No se pudo borrar: ' + (err.code || err.message), 'error');
+                showToast('No se pudo eliminar: ' + (err.code || err.message), 'error');
             }
         };
 
@@ -1474,35 +1487,42 @@
                 sheetSelector.value = activeSheetId;
             }
 
+            const items = receivedGradebooksByClass[cls.id] || [];
+            const receivedCount = document.getElementById('receivedGradebooksCount');
+            if (receivedCount) receivedCount.textContent = items.length;
+
             const receivedPanel = document.getElementById('receivedGradebooksPanel');
             const receivedList = document.getElementById('receivedGradebooksList');
-            const receivedCount = document.getElementById('receivedGradebooksCount');
-            const items = receivedGradebooksByClass[cls.id] || [];
-            if (receivedPanel && receivedList && receivedCount) {
-                receivedPanel.classList.remove('hidden');
-                receivedCount.textContent = items.length;
+            if (receivedPanel && receivedList) {
+                receivedPanel.classList.toggle('hidden', !showReceivedPanel);
                 receivedList.innerHTML = items.length === 0
                     ? '<p class="text-[11px] text-slate-500">Aún no se han recibido cuadros enviados de otros cursos en este grado.</p>'
                     : items.map(it => {
                         const badgeColor = getSubjectHeaderStyle(it.courseName).bg;
                         const canDeleteItem = currentUser && (it.senderUid === currentUser.uid || cls.guideUid === currentUser.uid);
                         return `
-                        <div class="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs">
+                        <div class="relative flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <span class="font-bold text-navy-900 truncate">${it.courseName}</span>
-                                <span class="text-slate-500 truncate">• Enviado por <strong>${it.senderName}</strong></span>
+                                <span class="text-slate-500 truncate">• ${it.senderName}</span>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="loadSentGradebookReadOnly('${it.id}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
-                                    Cargar Cuadro
+                            <div class="relative shrink-0">
+                                <button type="button" onclick="toggleSentItemMenu('${it.id}', event)" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold inline-flex items-center gap-1">
+                                    <span>Acciones</span>
+                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <button type="button" onclick="downloadSentGradebookExcel('${it.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">
-                                    Descargar
-                                </button>
-                                ${canDeleteItem ? `<button type="button" onclick="deleteSentGradebookItem('${it.id}')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-crimson-700 border border-red-200 text-[11px] font-bold">
-                                    Borrar
-                                </button>` : ''}
+                                <div id="sentItemMenu_${it.id}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-40 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                    <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); downloadSentGradebookExcel('${it.id}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-700 flex items-center gap-2">
+                                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar
+                                    </button>
+                                    <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); loadSentGradebookReadOnly('${it.id}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                        <i data-lucide="eye" class="w-3.5 h-3.5"></i> Cargar Cuadro
+                                    </button>
+                                    ${canDeleteItem ? `<button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); deleteSentGradebookItem('${it.id}')" class="w-full px-3 py-2 text-left hover:bg-red-50 text-crimson-600 flex items-center gap-2">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar
+                                    </button>` : ''}
+                                </div>
                             </div>
                         </div>
                     `;
@@ -1510,26 +1530,21 @@
             }
 
             const isReadOnlyMode = Boolean(loadedReadOnlyItem);
+            const showBottomTable = isReadOnlyMode || hasCreatedCourseSheet(cls.id);
+            const tableContainer = document.getElementById('gradesTableContainer');
+            if (tableContainer) tableContainer.classList.toggle('hidden', !showBottomTable);
+
             const roBanner = document.getElementById('loadedReadOnlyBanner');
             if (roBanner) {
                 roBanner.classList.toggle('hidden', !isReadOnlyMode);
                 if (isReadOnlyMode) {
                     document.getElementById('loadedReadOnlyTitle').textContent = loadedReadOnlyItem.courseName || 'Cuadro Enviado';
-                    document.getElementById('loadedReadOnlySender').textContent = `• Docente: ${loadedReadOnlyItem.senderName || 'Docente'} (No editable)`;
+                    document.getElementById('loadedReadOnlySender').textContent = `• Docente: ${loadedReadOnlyItem.senderName || 'Docente'} (Solo lectura)`;
                 }
             }
 
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = isReadOnlyMode ? getActiveReadOnlyUnitObj(loadedReadOnlyItem) : gb.units[activeGradeUnit];
-            const courseInput = document.getElementById('gradebookCourseInput');
-            if (courseInput) {
-                courseInput.disabled = isReadOnlyMode;
-                if (isReadOnlyMode) {
-                    courseInput.value = loadedReadOnlyItem.courseName || '';
-                } else if (document.activeElement !== courseInput) {
-                    courseInput.value = gb.courseName || '';
-                }
-            }
             const unitSelect = document.getElementById('gradebookUnitSelect');
             if (unitSelect) unitSelect.value = activeGradeUnit;
             const zonaMax = unitObj.activities.reduce((s, a) => s + (Number(a.max) || 0), 0);
@@ -1613,6 +1628,7 @@
                     </tr>
                 `;
             }).join('');
+            lucide.createIcons();
         }
 
         function splitFullNameGuatemala(fullName) {
@@ -2440,7 +2456,7 @@
                 }
                 loadFaceApiModels().catch(() => {});
             } else {
-                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; loadedReadOnlyItem = null; selectedReportStudentId = null; selectedGradeStudentId = null;
+                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; loadedReadOnlyItem = null; showReceivedPanel = false; selectedReportStudentId = null; selectedGradeStudentId = null;
                 document.getElementById('loadingOverlay').classList.add('hidden');
                 document.getElementById('appContainer').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
@@ -2716,8 +2732,6 @@
             document.getElementById('scannerClassTitle').textContent = title;
             document.getElementById('regClassLabel').textContent = title;
             document.getElementById('reportClassTitle').textContent = title;
-            const gradesTitleEl = document.getElementById('gradesClassTitle');
-            if (gradesTitleEl) gradesTitleEl.textContent = title;
             const shownTeacher = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser?.displayName || currentUser?.email || 'Docente';
             document.getElementById('reportDateBadge').textContent = `${getTodayStr()} • ${shownTeacher}`;
             updateGuidePermissionsUI(cls);
