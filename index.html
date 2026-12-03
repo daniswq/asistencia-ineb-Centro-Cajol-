@@ -137,6 +137,11 @@
             flex-shrink: 0;
             white-space: nowrap;
         }
+        .grades-action-scroll > button.is-selected-subtab {
+            background-color: rgba(255, 255, 255, 0.28);
+            border-color: #FCD34D;
+            box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.6);
+        }
         body .fixed.inset-0.z-50:not(#loadingOverlay) { backdrop-filter: blur(3px); }
         body .fixed.inset-0.z-50 .border-crimson-600.border-t-4,
         body .fixed.inset-0.z-50 .border-t-8.border-crimson-600 { border-top-color: var(--brass); }
@@ -419,16 +424,16 @@
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
                         <div id="gradesSubjectBanner" class="border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
                             <div class="grades-action-scroll">
-                                <button type="button" onclick="openMyCoursesPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabMyCourses" onclick="openMyCoursesPanel()" class="is-selected-subtab px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="book-open" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <span>Mis Cursos</span>
                                     <span id="myCoursesCountBadge" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
-                                <button type="button" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabOptions" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300 shrink-0"></i>
                                     <span>Opciones</span>
                                 </button>
-                                <button type="button" onclick="toggleReceivedGradebooksPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabReceived" onclick="toggleReceivedGradebooksPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="inbox" class="w-4 h-4 text-emerald-300 shrink-0"></i>
                                     <span>Cuadro cursos</span>
                                     <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
@@ -927,7 +932,7 @@
         let activeSheetId = 'sheet_default';
         let loadedReadOnlyItem = null;
         let showReceivedPanel = false;
-        let showMyCoursesPanel = false;
+        let showMyCoursesPanel = true;
         let selectedReportStudentId = null;
         let selectedGradeStudentId = null;
         let activeGradeUnit = 'Primera Unidad';
@@ -991,6 +996,17 @@
             return { bg: '#0B1F3F', text: '#FFFFFF' };
         }
 
+        function syncGradesSubtabButtons() {
+            const btnCourses = document.getElementById('btnSubtabMyCourses');
+            const btnReceived = document.getElementById('btnSubtabReceived');
+            if (btnCourses) {
+                btnCourses.classList.toggle('is-selected-subtab', Boolean(showMyCoursesPanel && !showReceivedPanel));
+            }
+            if (btnReceived) {
+                btnReceived.classList.toggle('is-selected-subtab', Boolean(showReceivedPanel));
+            }
+        }
+
         window.openGradesOptionsModal = () => {
             document.getElementById('gradesOptionsModal').classList.remove('hidden');
             lucide.createIcons();
@@ -1003,12 +1019,14 @@
         window.toggleReceivedGradebooksPanel = () => {
             showReceivedPanel = true;
             showMyCoursesPanel = false;
+            syncGradesSubtabButtons();
             renderGradesUI();
         };
 
         window.openMyCoursesPanel = () => {
             showMyCoursesPanel = true;
             showReceivedPanel = false;
+            syncGradesSubtabButtons();
             renderGradesUI();
         };
 
@@ -1020,6 +1038,7 @@
             loadedReadOnlyItem = null;
             showMyCoursesPanel = false;
             showReceivedPanel = false;
+            syncGradesSubtabButtons();
             activeSheetId = sheetKey;
             myGradebooksByClass[cls.id].activeSheetId = sheetKey;
             renderGradesUI();
@@ -1193,7 +1212,7 @@
                     name: shownName,
                     email: currentUser.email || '',
                     gradebooksByClass: myGradebooksByClass
-                });
+                }, { merge: true });
                 if (notify) showToast('Punteos guardados en la nube.', 'success');
                 return true;
             } catch (err) {
@@ -1208,6 +1227,7 @@
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
+            syncGradesSubtabButtons();
             document.getElementById('newCourseSheetName').value = '';
             document.getElementById('newCourseSheetModal').classList.remove('hidden');
             lucide.createIcons();
@@ -1235,6 +1255,7 @@
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
+            syncGradesSubtabButtons();
             window.closeNewCourseSheetModal();
             renderGradesUI();
             await window.saveCurrentGradebookToCloud(true);
@@ -1280,6 +1301,7 @@
             if (!cls) return;
             loadedReadOnlyItem = null;
             showMyCoursesPanel = false;
+            syncGradesSubtabButtons();
             activeSheetId = document.getElementById('gradebookSheetSelector').value;
             ensureClassSheetsStructure(cls.id);
             myGradebooksByClass[cls.id].activeSheetId = activeSheetId;
@@ -1410,6 +1432,7 @@
             loadedReadOnlyItem = item;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
+            syncGradesSubtabButtons();
             renderGradesUI();
             document.getElementById('gradesTableContainer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             showToast(`Cuadro "${item.courseName}" cargado abajo en solo lectura.`, 'success');
@@ -1590,6 +1613,7 @@
         function renderGradesUI() {
             const cls = getActiveClass();
             if (!cls) return;
+            syncGradesSubtabButtons();
             ensureClassSheetsStructure(cls.id);
             const sheetSelector = document.getElementById('gradebookSheetSelector');
             const sheetsObj = myGradebooksByClass[cls.id].sheets;
@@ -1821,7 +1845,7 @@
                 { width: 5.5 }, { width: 22 }, { width: 22 },
                 { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
                 { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
-                { width: 6.5 }, { width: 7.5 }, { width: 7.5 }
+                { width: 7.5 }, { width: 8.5 }, { width: 8.5 }
             ];
 
             try {
@@ -1880,14 +1904,18 @@
             sheet.getCell('N7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
             sheet.getCell('O7').value = 'EVALUACIÓN FINAL';
             sheet.getCell('O7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
-            sheet.getCell('P7').value = 'NOTA FINAL';
+            sheet.getCell('P7').value = 'TOTAL PUNTEO';
             sheet.getCell('P7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
             sheet.getRow(7).height = 105;
 
             for (let c = 1; c <= 16; c++) {
                 const cell = sheet.getCell(7, c);
-                cell.font = { bold: true, size: 8.5, color: { argb: 'FF0F172A' } };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } };
+                cell.font = { bold: true, size: 8.5, color: { argb: (c === 14 || c === 16) ? 'FFFFFFFF' : 'FF0F172A' } };
+                cell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: c === 16 ? 'FF8C1D2F' : (c === 14 ? 'FF0B1F3F' : 'FFCBD5E1') }
+                };
                 if (c <= 3) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 cell.border = thinBorder;
             }
@@ -1907,8 +1935,12 @@
 
             for (let c = 1; c <= 16; c++) {
                 const cell = sheet.getCell(8, c);
-                cell.font = { bold: true, size: 9, color: { argb: 'FF0F172A' } };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+                cell.font = { bold: true, size: 9, color: { argb: (c === 14 || c === 16) ? 'FFFFFFFF' : 'FF0F172A' } };
+                cell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: c === 16 ? 'FF8C1D2F' : (c === 14 ? 'FF14284F' : 'FFE2E8F0') }
+                };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = thinBorder;
             }
@@ -1940,13 +1972,34 @@
                         bold: c === 1 || c >= 14,
                         color: { argb: (c === 16 && total < 60) ? 'FFB91C1C' : 'FF0F172A' }
                     };
-                    if (c === 14 || c === 16) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    if (c === 14) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
+                    else if (c === 16) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: total < 60 ? 'FFFEF2F2' : 'FFECFDF5' } };
                     cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
             });
 
-            const sigRow = startDataRow + cls.students.length + 3;
+            if (cls.students.length > 0) {
+                const endDataRow = startDataRow + cls.students.length - 1;
+                const avgRowNum = endDataRow + 1;
+                const avgRow = sheet.getRow(avgRowNum);
+                avgRow.height = 20;
+                sheet.mergeCells(`A${avgRowNum}:C${avgRowNum}`);
+                avgRow.getCell(1).value = 'PROMEDIO GENERAL';
+                for (let c = 4; c <= 16; c++) {
+                    const colLet = sheet.getColumn(c).letter;
+                    avgRow.getCell(c).value = { formula: `ROUND(AVERAGE(${colLet}${startDataRow}:${colLet}${endDataRow}),1)` };
+                }
+                for (let c = 1; c <= 16; c++) {
+                    const cell = avgRow.getCell(c);
+                    cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
+                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
+                    cell.border = thinBorder;
+                }
+            }
+
+            const sigRow = startDataRow + cls.students.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
@@ -2345,9 +2398,28 @@
         function isCurrentUserGuide(cls) {
             return Boolean(cls && currentUser && cls.guideUid === currentUser.uid);
         }
+        function mergeAttendanceMaps(targetMap, sourceMap) {
+            if (!sourceMap || typeof sourceMap !== 'object') return;
+            Object.keys(sourceMap).forEach((dateKey) => {
+                const dayObj = sourceMap[dateKey];
+                if (!dayObj || typeof dayObj !== 'object') return;
+                if (!targetMap[dateKey]) targetMap[dateKey] = {};
+                Object.keys(dayObj).forEach((studentId) => {
+                    if (dayObj[studentId]) {
+                        targetMap[dateKey][studentId] = { ...dayObj[studentId] };
+                    }
+                });
+            });
+        }
         function getClassAttendance(classId) {
-            if (!myAttendanceByClass[classId]) myAttendanceByClass[classId] = {};
-            return myAttendanceByClass[classId];
+            const clsObj = catalogClasses.find(c => c.id === classId || c._docId === classId);
+            const primaryKey = (clsObj && clsObj.id) || classId;
+            const altKey = clsObj && clsObj._docId && clsObj._docId !== primaryKey ? clsObj._docId : null;
+            if (!myAttendanceByClass[primaryKey]) myAttendanceByClass[primaryKey] = {};
+            if (altKey && myAttendanceByClass[altKey] && typeof myAttendanceByClass[altKey] === 'object') {
+                mergeAttendanceMaps(myAttendanceByClass[primaryKey], myAttendanceByClass[altKey]);
+            }
+            return myAttendanceByClass[primaryKey];
         }
         function normalizeText(str) {
             return (str || '')
@@ -2616,7 +2688,7 @@
                 }
                 loadFaceApiModels().catch(() => {});
             } else {
-                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; loadedReadOnlyItem = null; showReceivedPanel = false; showMyCoursesPanel = false; selectedReportStudentId = null; selectedGradeStudentId = null;
+                currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; loadedReadOnlyItem = null; showReceivedPanel = false; showMyCoursesPanel = true; selectedReportStudentId = null; selectedGradeStudentId = null;
                 document.getElementById('loadingOverlay').classList.add('hidden');
                 document.getElementById('appContainer').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
@@ -2733,8 +2805,8 @@
                     if (tData.name && document.getElementById('currentTeacherName')) {
                         document.getElementById('currentTeacherName').textContent = tData.name;
                     }
-                    myAttendanceByClass = tData.attendanceByClass || {};
-                    myGradebooksByClass = tData.gradebooksByClass || {};
+                    myAttendanceByClass = (tData.attendanceByClass && typeof tData.attendanceByClass === 'object') ? tData.attendanceByClass : {};
+                    myGradebooksByClass = (tData.gradebooksByClass && typeof tData.gradebooksByClass === 'object') ? tData.gradebooksByClass : {};
                 } else {
                     myAttendanceByClass = {};
                     myGradebooksByClass = {};
@@ -2882,11 +2954,12 @@
             activeClassId = document.getElementById('activeClassSelector').value;
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
-            showMyCoursesPanel = false;
+            showMyCoursesPanel = true;
             selectedReportStudentId = null;
             selectedGradeStudentId = null;
             const cls = getActiveClass();
             if (!cls) return;
+            getClassAttendance(cls.id);
             ensureClassSheetsStructure(cls.id);
             activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
             renderGradesUI();
@@ -3194,6 +3267,13 @@
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         }
+        function getLatestAttendanceDateKey(classAttendance) {
+            if (!classAttendance || typeof classAttendance !== 'object') return null;
+            const dateKeys = Object.keys(classAttendance)
+                .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && classAttendance[k] && Object.keys(classAttendance[k]).length > 0)
+                .sort();
+            return dateKeys.length > 0 ? dateKeys[dateKeys.length - 1] : null;
+        }
         window.toggleAttendanceCamera = async () => { if (isScanning) stopAttendanceCamera(); else await startAttendanceCamera(); };
         async function startAttendanceCamera() {
             window.stopVoiceAttendance();
@@ -3268,9 +3348,13 @@
             document.getElementById(`view-${tabId}`).classList.remove('hidden');
             document.getElementById(`tab-${tabId}`).className = 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0';
             if (tabId !== 'scanner') { stopAttendanceCamera(); window.stopVoiceAttendance(); }
+            if (tabId === 'report') {
+                renderAllUI();
+            }
             if (tabId === 'grades') {
                 showReceivedPanel = false;
-                showMyCoursesPanel = false;
+                showMyCoursesPanel = true;
+                syncGradesSubtabButtons();
                 renderGradesUI();
             }
         };
@@ -3299,14 +3383,26 @@
             if (!cls) return;
             const canEditRoster = isCurrentUserGuide(cls);
             const today = getTodayStr();
-            const todayRecords = getClassAttendance(cls.id)[today] || {};
+            const classAttendanceMap = getClassAttendance(cls.id);
+            const latestSavedDate = getLatestAttendanceDateKey(classAttendanceMap);
+            const displayDateKey = (classAttendanceMap[today] && Object.keys(classAttendanceMap[today]).length > 0)
+                ? today
+                : (latestSavedDate || today);
+            const displayRecords = classAttendanceMap[displayDateKey] || {};
             const activeStudents = cls.students.filter(s => s.active !== false);
             document.getElementById('badgeStudentCount').textContent = `${activeStudents.length}/${cls.students.length}`;
             let present = 0;
-            activeStudents.forEach(s => { if (todayRecords[s.id]?.status === 'ASISTENTE') present++; });
+            activeStudents.forEach(s => { if (displayRecords[s.id]?.status === 'ASISTENTE') present++; });
             document.getElementById('statTotal').textContent = activeStudents.length;
             document.getElementById('statPresent').textContent = present;
             document.getElementById('statAbsent').textContent = activeStudents.length - present;
+            const shownTeacher = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser?.displayName || currentUser?.email || 'Docente';
+            const reportBadgeEl = document.getElementById('reportDateBadge');
+            if (reportBadgeEl) {
+                reportBadgeEl.textContent = displayDateKey === today
+                    ? `${today} • ${shownTeacher}`
+                    : `Último registro: ${displayDateKey} (Hoy: ${today}) • ${shownTeacher}`;
+            }
             document.getElementById('registeredStudentsList').innerHTML = cls.students.length === 0
                 ? '<p class="text-xs text-slate-400 text-center py-6">No hay alumnos registrados en este grado.</p>'
                 : cls.students.map((s, idx) => {
@@ -3362,7 +3458,7 @@
                         <td class="py-2.5 px-2 sm:px-4 text-right whitespace-nowrap align-middle"><span class="text-[10px] font-semibold text-slate-400">Retirado</span></td>
                     </tr>`;
                 }
-                const rec = todayRecords[s.id] || { status: 'INASISTENTE', time: '--:--' };
+                const rec = displayRecords[s.id] || { status: 'INASISTENTE', time: '--:--' };
                 const statusBadgeClass = rec.status === 'ASISTENTE'
                     ? 'bg-emerald-100 text-emerald-800'
                     : (rec.status === 'PERMISO' ? 'bg-sky-200 text-sky-900' : 'bg-red-100 text-crimson-700');
@@ -3605,22 +3701,10 @@
                             window.location.reload();
                         }
                     });
-                } catch (err) {
-                    console.warn('SW registro omitido:', err);
-                }
+                } catch (_) {}
             });
         }
         lucide.createIcons();
-    </script>
-    <script>
-        setTimeout(function () {
-            var ov = document.getElementById('loadingOverlay');
-            if (ov && !ov.classList.contains('hidden')) {
-                var p = ov.querySelector('p');
-                if (p) p.innerHTML = 'No se pudo conectar con la nube.<br><span class="font-normal text-slate-300">Revisa tu internet y recarga la página.</span>';
-                ov.querySelector('div').classList.remove('animate-spin');
-            }
-        }, 15000);
     </script>
 </body>
 </html>
