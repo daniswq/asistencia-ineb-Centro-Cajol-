@@ -444,7 +444,6 @@
                                 </button>
                             </div>
                         </div>
-
                         <div id="myCoursesPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
@@ -454,7 +453,6 @@
                             </div>
                             <div id="myCoursesList" class="space-y-1.5"></div>
                         </div>
-
                         <div id="loadedReadOnlyBanner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                             <div class="text-navy-900">
                                 <span class="inline-block text-[10px] font-extrabold uppercase bg-amber-400 text-navy-950 px-2 py-0.5 rounded mr-1.5">Solo Lectura</span>
@@ -465,7 +463,6 @@
                                 Volver a mi Cuadro Editable
                             </button>
                         </div>
-
                         <div id="gradebookTopControls" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                             <div class="sm:col-span-6">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Cuadro / Curso en este Grado</label>
@@ -487,7 +484,6 @@
                                 <span>Tot: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
                             </div>
                         </div>
-
                         <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
@@ -504,7 +500,6 @@
                             </div>
                         </div>
                     </div>
-
                     <div id="gradesTableContainer" class="hidden bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead id="gradesTableHead" class="text-white text-[10px]" style="background-color: #0B1F3F;"></thead>
@@ -515,13 +510,21 @@
             </div>
         </main>
         <footer class="bg-navy-950 text-slate-300 border-t-2 border-navy-800 py-3 px-4 text-center text-xs mt-auto">
-            <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5">
+            <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>INEB Centro Cajolá • Aula Virtual</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="exportFullBackupJson()" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-emerald-300 font-bold text-[11px]">
+                        Respaldar JSON
+                    </button>
+                    <button type="button" onclick="document.getElementById('restoreBackupFileInput').click()" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-amber-300 font-bold text-[11px]">
+                        Restaurar JSON
+                    </button>
+                    <input type="file" id="restoreBackupFileInput" accept="application/json,.json" onchange="restoreFullBackupJson(event)" class="hidden">
+                </div>
                 <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
     </div>
-
     <div id="gradesOptionsModal" onclick="if(event.target === this) closeGradesOptionsModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -557,7 +560,6 @@
             </div>
         </div>
     </div>
-
     <div id="activityDetailModal" onclick="if(event.target === this) closeActivityDetailModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3">
             <div class="flex items-start justify-between gap-2">
@@ -580,7 +582,6 @@
             </div>
         </div>
     </div>
-
     <div id="newCourseSheetModal" onclick="if(event.target === this) closeNewCourseSheetModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <form onsubmit="createNewCourseSheet(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -600,7 +601,6 @@
             </div>
         </form>
     </div>
-
     <div id="activitiesConfigModal" onclick="if(event.target === this) closeActivitiesConfigModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <form onsubmit="saveActivitiesConfig(event)" class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -627,7 +627,6 @@
             </div>
         </form>
     </div>
-
     <div id="registerStudentModal" onclick="if(event.target === this) closeRegisterStudentModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -717,7 +716,6 @@
             </div>
         </div>
     </div>
-
     <div id="guardianInfoModal" onclick="if(event.target === this) closeGuardianInfoModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-2">
@@ -800,7 +798,6 @@
             </div>
         </div>
     </div>
-
     <div id="newClassModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 flex items-center justify-center p-4">
         <form onsubmit="createNewClass(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border-t-4 border-crimson-600 space-y-4">
             <h3 class="font-bold text-navy-900 text-base">Crear Grado Guía</h3>
@@ -819,7 +816,6 @@
             </div>
         </form>
     </div>
-
     <div id="editGuideModal" onclick="if(event.target === this) closeEditGuideModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <form onsubmit="saveEditedGuide(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -848,7 +844,6 @@
             </div>
         </form>
     </div>
-
     <div id="editStudentModal" class="hidden fixed inset-0 z-50 bg-navy-950/70 flex items-center justify-center p-4 overflow-y-auto">
         <form onsubmit="saveEditedStudent(event)" class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border-t-4 border-navy-900 space-y-3 my-auto max-h-[90vh] overflow-y-auto">
             <h3 class="font-bold text-navy-900 text-base">Editar Datos del Alumno</h3>
@@ -904,14 +899,11 @@
             </div>
         </form>
     </div>
-
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
         import { getFirestore, doc, setDoc, getDoc, getDocs, collection, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
-
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
             authDomain: "ineb-cajola-asistencia.firebaseapp.com",
@@ -921,17 +913,16 @@
             appId: "1:325897112815:web:986e224de175b230b85f1a",
             measurementId: "G-0PWY2RY9EP"
         };
-
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
         const MODEL_URL = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
-
         let currentUser = null;
         let catalogClasses = [];
         let myAttendanceByClass = {};
         let myGradebooksByClass = {};
         let receivedGradebooksByClass = {};
+        let cloudDataLoaded = false;
         let activeClassId = null;
         let selectedReportDateKey = null;
         let activeSheetId = 'sheet_default';
@@ -957,9 +948,7 @@
         let isListeningVoice = false;
         let voiceFinalBuffer = '';
         let voiceLatestHeard = '';
-
         const UNIT_KEYS = ['Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad'];
-
         const DEFAULT_ACTIVITIES = [
             { name: 'Asistencia, participación y uniforme', max: 5 },
             { name: 'Carátula, separador y cuaderno forrado', max: 10 },
@@ -972,7 +961,6 @@
             { name: 'Actividad 9', max: 10 },
             { name: 'Actividad 10', max: 5 }
         ];
-
         const CNB_AREAS = [
             'Matemáticas',
             'Cultura e Idiomas Mayas Garífunas o Xincas',
@@ -985,7 +973,75 @@
             'Tecnología del Aprendizaje y la Comunicación',
             'Educación Física'
         ];
+        function canWritePrivateCloudData() {
+            if (!currentUser) return false;
+            if (!cloudDataLoaded) {
+                showToast('Espera a que carguen tus datos de la nube antes de guardar.', 'error');
+                return false;
+            }
+            return true;
+        }
+        window.exportFullBackupJson = () => {
+            if (!currentUser || !cloudDataLoaded) {
+                showToast('Espera a que carguen tus datos antes de respaldar.', 'error');
+                return;
+            }
+            const payload = {
+                app: 'Aula Virtual INEB Centro Cajolá',
+                exportedAt: new Date().toISOString(),
+                uid: currentUser.uid,
+                teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '',
+                attendanceByClass: myAttendanceByClass,
+                gradebooksByClass: myGradebooksByClass
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const stamp = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `Respaldo_AulaVirtual_${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('Copia de seguridad (.json) descargada.', 'success');
+        };
+        window.restoreFullBackupJson = async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file || !currentUser) return;
+            try {
+                const text = await file.text();
+                const data = JSON.parse(text);
+                if (!data || typeof data !== 'object' || (!data.attendanceByClass && !data.gradebooksByClass)) {
+                    showToast('El archivo de respaldo no es válido.', 'error');
+                    return;
+                }
+                if (!confirm('¿Restaurar asistencia y notas desde este archivo de respaldo en tu cuenta actual?')) return;
 
+                if (data.attendanceByClass && typeof data.attendanceByClass === 'object') {
+                    Object.keys(data.attendanceByClass).forEach((clsId) => {
+                        myAttendanceByClass[clsId] = normalizeAttendanceMap({
+                            ...(myAttendanceByClass[clsId] || {}),
+                            ...(data.attendanceByClass[clsId] || {})
+                        });
+                    });
+                }
+                if (data.gradebooksByClass && typeof data.gradebooksByClass === 'object') {
+                    Object.keys(data.gradebooksByClass).forEach((clsId) => {
+                        myGradebooksByClass[clsId] = data.gradebooksByClass[clsId];
+                    });
+                }
+
+                cloudDataLoaded = true;
+                renderAllUI();
+                await window.saveCurrentGradebookToCloud(false);
+                await saveMyPrivateAttendanceToCloud();
+                showToast('Respaldo restaurado y guardado en Firestore.', 'success');
+            } catch (err) {
+                showToast('No se pudo leer el respaldo: ' + err.message, 'error');
+            }
+        };
         function normalizeDateKey(rawKey) {
             if (!rawKey) return null;
             const s = String(rawKey).trim();
@@ -999,7 +1055,6 @@
             }
             return null;
         }
-
         function normalizeAttendanceMap(rawMap) {
             const clean = {};
             if (!rawMap || typeof rawMap !== 'object') return clean;
@@ -1017,11 +1072,9 @@
             });
             return clean;
         }
-
         function getCacheKey(uid) {
             return `ineb_aula_cache_v1_${uid}`;
         }
-
         function saveLocalCache(uid, payload) {
             if (!uid) return;
             try {
@@ -1058,7 +1111,6 @@
                 }));
             } catch (_) {}
         }
-
         function loadLocalCache(uid) {
             if (!uid) return null;
             try {
@@ -1078,7 +1130,6 @@
                 return null;
             }
         }
-
         function getSubjectHeaderStyle(courseName) {
             const norm = normalizeText(courseName || '');
             if (norm.includes('matematic')) return { bg: '#1D4ED8', text: '#FFFFFF' };
@@ -1093,7 +1144,6 @@
             if (norm.includes('educacion fisica') || norm.includes('fisica')) return { bg: '#4B5563', text: '#FFFFFF' };
             return { bg: '#0B1F3F', text: '#FFFFFF' };
         }
-
         function syncGradesSubtabButtons() {
             const btnCourses = document.getElementById('btnSubtabMyCourses');
             const btnReceived = document.getElementById('btnSubtabReceived');
@@ -1104,30 +1154,25 @@
                 btnReceived.classList.toggle('is-selected-subtab', Boolean(showReceivedPanel));
             }
         }
-
         window.openGradesOptionsModal = () => {
             document.getElementById('gradesOptionsModal').classList.remove('hidden');
             lucide.createIcons();
         };
-
         window.closeGradesOptionsModal = () => {
             document.getElementById('gradesOptionsModal').classList.add('hidden');
         };
-
         window.toggleReceivedGradebooksPanel = () => {
             showReceivedPanel = true;
             showMyCoursesPanel = false;
             syncGradesSubtabButtons();
             renderGradesUI();
         };
-
         window.openMyCoursesPanel = () => {
             showMyCoursesPanel = true;
             showReceivedPanel = false;
             syncGradesSubtabButtons();
             renderGradesUI();
         };
-
         window.selectCourseFromMyCourses = (sheetKey) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1142,7 +1187,6 @@
             renderGradesUI();
             scheduleSaveGradebook();
         };
-
         window.deleteCourseFromMyCourses = async (sheetKey) => {
             const cls = getActiveClass();
             if (!cls || !currentUser) return;
@@ -1176,7 +1220,6 @@
             } catch (_) {}
             if (saved) showToast(`Curso "${label}" eliminado de la base de datos.`, 'success');
         };
-
         window.toggleSentItemMenu = (itemId, event) => {
             if (event) event.stopPropagation();
             const menu = document.getElementById(`sentItemMenu_${itemId}`);
@@ -1185,11 +1228,9 @@
             document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden'));
             if (willOpen) menu.classList.remove('hidden');
         };
-
         document.addEventListener('click', () => {
             document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden'));
         });
-
         function normalizeUnitName(rawUnit) {
             if (!rawUnit) return 'Primera Unidad';
             const u = String(rawUnit).trim();
@@ -1200,7 +1241,6 @@
             if (/^IV\b/i.test(u) || /cuarta/i.test(u)) return 'Cuarta Unidad';
             return 'Primera Unidad';
         }
-
         function ensureClassSheetsStructure(classId) {
             if (!myGradebooksByClass[classId]) {
                 myGradebooksByClass[classId] = {
@@ -1232,13 +1272,11 @@
             container.activeSheetId = activeSheetId;
             return container.sheets[activeSheetId];
         }
-
         function hasCreatedCourseSheet(classId) {
             const container = myGradebooksByClass[classId];
             if (!container || !container.sheets) return false;
             return Object.values(container.sheets).some(sh => Boolean((sh && sh.courseName || '').trim()));
         }
-
         function getOrCreateClassGradebook(classId) {
             const sheet = ensureClassSheetsStructure(classId);
             if (!sheet.units) sheet.units = {};
@@ -1260,7 +1298,6 @@
             if (!unitObj.scores) unitObj.scores = {};
             return sheet;
         }
-
         function getActiveReadOnlyUnitObj(item) {
             const units = (item && item.units) || {};
             const uObj = units[activeGradeUnit] || Object.values(units)[0] || {};
@@ -1276,7 +1313,6 @@
                 scores: uObj.scores && typeof uObj.scores === 'object' ? uObj.scores : {}
             };
         }
-
         function computeStudentGradeTotals(unitObj, studentId) {
             if (!unitObj || !unitObj.scores) return { zona: 0, exam: 0, total: 0, hasAnyScore: false };
             const stScores = unitObj.scores[studentId] || { acts: [], exam: '' };
@@ -1293,17 +1329,15 @@
             const hasAnyScore = acts.some(v => v !== '' && v !== null && v !== undefined) || (stScores.exam !== '' && stScores.exam !== null && stScores.exam !== undefined);
             return { zona, exam, total, hasAnyScore };
         }
-
         function scheduleSaveGradebook() {
-            if (loadedReadOnlyItem) return;
+            if (loadedReadOnlyItem || !cloudDataLoaded) return;
             if (gradebookSaveTimer) clearTimeout(gradebookSaveTimer);
             gradebookSaveTimer = setTimeout(() => {
                 window.saveCurrentGradebookToCloud(false);
             }, 900);
         }
-
         window.saveCurrentGradebookToCloud = async (notify = false) => {
-            if (!currentUser) return false;
+            if (!canWritePrivateCloudData()) return false;
             try {
                 const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
                 await setDoc(doc(db, "docentes", currentUser.uid), {
@@ -1325,7 +1359,6 @@
                 return false;
             }
         };
-
         window.openNewCourseSheetModal = () => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1337,11 +1370,9 @@
             document.getElementById('newCourseSheetModal').classList.remove('hidden');
             lucide.createIcons();
         };
-
         window.closeNewCourseSheetModal = () => {
             document.getElementById('newCourseSheetModal').classList.add('hidden');
         };
-
         window.createNewCourseSheet = async (e) => {
             e.preventDefault();
             const cls = getActiveClass();
@@ -1365,7 +1396,6 @@
             renderGradesUI();
             await window.saveCurrentGradebookToCloud(true);
         };
-
         window.deleteCurrentCourseSheet = async () => {
             const cls = getActiveClass();
             if (!cls || !currentUser) return;
@@ -1378,7 +1408,6 @@
             const currentSheet = sheetsObj[activeSheetId];
             const sheetLabel = (currentSheet && currentSheet.courseName) ? currentSheet.courseName : 'este cuadro';
             if (!confirm(`¿Seguro que deseas borrar el cuadro "${sheetLabel}" de la base de datos?`)) return;
-
             const deletedSheetId = activeSheetId;
             delete sheetsObj[deletedSheetId];
             const remainingKeys = Object.keys(sheetsObj);
@@ -1400,7 +1429,6 @@
             } catch (_) {}
             if (saved) showToast(`Curso "${sheetLabel}" eliminado de la base de datos.`, 'success');
         };
-
         window.handleGradebookSheetChange = () => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1413,12 +1441,10 @@
             renderGradesUI();
             scheduleSaveGradebook();
         };
-
         window.handleGradebookUnitChange = () => {
             activeGradeUnit = document.getElementById('gradebookUnitSelect').value;
             renderGradesUI();
         };
-
         window.openActivityDetailModal = (actIndex) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1445,11 +1471,9 @@
             document.getElementById('activityDetailModal').classList.remove('hidden');
             lucide.createIcons();
         };
-
         window.closeActivityDetailModal = () => {
             document.getElementById('activityDetailModal').classList.add('hidden');
         };
-
         window.sendGradebookToGuide = async () => {
             const cls = getActiveClass();
             if (!cls || !currentUser) {
@@ -1513,7 +1537,6 @@
                 showToast(`No se pudo enviar (${err.code || 'error'}): ${err.message}`, 'error');
             }
         };
-
         async function loadReceivedGradebooksForClass(cls) {
             if (!cls) return;
             const targetDocId = cls._docId || cls.id;
@@ -1527,7 +1550,6 @@
                 receivedGradebooksByClass[cls.id] = receivedGradebooksByClass[cls.id] || [];
             }
         }
-
         window.loadSentGradebookReadOnly = (payloadId) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1542,12 +1564,10 @@
             document.getElementById('gradesTableContainer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             showToast(`Cuadro "${item.courseName}" cargado abajo en solo lectura.`, 'success');
         };
-
         window.exitLoadedReadOnlyGradebook = () => {
             loadedReadOnlyItem = null;
             renderGradesUI();
         };
-
         window.deleteSentGradebookItem = async (payloadId) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1584,7 +1604,6 @@
                 showToast('No se pudo eliminar: ' + (err.code || err.message), 'error');
             }
         };
-
         window.downloadSentGradebookExcel = async (payloadId) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1598,12 +1617,10 @@
                 unitObj: getActiveReadOnlyUnitObj(item)
             });
         };
-
         window.selectGradeStudentRow = (studentId) => {
             selectedGradeStudentId = selectedGradeStudentId === studentId ? null : studentId;
             renderGradesUI();
         };
-
         window.updateStudentActivityScore = (studentId, actIndex, rawVal) => {
             if (loadedReadOnlyItem) return;
             const cls = getActiveClass();
@@ -1631,7 +1648,6 @@
             }
             scheduleSaveGradebook();
         };
-
         window.updateStudentExamScore = (studentId, rawVal) => {
             if (loadedReadOnlyItem) return;
             const cls = getActiveClass();
@@ -1658,7 +1674,6 @@
             }
             scheduleSaveGradebook();
         };
-
         window.openActivitiesConfigModal = () => {
             if (loadedReadOnlyItem) {
                 showToast('Sal del modo solo lectura para editar actividades de tu cuadro.', 'error');
@@ -1680,11 +1695,9 @@
             document.getElementById('activitiesConfigModal').classList.remove('hidden');
             lucide.createIcons();
         };
-
         window.closeActivitiesConfigModal = () => {
             document.getElementById('activitiesConfigModal').classList.add('hidden');
         };
-
         window.recalcConfigModalSum = () => {
             let zonaSum = 0;
             for (let i = 0; i < 10; i++) {
@@ -1694,7 +1707,6 @@
             document.getElementById('configZonaSumLabel').textContent = zonaSum;
             document.getElementById('configTotalSumLabel').textContent = zonaSum + examMax;
         };
-
         window.saveActivitiesConfig = async (e) => {
             e.preventDefault();
             if (loadedReadOnlyItem) return;
@@ -1714,7 +1726,6 @@
             renderGradesUI();
             await window.saveCurrentGradebookToCloud(true);
         };
-
         function renderGradesUI() {
             const cls = getActiveClass();
             if (!cls) return;
@@ -1730,7 +1741,6 @@
                 }).join('');
                 sheetSelector.value = activeSheetId;
             }
-
             const createdSheetsList = sheetKeys
                 .map((k, idx) => ({
                     key: k,
@@ -1738,10 +1748,8 @@
                     fallbackName: `Cuadro ${idx + 1}`
                 }))
                 .filter(item => Boolean(item.name));
-
             const myCoursesBadge = document.getElementById('myCoursesCountBadge');
             if (myCoursesBadge) myCoursesBadge.textContent = createdSheetsList.length;
-
             const myCoursesPanel = document.getElementById('myCoursesPanel');
             const myCoursesList = document.getElementById('myCoursesList');
             if (myCoursesPanel && myCoursesList) {
@@ -1770,16 +1778,12 @@
                         `;
                     }).join('');
             }
-
             const items = receivedGradebooksByClass[cls.id] || [];
             const receivedCount = document.getElementById('receivedGradebooksCount');
             if (receivedCount) receivedCount.textContent = items.length;
-
             const hideTopAndTable = showReceivedPanel || showMyCoursesPanel;
-
             const topControls = document.getElementById('gradebookTopControls');
             if (topControls) topControls.classList.toggle('hidden', hideTopAndTable);
-
             const receivedPanel = document.getElementById('receivedGradebooksPanel');
             const receivedList = document.getElementById('receivedGradebooksList');
             if (receivedPanel && receivedList) {
@@ -1817,12 +1821,10 @@
                     `;
                     }).join('');
             }
-
             const isReadOnlyMode = Boolean(loadedReadOnlyItem);
             const showBottomTable = !hideTopAndTable && (isReadOnlyMode || hasCreatedCourseSheet(cls.id));
             const tableContainer = document.getElementById('gradesTableContainer');
             if (tableContainer) tableContainer.classList.toggle('hidden', !showBottomTable);
-
             const roBanner = document.getElementById('loadedReadOnlyBanner');
             if (roBanner) {
                 roBanner.classList.toggle('hidden', !isReadOnlyMode);
@@ -1831,7 +1833,6 @@
                     document.getElementById('loadedReadOnlySender').textContent = `• Docente: ${loadedReadOnlyItem.senderName || 'Docente'} (Solo lectura)`;
                 }
             }
-
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = isReadOnlyMode ? getActiveReadOnlyUnitObj(loadedReadOnlyItem) : gb.units[activeGradeUnit];
             const unitSelect = document.getElementById('gradebookUnitSelect');
@@ -1841,7 +1842,6 @@
             document.getElementById('gradebookMaxZonaBadge').textContent = zonaMax;
             document.getElementById('gradebookMaxExamBadge').textContent = examMax;
             document.getElementById('gradebookMaxTotalBadge').textContent = zonaMax + examMax;
-
             const activeCourseTitle = isReadOnlyMode ? (loadedReadOnlyItem.courseName || '') : (gb.courseName || '');
             const subjStyle = getSubjectHeaderStyle(activeCourseTitle);
             const bannerEl = document.getElementById('gradesSubjectBanner');
@@ -1854,14 +1854,12 @@
                 headEl.style.backgroundColor = subjStyle.bg;
                 headEl.style.color = subjStyle.text;
             }
-
             const actHeaders = unitObj.activities.map((a, idx) => `
                 <th onclick="openActivityDetailModal(${idx})" class="py-2 px-1 text-center border-l border-white/20 min-w-[46px] cursor-pointer hover:brightness-95 transition-all" title="Toca para ver: ${a.name} (${a.max} pts)">
                     <div class="text-[10px] font-extrabold underline decoration-amber-300">A${idx + 1}</div>
                     <div class="text-[10px] font-bold text-amber-200">${a.max}</div>
                 </th>
             `).join('');
-
             headEl.innerHTML = `
                 <tr>
                     <th class="py-2.5 px-2 text-center sticky left-0 z-10" style="background-color: ${subjStyle.bg}; color: ${subjStyle.text};">No.</th>
@@ -1881,7 +1879,6 @@
                     </th>
                 </tr>
             `;
-
             document.getElementById('gradesTableBody').innerHTML = cls.students.map((s) => {
                 const isActive = s.active !== false;
                 const isSelected = selectedGradeStudentId === s.id;
@@ -1919,7 +1916,6 @@
             }).join('');
             lucide.createIcons();
         }
-
         function splitFullNameGuatemala(fullName) {
             const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
             if (parts.length <= 1) return { apellidos: parts[0] || '', nombres: '' };
@@ -1929,7 +1925,6 @@
             const apellidos = parts.slice(parts.length - 2).join(' ');
             return { apellidos, nombres };
         }
-
         async function exportGradebookDataToExcel(cls, { courseName, teacherName, unitName, unitObj }) {
             const courseUpper = String(courseName || 'ÁREA / CURSO').toUpperCase();
             const teacherUpper = String(teacherName || 'DOCENTE').toUpperCase();
@@ -1940,19 +1935,16 @@
                 ? unitObj.activities
                 : DEFAULT_ACTIVITIES;
             const scores = unitObj.scores || {};
-
             const workbook = new ExcelJS.Workbook();
             const safeSheetName = `Cotejo_${unitUpper.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 31);
             const sheet = workbook.addWorksheet(safeSheetName);
             sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
-
             sheet.columns = [
                 { width: 5.5 }, { width: 22 }, { width: 22 },
                 { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
                 { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 }, { width: 5.2 },
                 { width: 7.5 }, { width: 8.5 }, { width: 8.5 }
             ];
-
             try {
                 const response = await fetch('encabezado1.png');
                 if (response.ok) {
@@ -1963,14 +1955,12 @@
                     for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 20;
                 }
             } catch (_) {}
-
             const thinBorder = {
                 top: { style: 'thin', color: { argb: 'FF334155' } },
                 left: { style: 'thin', color: { argb: 'FF334155' } },
                 bottom: { style: 'thin', color: { argb: 'FF334155' } },
                 right: { style: 'thin', color: { argb: 'FF334155' } }
             };
-
             sheet.mergeCells('A5:C5');
             sheet.getCell('A5').value = 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:';
             sheet.mergeCells('D5:M5');
@@ -1978,7 +1968,6 @@
             sheet.mergeCells('N5:P5');
             sheet.getCell('N5').value = `UNIDAD: ${unitUpper}`;
             sheet.getRow(5).height = 20;
-
             sheet.mergeCells('A6:F6');
             sheet.getCell('A6').value = `NOMBRE DEL DOCENTE: ${teacherUpper}`;
             sheet.mergeCells('G6:M6');
@@ -1986,7 +1975,6 @@
             sheet.mergeCells('N6:P6');
             sheet.getCell('N6').value = `SECCIÓN: "${sectionUpper}"`;
             sheet.getRow(6).height = 20;
-
             for (let r = 5; r <= 6; r++) {
                 for (let c = 1; c <= 16; c++) {
                     const cell = sheet.getCell(r, c);
@@ -1996,7 +1984,6 @@
                     cell.border = thinBorder;
                 }
             }
-
             sheet.mergeCells('A7:B7');
             sheet.getCell('A7').value = `GRADO: ${gradeUpper}\nSECCIÓN: "${sectionUpper}"`;
             sheet.getCell('C7').value = `CURSO:\n${courseUpper}`;
@@ -2012,7 +1999,6 @@
             sheet.getCell('P7').value = 'TOTAL PUNTEO';
             sheet.getCell('P7').alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom' };
             sheet.getRow(7).height = 105;
-
             for (let c = 1; c <= 16; c++) {
                 const cell = sheet.getCell(7, c);
                 cell.font = { bold: true, size: 8.5, color: { argb: (c === 14 || c === 16) ? 'FFFFFFFF' : 'FF0F172A' } };
@@ -2024,7 +2010,6 @@
                 if (c <= 3) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 cell.border = thinBorder;
             }
-
             sheet.getCell('A8').value = 'NO.';
             sheet.getCell('B8').value = 'APELLIDOS';
             sheet.getCell('C8').value = 'NOMBRE';
@@ -2037,7 +2022,6 @@
             sheet.getCell('O8').value = examMax;
             sheet.getCell('P8').value = zonaMax + examMax;
             sheet.getRow(8).height = 20;
-
             for (let c = 1; c <= 16; c++) {
                 const cell = sheet.getCell(8, c);
                 cell.font = { bold: true, size: 9, color: { argb: (c === 14 || c === 16) ? 'FFFFFFFF' : 'FF0F172A' } };
@@ -2049,7 +2033,6 @@
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = thinBorder;
             }
-
             const startDataRow = 9;
             cls.students.forEach((s, index) => {
                 const rIdx = startDataRow + index;
@@ -2083,7 +2066,6 @@
                     cell.border = thinBorder;
                 }
             });
-
             if (cls.students.length > 0) {
                 const endDataRow = startDataRow + cls.students.length - 1;
                 const avgRowNum = endDataRow + 1;
@@ -2103,7 +2085,6 @@
                     cell.border = thinBorder;
                 }
             }
-
             const sigRow = startDataRow + cls.students.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
@@ -2121,7 +2102,6 @@
             sheet.getCell(`J${sigRow + 1}`).value = `DOCENTE: ${teacherUpper}`;
             sheet.getCell(`J${sigRow + 1}`).font = { bold: true, size: 9 };
             sheet.getCell(`J${sigRow + 1}`).alignment = { horizontal: 'center' };
-
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a');
@@ -2129,7 +2109,6 @@
             a.download = `Cotejo_${cls.grade}_${cls.section}_${courseUpper.replace(/\s+/g, '_')}_${unitUpper.replace(/\s+/g, '')}.xlsx`;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         }
-
         window.exportGradesToExcel = async () => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -2151,7 +2130,6 @@
                 unitObj: gb.units[activeGradeUnit]
             });
         };
-
         window.exportReportCardsToExcel = async () => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -2159,7 +2137,6 @@
             const sheetsObj = myGradebooksByClass[cls.id].sheets;
             const receivedList = receivedGradebooksByClass[cls.id] || [];
             const allCourseSources = Object.values(sheetsObj).concat(receivedList);
-
             let headerAsset = null;
             try {
                 const resp = await fetch('encabezado1.png');
@@ -2177,24 +2154,20 @@
                     headerAsset = { buffer, dims };
                 }
             } catch (_) {}
-
             const workbook = new ExcelJS.Workbook();
             const guideNameUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
             const gradeUpper = String(cls.grade || '').toUpperCase();
             const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
-
             const thinBorder = {
                 top: { style: 'thin', color: { argb: 'FF94A3B8' } },
                 left: { style: 'thin', color: { argb: 'FF94A3B8' } },
                 bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
                 right: { style: 'thin', color: { argb: 'FF94A3B8' } }
             };
-
             cls.students.forEach((st, idx) => {
                 const rawSheetTitle = `${st.id || (idx + 1)}_${st.name}`.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || `Alumno_${idx + 1}`;
                 const sheet = workbook.addWorksheet(rawSheetTitle);
                 sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
-
                 sheet.columns = [
                     { width: 5 },
                     { width: 12 },
@@ -2205,7 +2178,6 @@
                     { width: 13 },
                     { width: 15 }
                 ];
-
                 if (headerAsset) {
                     const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: 'png' });
                     const totalSheetWidthPx = Math.round(sheet.columns.reduce((sum, col) => sum + ((col.width || 10) * 7.2), 0));
@@ -2216,7 +2188,6 @@
                 } else {
                     for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 18;
                 }
-
                 sheet.mergeCells('A5:H5');
                 const titleCell = sheet.getCell('A5');
                 titleCell.value = 'TARJETA DE CALIFICACIONES 2026';
@@ -2224,7 +2195,6 @@
                 titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
                 titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
                 sheet.getRow(5).height = 26;
-
                 sheet.mergeCells('A6:C6');
                 sheet.getCell('A6').value = `Estudiante: ${String(st.name || '').toUpperCase()}`;
                 sheet.mergeCells('D6:E6');
@@ -2232,7 +2202,6 @@
                 sheet.mergeCells('F6:H6');
                 sheet.getCell('F6').value = `Grado: ${gradeUpper}`;
                 sheet.getRow(6).height = 20;
-
                 sheet.mergeCells('A7:C7');
                 sheet.getCell('A7').value = `Docente Guía: ${guideNameUpper}`;
                 sheet.mergeCells('D7:E7');
@@ -2240,7 +2209,6 @@
                 sheet.mergeCells('F7:H7');
                 sheet.getCell('F7').value = `Sección: "${sectionClean}"`;
                 sheet.getRow(7).height = 20;
-
                 for (let r = 6; r <= 7; r++) {
                     for (let c = 1; c <= 8; c++) {
                         const cell = sheet.getCell(r, c);
@@ -2253,7 +2221,6 @@
                         cell.border = thinBorder;
                     }
                 }
-
                 sheet.mergeCells('A8:C8');
                 sheet.getCell('A8').value = 'AREAS';
                 sheet.getCell('D8').value = 'Primera\nUnidad';
@@ -2262,7 +2229,6 @@
                 sheet.getCell('G8').value = 'Cuarta Unidad';
                 sheet.getCell('H8').value = 'Promedios\nFinales';
                 sheet.getRow(8).height = 28;
-
                 for (let c = 1; c <= 8; c++) {
                     const cell = sheet.getCell(8, c);
                     cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
@@ -2270,7 +2236,6 @@
                     cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle', wrapText: true };
                     cell.border = thinBorder;
                 }
-
                 const startRow = 9;
                 CNB_AREAS.forEach((areaName, aIdx) => {
                     const rNum = startRow + aIdx;
@@ -2279,7 +2244,6 @@
                     sheet.mergeCells(`A${rNum}:B${rNum}`);
                     row.getCell(1).value = aIdx + 1;
                     row.getCell(3).value = areaName;
-
                     const unitVals = UNIT_KEYS.map((uLabel) => {
                         const matchingSrc = allCourseSources.find((src) => {
                             const sName = String(src.courseName || '').toLowerCase();
@@ -2292,13 +2256,10 @@
                         const calc = computeStudentGradeTotals(matchingSrc.units[unitKeyFound], st.id);
                         return calc.hasAnyScore ? calc.total : '';
                     });
-
                     unitVals.forEach((uv, uIdx) => {
                         row.getCell(4 + uIdx).value = uv === '' ? '' : Number(uv);
                     });
-
                     row.getCell(8).value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),0),"")` };
-
                     for (let c = 1; c <= 8; c++) {
                         const cell = row.getCell(c);
                         const numVal = typeof cell.value === 'number' ? cell.value : null;
@@ -2313,17 +2274,14 @@
                         cell.border = thinBorder;
                     }
                 });
-
                 const totRowNum = startRow + CNB_AREAS.length;
                 sheet.mergeCells(`A${totRowNum}:C${totRowNum}`);
                 sheet.getCell(`A${totRowNum}`).value = 'TOTAL DE PROMEDIOS.';
                 sheet.getRow(totRowNum).height = 22;
-
                 ['D', 'E', 'F', 'G', 'H'].forEach((colLet) => {
                     const cell = sheet.getCell(`${colLet}${totRowNum}`);
                     cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${startRow}:${colLet}${totRowNum - 1}),0),"")` };
                 });
-
                 for (let c = 1; c <= 8; c++) {
                     const cell = sheet.getCell(totRowNum, c);
                     cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
@@ -2331,7 +2289,6 @@
                     cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
-
                 if (st.photo && st.photo.startsWith('data:image/')) {
                     try {
                         const base64Part = st.photo.split(',')[1];
@@ -2345,7 +2302,6 @@
                     } catch (_) {}
                 }
             });
-
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a');
@@ -2353,7 +2309,6 @@
             a.download = `Tarjetas_Calificaciones_${cls.grade}_${cls.section}.xlsx`;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
-
         window.openEditGuideModal = () => {
             const cls = getActiveClass();
             if (!cls || !isCurrentUserGuide(cls)) {
@@ -2780,8 +2735,7 @@
             catch (_) { showToast('Correo o contraseña incorrectos.', 'error'); }
             finally { btn.disabled = false; btn.textContent = 'Ingresar a mis Aulas'; }
         };
-        window.logoutTeacher = async () => { stopAttendanceCamera(); stopRegCamera(); window.stopVoiceAttendance(); await signOut(auth); };
-
+        window.logoutTeacher = async () => { cloudDataLoaded = false; stopAttendanceCamera(); stopRegCamera(); window.stopVoiceAttendance(); await signOut(auth); };
         function applyLoadedDataToState({ teacherName, classes, attendanceByClass, gradebooksByClass, receivedByClass }) {
             if (teacherName && document.getElementById('currentTeacherName')) {
                 document.getElementById('currentTeacherName').textContent = teacherName;
@@ -2796,15 +2750,14 @@
             catalogClasses = sortedClasses;
             renderClassSelector();
         }
-
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUser = user;
+                cloudDataLoaded = false;
                 const fallbackName = user.displayName || user.email;
                 document.getElementById('currentTeacherName').textContent = fallbackName;
                 document.getElementById('authScreen').classList.add('hidden');
                 document.getElementById('appContainer').classList.remove('hidden');
-
                 const cached = loadLocalCache(user.uid);
                 if (cached && cached.catalogClasses.length > 0) {
                     applyLoadedDataToState({
@@ -2816,7 +2769,6 @@
                     });
                     document.getElementById('loadingOverlay').classList.add('hidden');
                 }
-
                 try {
                     await loadSharedCatalogAndPrivateAttendance();
                 } catch (err) {
@@ -2825,11 +2777,11 @@
                 } finally {
                     document.getElementById('loadingOverlay').classList.add('hidden');
                 }
-
                 setTimeout(() => {
                     loadFaceApiModels().catch(() => {});
                 }, 150);
             } else {
+                cloudDataLoaded = false;
                 currentUser = null; catalogClasses = []; myAttendanceByClass = {}; myGradebooksByClass = {}; receivedGradebooksByClass = {}; activeClassId = null; selectedReportDateKey = null; loadedReadOnlyItem = null; showReceivedPanel = false; showMyCoursesPanel = true; selectedReportStudentId = null; selectedGradeStudentId = null;
                 document.getElementById('loadingOverlay').classList.add('hidden');
                 document.getElementById('appContainer').classList.add('hidden');
@@ -2889,22 +2841,22 @@
             };
         }
         async function loadSharedCatalogAndPrivateAttendance() {
+            cloudDataLoaded = false;
             const loadedClasses = [];
             const receivedMap = {};
             const debugErrors = [];
-
+            let teacherDocError = null;
             const teacherPromise = getDoc(doc(db, "docentes", currentUser.uid)).catch((docErr) => {
+                teacherDocError = docErr;
                 debugErrors.push(`docentes: ${docErr.code || docErr.message}`);
                 return null;
             });
-
             let catalogSnap = null;
             try {
                 catalogSnap = await getDocs(collection(db, "aulas_catalogo"));
             } catch (catErr) {
                 debugErrors.push(`aulas_catalogo: ${catErr.code || catErr.message}`);
             }
-
             if (catalogSnap) {
                 await Promise.all(catalogSnap.docs.map(async (docSnap) => {
                     const data = docSnap.data() || {};
@@ -2916,7 +2868,6 @@
                             studentsMap.set(sid, mergeStudentSources(studentsMap.get(sid), { ...s, id: sid }, idx));
                         }
                     });
-
                     const [alunosRes, cuadrosRes] = await Promise.all([
                         getDocs(collection(db, "aulas_catalogo", docSnap.id, "alumnos")).catch((subErr) => {
                             debugErrors.push(`Subcolección alumnos (${docSnap.id}): ${subErr.code || subErr.message}`);
@@ -2924,7 +2875,6 @@
                         }),
                         getDocs(collection(db, "aulas_catalogo", docSnap.id, "cuadros_enviados")).catch(() => null)
                     ]);
-
                     if (alunosRes) {
                         alunosRes.forEach((aDoc) => {
                             try {
@@ -2940,11 +2890,9 @@
                             }
                         });
                     }
-
                     const orderedStudents = Array.from(studentsMap.values())
                         .sort((a, b) => (a._order ?? 0) - (b._order ?? 0))
                         .map(({ _order, ...rest }) => rest);
-
                     const clsObj = {
                         id: classId,
                         _docId: docSnap.id,
@@ -2955,37 +2903,38 @@
                         students: orderedStudents
                     };
                     loadedClasses.push(clsObj);
-
                     const sentItems = [];
                     if (cuadrosRes) cuadrosRes.forEach((d) => sentItems.push(d.data()));
                     receivedMap[classId] = sentItems;
                 }));
             }
-
             let resolvedName = currentUser.displayName || currentUser.email;
             let resolvedAttendance = {};
             let resolvedGradebooks = {};
-
             const teacherSnap = await teacherPromise;
+            if (teacherDocError) {
+                cloudDataLoaded = false;
+                throw teacherDocError;
+            }
             if (teacherSnap && teacherSnap.exists()) {
                 const tData = teacherSnap.data() || {};
                 if (tData.name) resolvedName = tData.name;
                 resolvedAttendance = (tData.attendanceByClass && typeof tData.attendanceByClass === 'object') ? tData.attendanceByClass : {};
                 resolvedGradebooks = (tData.gradebooksByClass && typeof tData.gradebooksByClass === 'object') ? tData.gradebooksByClass : {};
+                cloudDataLoaded = true;
             } else if (currentUser) {
-                setDoc(doc(db, "docentes", currentUser.uid), {
+                await setDoc(doc(db, "docentes", currentUser.uid), {
                     name: currentUser.displayName || '',
                     email: currentUser.email || '',
                     attendanceByClass: {},
                     gradebooksByClass: {},
                     classesMigrated: true
-                }, { merge: true }).catch(() => {});
+                }, { merge: true });
+                cloudDataLoaded = true;
             }
-
             if (debugErrors.length > 0) {
                 console.error("Errores Firestore:", debugErrors);
             }
-
             applyLoadedDataToState({
                 teacherName: resolvedName,
                 classes: loadedClasses,
@@ -2993,7 +2942,6 @@
                 gradebooksByClass: resolvedGradebooks,
                 receivedByClass: receivedMap
             });
-
             saveLocalCache(currentUser.uid, {
                 teacherName: resolvedName,
                 catalogClasses,
@@ -3073,7 +3021,7 @@
             } catch (err) { showToast('Error al guardar orden en Firestore: ' + (err.code || err.message), 'error'); return false; }
         }
         async function saveMyPrivateAttendanceToCloud() {
-            if (!currentUser) return false;
+            if (!canWritePrivateCloudData()) return false;
             try {
                 const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
                 await setDoc(doc(db, "docentes", currentUser.uid), { name: shownName, email: currentUser.email || '', attendanceByClass: myAttendanceByClass }, { merge: true });
@@ -3590,7 +3538,6 @@
             const dateOptionsSet = new Set(allDates);
             dateOptionsSet.add(today);
             const sortedDateOptions = Array.from(dateOptionsSet).sort().reverse();
-
             const dateSelector = document.getElementById('reportDateSelector');
             if (dateSelector) {
                 if (!selectedReportDateKey || !sortedDateOptions.includes(selectedReportDateKey)) {
@@ -3605,7 +3552,6 @@
                 }).join('');
                 dateSelector.value = selectedReportDateKey;
             }
-
             const displayDateKey = selectedReportDateKey || today;
             const displayRecords = classAttendanceMap[displayDateKey] || {};
             const activeStudents = cls.students.filter(s => s.active !== false);
@@ -3785,176 +3731,115 @@
                     }
                 } catch (_) {}
             }
+            const thinBorder = { top: { style: 'thin', color: { argb: 'FF94A3B8' } }, left: { style: 'thin', color: { argb: 'FF94A3B8' } }, bottom: { style: 'thin', color: { argb: 'FF94A3B8' } }, right: { style: 'thin', color: { argb: 'FF94A3B8' } } };
             sheet.mergeCells(`A5:${lastColLetter}5`);
             const titleCell = sheet.getCell('A5');
-            titleCell.value = 'ASISTENCIA';
-            titleCell.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+            titleCell.value = `CONTROL DE ASISTENCIA MENSUAL - ${monthName} ${year}`;
+            titleCell.font = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
             titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
             titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-            sheet.getRow(5).height = 26;
-            const c1End = Math.max(2, Math.floor(totalCols * 0.28));
-            const c2Start = c1End + 1; const c2End = Math.max(c2Start, Math.floor(totalCols * 0.50));
-            const c3Start = c2End + 1; const c3End = Math.max(c3Start, Math.floor(totalCols * 0.68));
-            const c4Start = c3End + 1; const c4End = Math.max(c4Start, Math.floor(totalCols * 0.85));
-            const c5Start = Math.min(totalCols, c4End + 1);
-            const colLetter = (idx) => sheet.getColumn(idx).letter;
-            if (c1End > 1) sheet.mergeCells(`A6:${colLetter(c1End)}6`);
-            sheet.getCell('A6').value = `DOCENTE: ${teacherName}`;
-            if (c2End > c2Start) sheet.mergeCells(`${colLetter(c2Start)}6:${colLetter(c2End)}6`);
-            sheet.getCell(6, c2Start).value = `GRADO: ${cls.grade}`;
-            if (c3End > c3Start) sheet.mergeCells(`${colLetter(c3Start)}6:${colLetter(c3End)}6`);
-            sheet.getCell(6, c3Start).value = `SECCIÓN: ${cls.section}`;
-            if (c4End > c4Start) sheet.mergeCells(`${colLetter(c4Start)}6:${colLetter(c4End)}6`);
-            sheet.getCell(6, c4Start).value = `MES: ${monthName} ${year}`;
-            if (totalCols > c5Start) sheet.mergeCells(`${colLetter(c5Start)}6:${lastColLetter}6`);
-            sheet.getCell(6, c5Start).value = `HORA: ${currentTimeStr}`;
-            sheet.getRow(6).height = 22;
-            for (let c = 1; c <= totalCols; c++) {
-                const cell = sheet.getCell(6, c);
-                cell.font = { bold: true, size: 9 }; cell.alignment = { vertical: 'middle' };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+            sheet.getRow(5).height = 24;
+            sheet.mergeCells('A6:B6'); sheet.getCell('A6').value = `Grado: ${cls.grade}`;
+            sheet.mergeCells('C6:I6'); sheet.getCell('C6').value = `Sección: ${cls.section}`;
+            sheet.mergeCells(`J6:${lastColLetter}6`); sheet.getCell('J6').value = `Docente: ${teacherName}`;
+            sheet.getRow(6).height = 20;
+            for (let c = 1; c <= totalCols; c++) { const cell = sheet.getCell(6, c); cell.font = { bold: true, size: 10, color: { argb: 'FF0A1E40' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' }; cell.border = thinBorder; }
+            sheet.mergeCells('A7:B7'); sheet.getCell('A7').value = `Maestro Guía: ${cls.guideName || 'Docente Guía'}`;
+            sheet.mergeCells(`C7:${lastColLetter}7`); sheet.getCell('C7').value = `Mes: ${monthName} ${year} • Hora de generación: ${currentTimeStr}`;
+            sheet.getRow(7).height = 19;
+            for (let c = 1; c <= totalCols; c++) { const cell = sheet.getCell(7, c); cell.font = { bold: true, size: 9, color: { argb: 'FF334155' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' }; cell.border = thinBorder; }
+            const classAttendance = getClassAttendance(cls.id);
+            const activeDayKeys = [];
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+                const dayRecs = classAttendance[dateStr] || {};
+                const hasAnyRecord = Object.keys(dayRecs).some(stId => {
+                    const stObj = cls.students.find(x => x.id === stId);
+                    return (!stObj || stObj.active !== false) && dayRecs[stId] && dayRecs[stId].status;
+                });
+                if (hasAnyRecord) activeDayKeys.push(dateStr);
             }
-            const attendanceByDate = getClassAttendance(cls.id);
-            const todayStr = getTodayStr();
-            const dayTimes = [];
-            for (let d = 1; d <= daysInMonth; d++) dayTimes.push(getDayAttendanceTime(attendanceByDate[`${monthPrefix}-${String(d).padStart(2, '0')}`]));
-            const timeRow = sheet.getRow(7);
-            timeRow.values = ['', 'Hora', ...dayTimes];
-            timeRow.height = 16;
-            timeRow.eachCell((cell, colNumber) => {
-                cell.font = { bold: true, size: 7.5, color: { argb: 'FF334155' } };
-                cell.alignment = { horizontal: colNumber === 2 ? 'left' : 'center', vertical: 'middle' };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-                cell.border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
-            });
-            const dayHeaders = [];
-            for (let d = 1; d <= daysInMonth; d++) dayHeaders.push(d);
-            const headerRow = sheet.getRow(8);
-            headerRow.values = ['Clave', 'Nombre', ...dayHeaders];
-            headerRow.height = 24;
-            headerRow.eachCell((cell) => {
-                cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
+            const headerRow = sheet.getRow(8); headerRow.height = 22;
+            ['Clave', 'Estudiante'].forEach((hText, idx) => { const cell = headerRow.getCell(idx + 1); cell.value = hText; cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } }; cell.alignment = { horizontal: idx === 0 ? 'center' : 'left', vertical: 'middle' }; cell.border = thinBorder; });
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+                const isActiveDay = activeDayKeys.includes(dateStr);
+                const cell = headerRow.getCell(2 + d);
+                cell.value = d;
+                cell.font = { bold: true, size: 9, color: { argb: isActiveDay ? 'FFFFFFFF' : 'FF64748B' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isActiveDay ? 'FFC8102E' : 'FFE2E8F0' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-                cell.border = { top: { style: 'thin', color: { argb: 'FF0A1E40' } }, left: { style: 'thin', color: { argb: 'FF1E3A8A' } }, bottom: { style: 'thin', color: { argb: 'FF0A1E40' } }, right: { style: 'thin', color: { argb: 'FF1E3A8A' } } };
-            });
-            const startDataRow = 9;
-            cls.students.forEach((student, index) => {
-                const isActive = student.active !== false;
-                const rowValues = [student.id, student.name];
+                cell.border = thinBorder;
+            }
+            const startRow = 9;
+            cls.students.forEach((s, index) => {
+                const isActive = s.active !== false;
+                const row = sheet.getRow(startRow + index); row.height = 20;
+                const idCell = row.getCell(1); idCell.value = s.id; idCell.font = { bold: true, size: 10, color: { argb: isActive ? 'FF0A1E40' : 'FF94A3B8' } }; idCell.alignment = { horizontal: 'center', vertical: 'middle' }; idCell.border = thinBorder;
+                const nameCell = row.getCell(2); nameCell.value = isActive ? s.name : `${s.name} (Desactivado)`; nameCell.font = { bold: isActive, size: 10, color: { argb: isActive ? 'FF0F172A' : 'FF94A3B8' } }; nameCell.alignment = { horizontal: 'left', vertical: 'middle' }; nameCell.border = thinBorder;
                 for (let d = 1; d <= daysInMonth; d++) {
                     const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
-                    if (!isActive) rowValues.push('-');
-                    else {
-                        const rec = attendanceByDate[dateStr]?.[student.id];
-                        if (rec?.status === 'ASISTENTE') rowValues.push('A');
-                        else if (rec?.status === 'PERMISO') rowValues.push('P');
-                        else rowValues.push(dateStr <= todayStr ? 'I' : '');
+                    const cell = row.getCell(2 + d);
+                    const isActiveDay = activeDayKeys.includes(dateStr);
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.border = thinBorder;
+                    if (!isActive || !isActiveDay) {
+                        cell.value = '';
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                        continue;
+                    }
+                    const rec = classAttendance[dateStr]?.[s.id];
+                    const status = rec ? rec.status : 'INASISTENTE';
+                    if (status === 'ASISTENTE') {
+                        cell.value = 'A';
+                        cell.font = { bold: true, size: 10, color: { argb: 'FF065F46' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+                    } else if (status === 'PERMISO') {
+                        cell.value = 'P';
+                        cell.font = { bold: true, size: 10, color: { argb: 'FF0369A1' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+                    } else {
+                        cell.value = 'I';
+                        cell.font = { bold: true, size: 10, color: { argb: 'FF991B1B' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
                     }
                 }
-                const row = sheet.addRow(rowValues);
-                row.height = 20;
-                row.eachCell((cell, colNumber) => {
-                    cell.alignment = { horizontal: colNumber === 2 ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = { top: { style: 'thin', color: { argb: 'FFE2E8F0' } }, left: { style: 'thin', color: { argb: 'FFE2E8F0' } }, bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } }, right: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
-                    if (colNumber <= 2) {
-                        cell.font = { bold: colNumber === 1, size: 9, color: { argb: isActive ? 'FF0F172A' : 'FF94A3B8' } };
-                        if (!isActive) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-                    } else if (cell.value === 'A') {
-                        cell.font = { bold: true, size: 9, color: { argb: 'FF065F46' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
-                    } else if (cell.value === 'P') {
-                        cell.font = { bold: true, size: 9, color: { argb: 'FF0369A1' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
-                    } else if (cell.value === 'I') {
-                        cell.font = { bold: true, size: 9, color: { argb: 'FFB91C1C' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
-                    } else {
-                        cell.font = { bold: true, size: 9, color: { argb: 'FF94A3B8' } };
-                    }
-                });
             });
-            const endDataRow = startDataRow + cls.students.length - 1;
-            const totalRow = sheet.addRow(['', 'Total Asistentes']);
-            totalRow.height = 22;
+            const legendStartRow = startRow + cls.students.length + 1;
+            const legendRow = sheet.getRow(legendStartRow); legendRow.height = 18;
+            legendRow.getCell(1).value = 'A = Asistente'; legendRow.getCell(1).font = { bold: true, size: 9, color: { argb: 'FF065F46' } };
+            legendRow.getCell(2).value = 'P = Permiso'; legendRow.getCell(2).font = { bold: true, size: 9, color: { argb: 'FF0369A1' } };
+            legendRow.getCell(3).value = 'I = Inasistente'; legendRow.getCell(3).font = { bold: true, size: 9, color: { argb: 'FF991B1B' } };
+            const horaRow = sheet.getRow(legendStartRow + 1); horaRow.height = 18;
+            horaRow.getCell(1).value = 'Hora'; horaRow.getCell(1).font = { bold: true, size: 9, color: { argb: 'FF0A1E40' } };
+            horaRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' }; horaRow.getCell(1).border = thinBorder;
+            horaRow.getCell(2).value = 'Hora de pase de asistencia por día'; horaRow.getCell(2).font = { italic: true, size: 9, color: { argb: 'FF334155' } };
+            horaRow.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' }; horaRow.getCell(2).border = thinBorder;
             for (let d = 1; d <= daysInMonth; d++) {
-                const colLet = sheet.getColumn(2 + d).letter;
-                totalRow.getCell(2 + d).value = { formula: `COUNTIF(${colLet}${startDataRow}:${colLet}${endDataRow},"A")` };
+                const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+                const hCell = horaRow.getCell(2 + d);
+                const isActiveDay = activeDayKeys.includes(dateStr);
+                hCell.value = isActiveDay ? (getDayAttendanceTime(classAttendance[dateStr]) || '--:--') : '';
+                hCell.font = { bold: isActiveDay, size: 8, color: { argb: isActiveDay ? 'FF0A1E40' : 'FF94A3B8' } };
+                hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isActiveDay ? 'FFE2E8F0' : 'FFF8FAFC' } };
+                hCell.alignment = { horizontal: 'center', vertical: 'middle' }; hCell.border = thinBorder;
             }
-            totalRow.eachCell((cell, colNumber) => {
-                cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
-                cell.alignment = { horizontal: colNumber === 2 ? 'left' : 'center', vertical: 'middle' };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-                cell.border = { top: { style: 'thin', color: { argb: 'FF0A1E40' } }, left: { style: 'thin', color: { argb: 'FF1E3A8A' } }, bottom: { style: 'thin', color: { argb: 'FF0A1E40' } }, right: { style: 'thin', color: { argb: 'FF1E3A8A' } } };
-            });
-            const footerSpaceRow = endDataRow + 3;
-            const leftStart = Math.max(2, Math.floor(totalCols * 0.12));
-            const leftEnd = Math.max(leftStart + 2, Math.floor(totalCols * 0.42));
-            const rightStart = Math.max(leftEnd + 2, Math.floor(totalCols * 0.58));
-            const rightEnd = Math.max(rightStart + 2, totalCols - 1);
-            sheet.mergeCells(`${colLetter(leftStart)}${footerSpaceRow}:${colLetter(leftEnd)}${footerSpaceRow}`);
-            sheet.getCell(footerSpaceRow, leftStart).value = 'F. ______________________________________';
-            sheet.getCell(footerSpaceRow, leftStart).font = { bold: true, size: 9 };
-            sheet.getCell(footerSpaceRow, leftStart).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`${colLetter(leftStart)}${footerSpaceRow + 1}:${colLetter(leftEnd)}${footerSpaceRow + 1}`);
-            sheet.getCell(footerSpaceRow + 1, leftStart).value = `DOCENTE: ${teacherName}`;
-            sheet.getCell(footerSpaceRow + 1, leftStart).font = { bold: true, size: 9 };
-            sheet.getCell(footerSpaceRow + 1, leftStart).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`${colLetter(rightStart)}${footerSpaceRow}:${colLetter(rightEnd)}${footerSpaceRow}`);
-            sheet.getCell(footerSpaceRow, rightStart).value = 'F. ______________________________________';
-            sheet.getCell(footerSpaceRow, rightStart).font = { bold: true, size: 9 };
-            sheet.getCell(footerSpaceRow, rightStart).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`${colLetter(rightStart)}${footerSpaceRow + 1}:${colLetter(rightEnd)}${footerSpaceRow + 1}`);
-            sheet.getCell(footerSpaceRow + 1, rightStart).value = 'COMISIÓN DE EVALUACIÓN';
-            sheet.getCell(footerSpaceRow + 1, rightStart).font = { bold: true, size: 9 };
-            sheet.getCell(footerSpaceRow + 1, rightStart).alignment = { horizontal: 'center' };
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-            const a = document.createElement('a');
-            a.href = url; a.download = `Asistencia_${cls.grade}_${cls.section}_${monthName}_${year}.xlsx`;
+            const a = document.createElement('a'); a.href = url; a.download = `Asistencia_${cls.grade}_${cls.section}_${monthName}_${year}.xlsx`;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toastContainer');
+        function showToast(msg, type = 'success') {
             const toast = document.createElement('div');
-            toast.className = `toast-enter px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white flex items-center gap-2 ${type === 'success' ? 'bg-navy-900 border-l-4 border-emerald-400' : 'bg-crimson-600 border-l-4 border-white'}`;
-            toast.innerHTML = `<span>${message}</span>`;
-            container.appendChild(toast);
-            setTimeout(() => { toast.remove(); }, 3500);
+            toast.className = `toast-enter px-4 py-3 rounded-xl shadow-lg text-white text-xs font-bold flex items-center gap-2 ${type === 'error' ? 'bg-crimson-600' : 'bg-navy-900'}`;
+            toast.textContent = msg; document.getElementById('toastContainer').appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 250); }, 3200);
         }
+        let deferredPwaPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPwaPrompt = e; document.getElementById('btnInstallApp').classList.remove('hidden'); document.getElementById('btnInstallApp').classList.add('flex'); });
+        window.triggerPwaInstall = async () => { if (!deferredPwaPrompt) return; deferredPwaPrompt.prompt(); await deferredPwaPrompt.userChoice; deferredPwaPrompt = null; document.getElementById('btnInstallApp').classList.add('hidden'); };
+        if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
         lucide.createIcons();
-        let deferredInstallPrompt = null;
-        const installBtn = document.getElementById('btnInstallApp');
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredInstallPrompt = e;
-            if (installBtn) installBtn.classList.remove('hidden');
-            if (installBtn) installBtn.classList.add('inline-flex');
-            lucide.createIcons();
-        });
-        window.triggerPwaInstall = async () => {
-            if (!deferredInstallPrompt) return;
-            deferredInstallPrompt.prompt();
-            await deferredInstallPrompt.userChoice;
-            deferredInstallPrompt = null;
-            if (installBtn) {
-                installBtn.classList.add('hidden');
-                installBtn.classList.remove('inline-flex');
-            }
-        };
-        window.addEventListener('appinstalled', () => {
-            deferredInstallPrompt = null;
-            if (installBtn) {
-                installBtn.classList.add('hidden');
-                installBtn.classList.remove('inline-flex');
-            }
-        });
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
-            });
-        }
     </script>
 </body>
 </html>
-
