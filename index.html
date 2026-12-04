@@ -981,30 +981,70 @@
             }
             return true;
         }
-        window.exportFullBackupJson = () => {
+        window.exportFullBackupJson = async () => {
             if (!currentUser || !cloudDataLoaded) {
                 showToast('Espera a que carguen tus datos antes de respaldar.', 'error');
                 return;
             }
-            const payload = {
-                app: 'Aula Virtual INEB Centro Cajolá',
-                exportedAt: new Date().toISOString(),
-                uid: currentUser.uid,
-                teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '',
-                attendanceByClass: myAttendanceByClass,
-                gradebooksByClass: myGradebooksByClass
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const stamp = new Date().toISOString().slice(0, 10);
-            a.href = url;
-            a.download = `Respaldo_AulaVirtual_${stamp}.json`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-            showToast('Copia de seguridad (.json) descargada.', 'success');
+            try {
+                const catalogBackup = [];
+                for (const cls of catalogClasses) {
+                    const docId = cls._docId || cls.id;
+                    const sentSnap = await getDocs(collection(db, "aulas_catalogo", docId, "cuadros_enviados")).catch(() => null);
+                    const sentItems = [];
+                    if (sentSnap) sentSnap.forEach((d) => sentItems.push(d.data()));
+
+                    catalogBackup.push({
+                        id: cls.id,
+                        docId,
+                        grade: cls.grade || '',
+                        section: cls.section || '',
+                        guideUid: cls.guideUid || '',
+                        guideName: cls.guideName || '',
+                        students: (cls.students || []).map((s, idx) => serializeStudentDoc(s, idx)),
+                        cuadrosEnviados: sentItems
+                    });
+                }
+
+                const docentesBackup = [];
+                const docentesSnap = await getDocs(collection(db, "docentes"));
+                docentesSnap.forEach((dSnap) => {
+                    const dData = dSnap.data() || {};
+                    docentesBackup.push({
+                        uid: dSnap.id,
+                        name: dData.name || '',
+                        email: dData.email || '',
+                        attendanceByClass: dData.attendanceByClass || {},
+                        gradebooksByClass: dData.gradebooksByClass || {}
+                    });
+                });
+
+                const payload = {
+                    app: 'Aula Virtual INEB Centro Cajolá',
+                    scope: 'general_backup_with_teachers',
+                    exportedAt: new Date().toISOString(),
+                    uid: currentUser.uid,
+                    teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '',
+                    attendanceByClass: myAttendanceByClass,
+                    gradebooksByClass: myGradebooksByClass,
+                    aulasCatalogo: catalogBackup,
+                    docentesBackup
+                };
+
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const stamp = new Date().toISOString().slice(0, 10);
+                a.href = url;
+                a.download = `Respaldo_General_AulaVirtual_${stamp}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showToast(`Respaldo general (.json) descargado (${docentesBackup.length} docente(s)).`, 'success');
+            } catch (err) {
+                showToast('Error al generar respaldo general: ' + (err.code || err.message), 'error');
+            }
         };
         window.restoreFullBackupJson = async (event) => {
             const file = event.target.files?.[0];
@@ -3702,127 +3742,210 @@
             sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
             const columns = [{ width: 10 }, { width: 32 }];
             for (let d = 1; d <= daysInMonth; d++) columns.push({ width: 6.2 });
+            columns.push({ width: 8.5 }, { width: 8.5 }, { width: 8.5 });
             sheet.columns = columns;
-            const totalCols = 2 + daysInMonth;
+            const totalCols = 2 + daysInMonth + 3;
             const lastColLetter = sheet.getColumn(totalCols).letter;
-            for (const fileName of ['encabezado1.png']) {
-                try {
-                    const response = await fetch(fileName);
-                    if (response.ok) {
-                        const buffer = await response.arrayBuffer();
-                        const ext = fileName.endsWith('.jpg') ? 'jpeg' : 'png';
-                        const imageId = workbook.addImage({ buffer, extension: ext });
-                        const blob = new Blob([buffer], { type: `image/${ext}` });
-                        const imgUrl = URL.createObjectURL(blob);
-                        const dims = await new Promise((resolve) => {
-                            const img = new Image();
-                            img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-                            img.onerror = () => resolve({ width: 900, height: 110 });
-                            img.src = imgUrl;
-                        });
-                        URL.revokeObjectURL(imgUrl);
-                        const totalSheetWidthPx = sheet.columns.reduce((sum, col) => sum + ((col.width || 10) * 7.2), 0);
-                        const targetWidth = Math.round(totalSheetWidthPx);
-                        const targetHeight = Math.round((dims.height / dims.width) * targetWidth);
-                        sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: targetWidth, height: targetHeight } });
-                        const perRowHeight = Math.max(16, Math.round((targetHeight / 4) * 0.75));
-                        for (let r = 1; r <= 4; r++) sheet.getRow(r).height = perRowHeight;
-                        break;
-                    }
-                } catch (_) {}
-            }
-            const thinBorder = { top: { style: 'thin', color: { argb: 'FF94A3B8' } }, left: { style: 'thin', color: { argb: 'FF94A3B8' } }, bottom: { style: 'thin', color: { argb: 'FF94A3B8' } }, right: { style: 'thin', color: { argb: 'FF94A3B8' } } };
+            const dayStartCol = 3;
+            const dayEndCol = 2 + daysInMonth;
+            const presentColLetter = sheet.getColumn(dayEndCol + 1).letter;
+            const absentColLetter = sheet.getColumn(dayEndCol + 2).letter;
+            const permissionColLetter = sheet.getColumn(dayEndCol + 3).letter;
+            try {
+                const response = await fetch('encabezado.png');
+                if (response.ok) {
+                    const buffer = await response.arrayBuffer();
+                    const imageId = workbook.addImage({ buffer, extension: 'png' });
+                    const totalSheetWidthPx = Math.round(sheet.columns.reduce((sum, col) => sum + ((col.width || 8) * 7.2), 0));
+                    sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: totalSheetWidthPx, height: 84 } });
+                    for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 20;
+                }
+            } catch (_) {}
             sheet.mergeCells(`A5:${lastColLetter}5`);
             const titleCell = sheet.getCell('A5');
             titleCell.value = `CONTROL DE ASISTENCIA MENSUAL - ${monthName} ${year}`;
-            titleCell.font = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
+            titleCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
             titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-            titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-            sheet.getRow(5).height = 24;
-            sheet.mergeCells('A6:B6'); sheet.getCell('A6').value = `Grado: ${cls.grade}`;
-            sheet.mergeCells('C6:I6'); sheet.getCell('C6').value = `Sección: ${cls.section}`;
-            sheet.mergeCells(`J6:${lastColLetter}6`); sheet.getCell('J6').value = `Docente: ${teacherName}`;
-            sheet.getRow(6).height = 20;
-            for (let c = 1; c <= totalCols; c++) { const cell = sheet.getCell(6, c); cell.font = { bold: true, size: 10, color: { argb: 'FF0A1E40' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' }; cell.border = thinBorder; }
-            sheet.mergeCells('A7:B7'); sheet.getCell('A7').value = `Maestro Guía: ${cls.guideName || 'Docente Guía'}`;
-            sheet.mergeCells(`C7:${lastColLetter}7`); sheet.getCell('C7').value = `Mes: ${monthName} ${year} • Hora de generación: ${currentTimeStr}`;
-            sheet.getRow(7).height = 19;
-            for (let c = 1; c <= totalCols; c++) { const cell = sheet.getCell(7, c); cell.font = { bold: true, size: 9, color: { argb: 'FF334155' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' }; cell.border = thinBorder; }
+            titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
+            sheet.getRow(5).height = 26;
+            const metaRow = sheet.getRow(6);
+            metaRow.height = 21;
+            const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '');
+            const splitIndex = Math.max(2, Math.floor(totalCols / 2));
+            sheet.mergeCells(6, 1, 6, splitIndex);
+            metaRow.getCell(1).value = `DOCENTE: ${teacherName.toUpperCase()}`;
+            sheet.mergeCells(6, splitIndex + 1, 6, totalCols);
+            metaRow.getCell(splitIndex + 1).value = `GRADO: ${cls.grade}   |   SECCIÓN: ${sectionClean}`;
+            for (let c = 1; c <= totalCols; c++) {
+                metaRow.getCell(c).font = { bold: true, size: 9.5, color: { argb: 'FF0F172A' } };
+                metaRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+                metaRow.getCell(c).alignment = { horizontal: 'left', vertical: 'middle' };
+                metaRow.getCell(c).border = { top: { style: 'thin', color: { argb: 'FF94A3B8' } }, left: { style: 'thin', color: { argb: 'FF94A3B8' } }, bottom: { style: 'thin', color: { argb: 'FF94A3B8' } }, right: { style: 'thin', color: { argb: 'FF94A3B8' } } };
+            }
             const classAttendance = getClassAttendance(cls.id);
-            const activeDayKeys = [];
+            const activeDatesInMonth = [];
             for (let d = 1; d <= daysInMonth; d++) {
-                const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
-                const dayRecs = classAttendance[dateStr] || {};
-                const hasAnyRecord = Object.keys(dayRecs).some(stId => {
-                    const stObj = cls.students.find(x => x.id === stId);
-                    return (!stObj || stObj.active !== false) && dayRecs[stId] && dayRecs[stId].status;
-                });
-                if (hasAnyRecord) activeDayKeys.push(dateStr);
+                const dayStr = String(d).padStart(2, '0');
+                const fullDate = `${monthPrefix}-${dayStr}`;
+                const dayRecords = classAttendance[fullDate];
+                if (dayRecords && Object.keys(dayRecords).length > 0) activeDatesInMonth.push({ d, fullDate, dayRecords });
             }
-            const headerRow = sheet.getRow(8); headerRow.height = 22;
-            ['Clave', 'Estudiante'].forEach((hText, idx) => { const cell = headerRow.getCell(idx + 1); cell.value = hText; cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } }; cell.alignment = { horizontal: idx === 0 ? 'center' : 'left', vertical: 'middle' }; cell.border = thinBorder; });
+            const headerRow = sheet.getRow(7);
+            headerRow.height = 24;
+            headerRow.getCell(1).value = 'CLAVE';
+            headerRow.getCell(2).value = 'ESTUDIANTE';
+            for (let d = 1; d <= daysInMonth; d++) headerRow.getCell(2 + d).value = d;
+            headerRow.getCell(dayEndCol + 1).value = 'A';
+            headerRow.getCell(dayEndCol + 2).value = 'I';
+            headerRow.getCell(dayEndCol + 3).value = 'P';
+            for (let c = 1; c <= totalCols; c++) {
+                const cell = headerRow.getCell(c);
+                const isSummary = c > dayEndCol;
+                cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isSummary ? 'FF8C1D2F' : 'FF14284F' } };
+                cell.alignment = { horizontal: c === 2 ? 'left' : 'center', vertical: 'middle' };
+                cell.border = { top: { style: 'thin', color: { argb: 'FF0B1F3F' } }, left: { style: 'thin', color: { argb: 'FF334155' } }, bottom: { style: 'medium', color: { argb: 'FF0B1F3F' } }, right: { style: 'thin', color: { argb: 'FF334155' } } };
+            }
+            const timeRow = sheet.getRow(8);
+            timeRow.height = 19;
+            sheet.mergeCells(8, 1, 8, 2);
+            timeRow.getCell(1).value = 'HORA DE ASISTENCIA';
             for (let d = 1; d <= daysInMonth; d++) {
-                const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
-                const isActiveDay = activeDayKeys.includes(dateStr);
-                const cell = headerRow.getCell(2 + d);
-                cell.value = d;
-                cell.font = { bold: true, size: 9, color: { argb: isActiveDay ? 'FFFFFFFF' : 'FF64748B' } };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isActiveDay ? 'FFC8102E' : 'FFE2E8F0' } };
+                const dayStr = String(d).padStart(2, '0');
+                const fullDate = `${monthPrefix}-${dayStr}`;
+                const dayRecords = classAttendance[fullDate];
+                timeRow.getCell(2 + d).value = (dayRecords && Object.keys(dayRecords).length > 0) ? (getDayAttendanceTime(dayRecords) || currentTimeStr) : '';
+            }
+            sheet.mergeCells(8, dayEndCol + 1, 8, totalCols);
+            timeRow.getCell(dayEndCol + 1).value = 'RESUMEN';
+            for (let c = 1; c <= totalCols; c++) {
+                const cell = timeRow.getCell(c);
+                cell.font = { bold: true, size: 8, color: { argb: 'FF0F172A' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
-                cell.border = thinBorder;
+                cell.border = { top: { style: 'thin', color: { argb: 'FF94A3B8' } }, left: { style: 'thin', color: { argb: 'FF94A3B8' } }, bottom: { style: 'thin', color: { argb: 'FF94A3B8' } }, right: { style: 'thin', color: { argb: 'FF94A3B8' } } };
             }
-            const startRow = 9;
+            const startDataRow = 9;
             cls.students.forEach((s, index) => {
-                const isActive = s.active !== false;
-                const row = sheet.getRow(startRow + index); row.height = 20;
-                const idCell = row.getCell(1); idCell.value = s.id; idCell.font = { bold: true, size: 10, color: { argb: isActive ? 'FF0A1E40' : 'FF94A3B8' } }; idCell.alignment = { horizontal: 'center', vertical: 'middle' }; idCell.border = thinBorder;
-                const nameCell = row.getCell(2); nameCell.value = isActive ? s.name : `${s.name} (Desactivado)`; nameCell.font = { bold: isActive, size: 10, color: { argb: isActive ? 'FF0F172A' : 'FF94A3B8' } }; nameCell.alignment = { horizontal: 'left', vertical: 'middle' }; nameCell.border = thinBorder;
+                const rowNum = startDataRow + index;
+                const row = sheet.getRow(rowNum);
+                row.height = 20;
+                const isActiveStudent = s.active !== false;
+                row.getCell(1).value = s.id;
+                row.getCell(2).value = s.name;
+                let presentCount = 0, absentCount = 0, permissionCount = 0;
                 for (let d = 1; d <= daysInMonth; d++) {
-                    const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+                    const dayStr = String(d).padStart(2, '0');
+                    const fullDate = `${monthPrefix}-${dayStr}`;
+                    const dayRecords = classAttendance[fullDate];
+                    const hasDayRecords = dayRecords && Object.keys(dayRecords).length > 0;
                     const cell = row.getCell(2 + d);
-                    const isActiveDay = activeDayKeys.includes(dateStr);
-                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                    if (!isActive || !isActiveDay) {
+                    if (!isActiveStudent) {
                         cell.value = '';
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
-                        continue;
-                    }
-                    const rec = classAttendance[dateStr]?.[s.id];
-                    const status = rec ? rec.status : 'INASISTENTE';
-                    if (status === 'ASISTENTE') {
-                        cell.value = 'A';
-                        cell.font = { bold: true, size: 10, color: { argb: 'FF065F46' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
-                    } else if (status === 'PERMISO') {
-                        cell.value = 'P';
-                        cell.font = { bold: true, size: 10, color: { argb: 'FF0369A1' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    } else if (!hasDayRecords) {
+                        cell.value = '';
                     } else {
-                        cell.value = 'I';
-                        cell.font = { bold: true, size: 10, color: { argb: 'FF991B1B' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+                        const status = dayRecords[s.id]?.status || 'INASISTENTE';
+                        if (status === 'ASISTENTE') {
+                            cell.value = 'A'; presentCount++;
+                            cell.font = { bold: true, size: 9, color: { argb: 'FF065F46' } };
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+                        } else if (status === 'PERMISO') {
+                            cell.value = 'P'; permissionCount++;
+                            cell.font = { bold: true, size: 9, color: { argb: 'FF075985' } };
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+                        } else {
+                            cell.value = 'I'; absentCount++;
+                            cell.font = { bold: true, size: 9, color: { argb: 'FF991B1B' } };
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+                        }
                     }
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
                 }
+                const firstDayCol = sheet.getColumn(dayStartCol).letter;
+                const lastDayCol = sheet.getColumn(dayEndCol).letter;
+                const presCell = row.getCell(dayEndCol + 1);
+                const absCell = row.getCell(dayEndCol + 2);
+                const permCell = row.getCell(dayEndCol + 3);
+                if (!isActiveStudent) {
+                    presCell.value = '-';
+                    absCell.value = '-';
+                    permCell.value = '-';
+                } else {
+                    presCell.value = { formula: `COUNTIF(${firstDayCol}${rowNum}:${lastDayCol}${rowNum},"A")` };
+                    absCell.value = { formula: `COUNTIF(${firstDayCol}${rowNum}:${lastDayCol}${rowNum},"I")` };
+                    permCell.value = { formula: `COUNTIF(${firstDayCol}${rowNum}:${lastDayCol}${rowNum},"P")` };
+                }
+                row.getCell(1).font = { bold: true, size: 9.5, color: { argb: isActiveStudent ? 'FF0F172A' : 'FF94A3B8' } };
+                row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+                row.getCell(1).border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
+                row.getCell(2).font = { bold: isActiveStudent, italic: !isActiveStudent, size: 9.5, color: { argb: isActiveStudent ? 'FF0F172A' : 'FF94A3B8' } };
+                row.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+                row.getCell(2).border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
+                if (!isActiveStudent) {
+                    row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                }
+                [presCell, absCell, permCell].forEach((sc, sIdx) => {
+                    sc.font = { bold: true, size: 9.5, color: { argb: !isActiveStudent ? 'FF94A3B8' : (sIdx === 0 ? 'FF065F46' : (sIdx === 1 ? 'FF991B1B' : 'FF075985')) } };
+                    sc.alignment = { horizontal: 'center', vertical: 'middle' };
+                    sc.border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
+                });
             });
-            const legendStartRow = startRow + cls.students.length + 1;
-            const legendRow = sheet.getRow(legendStartRow); legendRow.height = 18;
-            legendRow.getCell(1).value = 'A = Asistente'; legendRow.getCell(1).font = { bold: true, size: 9, color: { argb: 'FF065F46' } };
-            legendRow.getCell(2).value = 'P = Permiso'; legendRow.getCell(2).font = { bold: true, size: 9, color: { argb: 'FF0369A1' } };
-            legendRow.getCell(3).value = 'I = Inasistente'; legendRow.getCell(3).font = { bold: true, size: 9, color: { argb: 'FF991B1B' } };
-            const horaRow = sheet.getRow(legendStartRow + 1); horaRow.height = 18;
-            horaRow.getCell(1).value = 'Hora'; horaRow.getCell(1).font = { bold: true, size: 9, color: { argb: 'FF0A1E40' } };
-            horaRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' }; horaRow.getCell(1).border = thinBorder;
-            horaRow.getCell(2).value = 'Hora de pase de asistencia por día'; horaRow.getCell(2).font = { italic: true, size: 9, color: { argb: 'FF334155' } };
-            horaRow.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' }; horaRow.getCell(2).border = thinBorder;
+            const endDataRow = startDataRow + cls.students.length - 1;
+            const totalRowNum = endDataRow + 1;
+            const totalRow = sheet.getRow(totalRowNum);
+            totalRow.height = 22;
+            sheet.mergeCells(totalRowNum, 1, totalRowNum, 2);
+            totalRow.getCell(1).value = 'TOTAL ASISTENTES POR DÍA';
             for (let d = 1; d <= daysInMonth; d++) {
-                const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
-                const hCell = horaRow.getCell(2 + d);
-                const isActiveDay = activeDayKeys.includes(dateStr);
-                hCell.value = isActiveDay ? (getDayAttendanceTime(classAttendance[dateStr]) || '--:--') : '';
-                hCell.font = { bold: isActiveDay, size: 8, color: { argb: isActiveDay ? 'FF0A1E40' : 'FF94A3B8' } };
-                hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isActiveDay ? 'FFE2E8F0' : 'FFF8FAFC' } };
-                hCell.alignment = { horizontal: 'center', vertical: 'middle' }; hCell.border = thinBorder;
+                const colLetter = sheet.getColumn(2 + d).letter;
+                const cell = totalRow.getCell(2 + d);
+                cell.value = { formula: `COUNTIF(${colLetter}${startDataRow}:${colLetter}${endDataRow},"A")` };
+                cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                cell.border = { top: { style: 'medium', color: { argb: 'FF0B1F3F' } }, left: { style: 'thin', color: { argb: 'FF334155' } }, bottom: { style: 'medium', color: { argb: 'FF0B1F3F' } }, right: { style: 'thin', color: { argb: 'FF334155' } } };
+            }
+            totalRow.getCell(dayEndCol + 1).value = { formula: `SUM(${presentColLetter}${startDataRow}:${presentColLetter}${endDataRow})` };
+            totalRow.getCell(dayEndCol + 2).value = { formula: `SUM(${absentColLetter}${startDataRow}:${absentColLetter}${endDataRow})` };
+            totalRow.getCell(dayEndCol + 3).value = { formula: `SUM(${permissionColLetter}${startDataRow}:${permissionColLetter}${endDataRow})` };
+            for (let c = 1; c <= totalCols; c++) {
+                const cell = totalRow.getCell(c);
+                cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c > dayEndCol ? 'FF8C1D2F' : 'FF0B1F3F' } };
+                cell.alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle' };
+                cell.border = { top: { style: 'medium', color: { argb: 'FF0B1F3F' } }, left: { style: 'thin', color: { argb: 'FF334155' } }, bottom: { style: 'medium', color: { argb: 'FF0B1F3F' } }, right: { style: 'thin', color: { argb: 'FF334155' } } };
+            }
+            const signRowNum = totalRowNum + 3;
+            const signRow = sheet.getRow(signRowNum);
+            signRow.height = 20;
+            const leftEndCol = Math.max(2, Math.floor(totalCols / 2) - 1);
+            const rightStartCol = leftEndCol + 3;
+            sheet.mergeCells(signRowNum, 1, signRowNum, leftEndCol);
+            signRow.getCell(1).value = 'F. ________________________________________';
+            signRow.getCell(1).font = { bold: true, size: 9.5, color: { argb: 'FF0F172A' } };
+            signRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+            if (rightStartCol <= totalCols) {
+                sheet.mergeCells(signRowNum, rightStartCol, signRowNum, totalCols);
+                signRow.getCell(rightStartCol).value = 'F. ________________________________________';
+                signRow.getCell(rightStartCol).font = { bold: true, size: 9.5, color: { argb: 'FF0F172A' } };
+                signRow.getCell(rightStartCol).alignment = { horizontal: 'center', vertical: 'middle' };
+            }
+            const signLabelRowNum = signRowNum + 1;
+            const signLabelRow = sheet.getRow(signLabelRowNum);
+            signLabelRow.height = 18;
+            sheet.mergeCells(signLabelRowNum, 1, signLabelRowNum, leftEndCol);
+            signLabelRow.getCell(1).value = `DOCENTE: ${teacherName.toUpperCase()}`;
+            signLabelRow.getCell(1).font = { bold: true, size: 9, color: { argb: 'FF334155' } };
+            signLabelRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+            if (rightStartCol <= totalCols) {
+                sheet.mergeCells(signLabelRowNum, rightStartCol, signLabelRowNum, totalCols);
+                signLabelRow.getCell(rightStartCol).value = 'Vo. Bo. DIRECCIÓN';
+                signLabelRow.getCell(rightStartCol).font = { bold: true, size: 9, color: { argb: 'FF334155' } };
+                signLabelRow.getCell(rightStartCol).alignment = { horizontal: 'center', vertical: 'middle' };
             }
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -3831,14 +3954,33 @@
         };
         function showToast(msg, type = 'success') {
             const toast = document.createElement('div');
-            toast.className = `toast-enter px-4 py-3 rounded-xl shadow-lg text-white text-xs font-bold flex items-center gap-2 ${type === 'error' ? 'bg-crimson-600' : 'bg-navy-900'}`;
+            toast.className = `toast-enter px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white ${type === 'success' ? 'bg-emerald-600' : 'bg-crimson-600'}`;
             toast.textContent = msg; document.getElementById('toastContainer').appendChild(toast);
-            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 250); }, 3200);
+            setTimeout(() => toast.remove(), 3500);
         }
         let deferredPwaPrompt = null;
-        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPwaPrompt = e; document.getElementById('btnInstallApp').classList.remove('hidden'); document.getElementById('btnInstallApp').classList.add('flex'); });
-        window.triggerPwaInstall = async () => { if (!deferredPwaPrompt) return; deferredPwaPrompt.prompt(); await deferredPwaPrompt.userChoice; deferredPwaPrompt = null; document.getElementById('btnInstallApp').classList.add('hidden'); };
-        if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+            const btn = document.getElementById('btnInstallApp');
+            if (btn) btn.classList.remove('hidden'), btn.classList.add('inline-flex');
+        });
+        window.triggerPwaInstall = async () => {
+            if (!deferredPwaPrompt) { showToast('Usa el menú del navegador ("Agregar a pantalla principal" o "Instalar app").', 'success'); return; }
+            deferredPwaPrompt.prompt();
+            await deferredPwaPrompt.userChoice;
+            deferredPwaPrompt = null;
+            const btn = document.getElementById('btnInstallApp');
+            if (btn) btn.classList.add('hidden'), btn.classList.remove('inline-flex');
+        };
+        window.addEventListener('appinstalled', () => {
+            const btn = document.getElementById('btnInstallApp');
+            if (btn) btn.classList.add('hidden'), btn.classList.remove('inline-flex');
+            showToast('¡Aula Virtual instalada en tu dispositivo!', 'success');
+        });
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+        }
         lucide.createIcons();
     </script>
 </body>
