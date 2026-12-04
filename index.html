@@ -4408,8 +4408,8 @@
                     <td class="py-2.5 px-2 sm:px-4 font-bold text-navy-900">${s.id}</td>
                     <td class="py-2.5 px-2 sm:px-4 font-semibold text-navy-900">${s.name}</td>
                     <td class="py-2.5 px-2 sm:px-4 font-mono text-xs text-slate-600">${rec?.time || '--:--'}</td>
-                    <td class="py-2.5 px-2 sm:px-4"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold ${isPresent ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-crimson-600'}">${isPresent ? 'ASISTENTE' : 'INASISTENTE' : 'PERMISO'}</span></td>
-                    <td class="py-2.5 px-2 sm:px-4 text-right" onclick="event.stopPropagation()"><button type="button" onclick="toggleManualStatus('${s.id}')" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-navy-900">${isPresent ? 'CAMBIAR' : 'Marcar Asistente'}</button></td>
+                    <td class="py-2.5 px-2 sm:px-4"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold ${isPresent ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-crimson-600'}">${isPresent ? 'ASISTENTE' : 'INASISTENTE'}</span></td>
+                    <td class="py-2.5 px-2 sm:px-4 text-right" onclick="event.stopPropagation()"><button type="button" onclick="toggleManualStatus('${s.id}')" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-navy-900">${isPresent ? 'Marcar Falta' : 'Marcar Asistente'}</button></td>
                 </tr>`;
             }).join('');
         }
