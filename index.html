@@ -1057,13 +1057,13 @@
             }
             return { width: Math.max(12, w), height: Math.max(12, h) };
         }
-        function addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, maxHeight = 96) {
+        function addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, maxHeight = 96, stretchDown = false) {
             if (!headerAsset) return;
             const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
             const totalPx = Math.max(120, Math.round(colWidths.reduce((sum, w) => sum + ((w || 8) * 7.2), 0)));
-            const fitted = fitImageSizeProportional(headerAsset.dims.width, headerAsset.dims.height, totalPx, maxHeight);
-            sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: totalPx, height: fitted.height } });
-            const rowH = Math.max(20, Math.round(fitted.height / 4));
+            const rowH = 22;
+            const drawH = stretchDown ? (rowH * 4) : fitImageSizeProportional(headerAsset.dims.width, headerAsset.dims.height, totalPx, maxHeight).height;
+            sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: totalPx, height: drawH } });
             for (let r = 1; r <= 4; r++) sheet.getRow(r).height = rowH;
         }
         function updateAdminBackupVisibility(user) {
@@ -2445,7 +2445,7 @@
             ];
             sheet.columns = colWidths.map(w => ({ width: w }));
             const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
-            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 96);
+            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 96, true);
             const thinBorder = {
                 top: { style: 'thin', color: { argb: 'FF334155' } },
                 left: { style: 'thin', color: { argb: 'FF334155' } },
@@ -2714,7 +2714,7 @@
             sheet.columns = colWidths.map(w => ({ width: w }));
 
             const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
-            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 96);
+            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 96, true);
 
             const thinBorder = {
                 top: { style: 'thin', color: { argb: 'FF334155' } },
@@ -3929,33 +3929,21 @@
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
                 text.textContent = 'IA Lista';
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40';
+                document.getElementById('btnToggleCamera').disabled = false;
                 rebuildFaceMatcher();
-                updateCameraButtonState();
             } catch (_) {
-                dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                dot.className = 'w-2 h-2 rounded-full bg-crimson-600';
                 text.textContent = 'Error IA';
                 showToast('No se pudieron cargar los modelos de IA.', 'error');
             }
         }
         function rebuildFaceMatcher() {
             const cls = getActiveClass();
-            if (!modelsLoaded || !cls || cls.students.length === 0) { faceMatcher = null; return; }
-            const labeled = [];
-            cls.students.forEach(s => {
-                if (s.active !== false && s.descriptor && s.descriptor.length === 128) {
-                    labeled.push(new faceapi.LabeledFaceDescriptors(s.id, [new Float32Array(s.descriptor)]));
-                }
-            });
-            faceMatcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.56) : null;
-        }
-        function updateCameraButtonState() {
-            const cls = getActiveClass();
-            const btn = document.getElementById('btnToggleCamera');
-            const hasStudents = Boolean(cls && cls.students.filter(s => s.active !== false).length > 0);
-            btn.disabled = !(modelsLoaded && hasStudents);
-            if (!modelsLoaded) document.getElementById('btnToggleCameraText').textContent = 'Cargando IA...';
-            else if (!hasStudents) document.getElementById('btnToggleCameraText').textContent = 'Sin Alumnos';
-            else document.getElementById('btnToggleCameraText').textContent = isScanning ? 'Detener Cámara' : 'Iniciar Cámara';
+            if (!modelsLoaded || !cls) { faceMatcher = null; return; }
+            const labeled = cls.students
+                .filter(s => s.active !== false && s.descriptor && s.descriptor.length > 0)
+                .map(s => new faceapi.LabeledFaceDescriptors(s.id, [new Float32Array(s.descriptor)]));
+            faceMatcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.55) : null;
         }
         window.switchCameraFacing = async () => {
             attendanceFacingMode = attendanceFacingMode === 'environment' ? 'user' : 'environment';
@@ -3968,174 +3956,156 @@
         };
         async function startAttendanceCamera() {
             const cls = getActiveClass();
-            if (!cls || !modelsLoaded) return;
+            if (!cls) return;
             window.stopVoiceAttendance();
+            if (cls.students.filter(s => s.active !== false).length === 0) { showToast('Este grado no tiene alumnos activos registrados.', 'error'); return; }
             rebuildFaceMatcher();
-            if (!faceMatcher) { showToast('Registra al menos un alumno con rostro válido.', 'error'); return; }
+            if (!faceMatcher) { showToast('Los alumnos de este grado no tienen rostro válido registrado.', 'error'); return; }
+            const video = document.getElementById('attendanceVideo');
             try {
                 attendanceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: attendanceFacingMode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-                const video = document.getElementById('attendanceVideo');
                 video.srcObject = attendanceStream;
-                document.getElementById('videoPlaceholder').classList.add('hidden');
+                await video.play();
                 isScanning = true;
-                updateCameraButtonState();
-                video.onloadedmetadata = () => { video.play(); detectLoop(); };
-            } catch (_) { showToast('No se pudo acceder a la cámara. Revisa permisos.', 'error'); }
+                document.getElementById('videoPlaceholder').classList.add('hidden');
+                document.getElementById('btnToggleCameraText').textContent = 'Detener Cámara';
+                document.getElementById('btnToggleCamera').classList.replace('bg-crimson-600', 'bg-navy-800');
+                detectLoop();
+            } catch (_) { showToast('No se pudo acceder a la cámara.', 'error'); }
         }
         function stopAttendanceCamera() {
             isScanning = false;
-            if (scanAnimationFrame) cancelAnimationFrame(scanAnimationFrame);
+            if (scanAnimationFrame) { cancelAnimationFrame(scanAnimationFrame); scanAnimationFrame = null; }
             if (attendanceStream) { attendanceStream.getTracks().forEach(t => t.stop()); attendanceStream = null; }
             const video = document.getElementById('attendanceVideo');
-            video.srcObject = null;
             const canvas = document.getElementById('attendanceCanvas');
-            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+            if (video) video.srcObject = null;
+            if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
             document.getElementById('videoPlaceholder').classList.remove('hidden');
-            updateCameraButtonState();
+            document.getElementById('btnToggleCameraText').textContent = 'Iniciar Cámara';
+            const btn = document.getElementById('btnToggleCamera');
+            if (btn) btn.classList.replace('bg-navy-800', 'bg-crimson-600');
         }
         async function detectLoop() {
             if (!isScanning) return;
             const video = document.getElementById('attendanceVideo');
             const canvas = document.getElementById('attendanceCanvas');
-            if (video.readyState === 4 && faceMatcher) {
+            const cls = getActiveClass();
+            if (video.readyState === 4 && cls && faceMatcher) {
                 const displaySize = { width: video.clientWidth, height: video.clientHeight };
                 if (displaySize.width > 0 && displaySize.height > 0) {
                     faceapi.matchDimensions(canvas, displaySize);
-                    const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+                    const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
                     const resized = faceapi.resizeResults(detections, displaySize);
                     const ctx = canvas.getContext('2d');
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    const cls = getActiveClass();
                     resized.forEach(det => {
                         const match = faceMatcher.findBestMatch(det.descriptor);
                         const box = det.detection.box;
-                        const isKnown = match.label !== 'unknown';
-                        const student = isKnown ? cls.students.find(s => s.id === match.label && s.active !== false) : null;
-                        const labelText = student ? `${student.name} (${Math.round((1 - match.distance) * 100)}%)` : 'Desconocido';
-                        new faceapi.draw.DrawBox(box, { label: labelText, boxColor: student ? '#10B981' : '#8C1D2F' }).draw(canvas);
-                        if (student) markStudentPresentByAI(student);
+                        let label = 'Desconocido';
+                        let color = '#8C1D2F';
+                        if (match.label !== 'unknown') {
+                            const st = cls.students.find(s => s.id === match.label && s.active !== false);
+                            if (st) {
+                                label = `${st.name} (${Math.round((1 - match.distance) * 100)}%)`;
+                                color = '#10B981';
+                                markStudentPresent(cls.id, st);
+                            }
+                        }
+                        new faceapi.draw.DrawBox(box, { label, boxColor: color }).draw(canvas);
                     });
                 }
             }
             scanAnimationFrame = requestAnimationFrame(detectLoop);
         }
-        async function markStudentPresentByAI(student) {
-            const cls = getActiveClass();
-            if (!cls) return;
+        async function markStudentPresent(classId, student) {
+            if (!student || student.active === false) return;
             const now = Date.now();
-            const key = `${cls.id}_${student.id}`;
+            const key = `${classId}_${student.id}`;
             if (lastDetectedCooldown[key] && now - lastDetectedCooldown[key] < 5000) return;
             lastDetectedCooldown[key] = now;
-            const classAttendance = getClassAttendance(cls.id);
             const today = getTodayStr();
-            if (!classAttendance[today]) classAttendance[today] = {};
             const timeStr = new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
-            const wasAlreadyPresent = classAttendance[today][student.id]?.status === 'ASISTENTE';
-            classAttendance[today][student.id] = { status: 'ASISTENTE', time: wasAlreadyPresent ? classAttendance[today][student.id].time : timeStr };
-            const banner = document.getElementById('lastDetectedBanner');
-            document.getElementById('lastDetectedName').textContent = `${student.id} - ${student.name}`;
+            const classAttendance = getClassAttendance(classId);
+            if (!classAttendance[today]) classAttendance[today] = {};
+            const alreadyPresent = classAttendance[today][student.id]?.status === 'ASISTENTE';
+            classAttendance[today][student.id] = { status: 'ASISTENTE', time: classAttendance[today][student.id]?.time || timeStr };
+            document.getElementById('lastDetectedName').textContent = `${student.name} (Clave ${student.id})`;
             document.getElementById('lastDetectedTime').textContent = classAttendance[today][student.id].time;
-            banner.classList.remove('hidden');
-            updateStatsAndReport();
-            if (!wasAlreadyPresent) {
-                showToast(`Asistencia guardada: ${student.name}`, 'success');
-                await saveMyPrivateAttendanceToCloud();
-            }
+            document.getElementById('lastDetectedBanner').classList.remove('hidden');
+            renderStatsAndTable();
+            await saveMyPrivateAttendanceToCloud();
+            if (!alreadyPresent) showToast(`Asistencia registrada: ${student.name}`, 'success');
         }
         window.startRegCamera = async () => {
             if (!modelsLoaded) { showToast('Espera a que cargue la IA...', 'error'); return; }
             stopRegCamera();
-            currentRegDescriptor = null; currentRegPhotoDataUrl = null;
-            document.getElementById('btnSaveStudent').disabled = true;
-            document.getElementById('regFaceFeedback').classList.add('hidden');
+            const video = document.getElementById('regVideo');
+            const preview = document.getElementById('regPreviewImg');
             try {
                 regStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: regFacingMode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-                const video = document.getElementById('regVideo');
                 video.srcObject = regStream;
+                await video.play();
+                preview.classList.add('hidden');
                 video.classList.remove('hidden');
-                document.getElementById('regPreviewImg').classList.add('hidden');
-                document.getElementById('regCameraControls').classList.remove('hidden');
                 document.getElementById('regMediaContainer').classList.remove('hidden');
-                video.play();
-            } catch (_) { showToast('No se pudo activar la cámara.', 'error'); }
+                document.getElementById('regCameraControls').classList.remove('hidden');
+                lucide.createIcons();
+            } catch (_) { showToast('No se pudo abrir la cámara de registro.', 'error'); }
         };
         window.switchRegCameraFacing = async () => {
             regFacingMode = regFacingMode === 'environment' ? 'user' : 'environment';
-            if (regStream) await window.startRegCamera();
+            await window.startRegCamera();
         };
         function stopRegCamera() {
             if (regStream) { regStream.getTracks().forEach(t => t.stop()); regStream = null; }
-            document.getElementById('regVideo').classList.add('hidden');
+            const video = document.getElementById('regVideo');
+            if (video) video.srcObject = null;
         }
         window.captureRegSnapshot = async () => {
             const video = document.getElementById('regVideo');
-            if (!video.srcObject) return;
-            const canvas = document.createElement('canvas');
-            canvas.width = video.videoWidth || 640; canvas.height = video.videoHeight || 480;
-            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            if (!video || video.readyState < 2) return;
+            const snapCanvas = document.createElement('canvas');
+            snapCanvas.width = video.videoWidth; snapCanvas.height = video.videoHeight;
+            snapCanvas.getContext('2d').drawImage(video, 0, 0);
+            const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.85);
             stopRegCamera();
+            video.classList.add('hidden');
             document.getElementById('regCameraControls').classList.add('hidden');
             await analyzeFaceFromDataUrl(dataUrl);
         };
-        window.handlePhotoUpload = async (event) => {
-            const file = event.target.files[0];
+        window.handlePhotoUpload = async (e) => {
+            const file = e.target.files[0];
             if (!file) return;
-            if (!modelsLoaded) { showToast('Espera a que cargue la IA...', 'error'); event.target.value = ''; return; }
+            if (!modelsLoaded) { showToast('Espera a que cargue la IA...', 'error'); e.target.value = ''; return; }
             stopRegCamera();
-            document.getElementById('regCameraControls').classList.add('hidden');
             const reader = new FileReader();
-            reader.onload = async (e) => await analyzeFaceFromDataUrl(e.target.result);
+            reader.onload = async (ev) => { await analyzeFaceFromDataUrl(ev.target.result); e.target.value = ''; };
             reader.readAsDataURL(file);
-            event.target.value = '';
         };
         async function analyzeFaceFromDataUrl(dataUrl) {
             const feedback = document.getElementById('regFaceFeedback');
-            const previewImg = document.getElementById('regPreviewImg');
+            const preview = document.getElementById('regPreviewImg');
             const btnSave = document.getElementById('btnSaveStudent');
-            const compressedUrl = await compressPhotoDataUrl(dataUrl, 240, 0.72);
-            previewImg.src = compressedUrl;
-            previewImg.classList.remove('hidden');
             document.getElementById('regMediaContainer').classList.remove('hidden');
+            preview.src = dataUrl; preview.classList.remove('hidden');
             feedback.classList.remove('hidden');
             feedback.className = 'text-xs px-3 py-2 rounded-xl font-semibold bg-amber-50 text-amber-800 border border-amber-200';
             feedback.textContent = 'Analizando rostro con IA...';
-            btnSave.disabled = true;
-            try {
-                const img = await faceapi.fetchImage(compressedUrl);
-                const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })).withFaceLandmarks().withFaceDescriptor();
-                if (!detection) {
-                    currentRegDescriptor = null; currentRegPhotoDataUrl = null;
-                    feedback.className = 'text-xs px-3 py-2 rounded-xl font-semibold bg-red-50 text-red-700 border border-red-200';
-                    feedback.textContent = 'No se detectó un rostro claro. Intenta con mejor iluminación o de frente.';
-                    return;
-                }
-                currentRegDescriptor = Array.from(detection.descriptor);
-                currentRegPhotoDataUrl = compressedUrl;
-                feedback.className = 'text-xs px-3 py-2 rounded-xl font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-                feedback.textContent = '✓ Rostro detectado y codificado correctamente.';
-                btnSave.disabled = false;
-            } catch (_) {
-                feedback.className = 'text-xs px-3 py-2 rounded-xl font-semibold bg-red-50 text-red-700 border border-red-200';
-                feedback.textContent = 'Error al procesar la imagen.';
+            btnSave.disabled = true; currentRegDescriptor = null; currentRegPhotoDataUrl = null;
+            const img = new Image(); img.src = dataUrl;
+            await new Promise(res => { img.onload = res; });
+            const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })).withFaceLandmarks().withFaceDescriptor();
+            if (!detection) {
+                feedback.className = 'text-xs px-3 py-2 rounded-xl font-semibold bg-red-50 text-crimson-600 border border-red-200';
+                feedback.textContent = 'No se detectó un rostro claro. Intenta de nuevo con buena iluminación.';
+                return;
             }
-        }
-        function compressPhotoDataUrl(dataUrl, maxDim = 240, quality = 0.72) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    let w = img.width || maxDim;
-                    let h = img.height || maxDim;
-                    if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
-                    else if (h >= w && h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w; canvas.height = h;
-                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/jpeg', quality));
-                };
-                img.onerror = () => resolve(dataUrl);
-                img.src = dataUrl;
-            });
+            currentRegDescriptor = Array.from(detection.descriptor);
+            currentRegPhotoDataUrl = dataUrl;
+            feedback.className = 'text-xs px-3 py-2 rounded-xl font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            feedback.textContent = '¡Rostro biométrico capturado! Ya puedes guardar al alumno.';
+            btnSave.disabled = false;
         }
         window.saveNewStudent = async () => {
             const cls = getActiveClass();
@@ -4150,8 +4120,8 @@
             const guardian2Phone = document.getElementById('regGuardian2Phone').value.trim();
             const healthCondition = document.getElementById('regHealthCondition').value.trim();
             const healthMedication = document.getElementById('regHealthMedication').value.trim();
-            if (!id || !name || !currentRegDescriptor || !currentRegPhotoDataUrl) { showToast('Completa clave, nombre y captura o sube un rostro válido.', 'error'); return; }
-            if (cls.students.some(s => s.id.toLowerCase() === id.toLowerCase())) { showToast('Ya existe un alumno con esa clave en esta aula.', 'error'); return; }
+            if (!id || !name || !currentRegDescriptor) { showToast('Completa clave, nombre y captura el rostro.', 'error'); return; }
+            if (cls.students.some(s => s.id === id)) { showToast('Ya existe un alumno con esa clave en este grado.', 'error'); return; }
             const newStudent = {
                 id,
                 studentCode,
@@ -4162,13 +4132,13 @@
                 guardian2Phone,
                 healthCondition,
                 healthMedication,
-                emergencyPhone: '46113714',
+                emergencyPhone: '',
                 active: true,
                 photo: currentRegPhotoDataUrl,
-                descriptor: currentRegDescriptor
+                descriptor: new Float32Array(currentRegDescriptor)
             };
+            const orderIdx = cls.students.length;
             cls.students.push(newStudent);
-            const newOrderIndex = cls.students.length - 1;
             document.getElementById('regStudentId').value = '';
             document.getElementById('regStudentCode').value = '';
             document.getElementById('regStudentName').value = '';
@@ -4178,29 +4148,65 @@
             document.getElementById('regGuardian2Phone').value = '';
             document.getElementById('regHealthCondition').value = '';
             document.getElementById('regHealthMedication').value = '';
-            currentRegDescriptor = null; currentRegPhotoDataUrl = null;
+            document.getElementById('regPreviewImg').classList.add('hidden');
             document.getElementById('regMediaContainer').classList.add('hidden');
             document.getElementById('regFaceFeedback').classList.add('hidden');
             document.getElementById('btnSaveStudent').disabled = true;
+            currentRegDescriptor = null; currentRegPhotoDataUrl = null;
             window.closeRegisterStudentModal();
-            rebuildFaceMatcher();
-            renderAllUI();
-            if (await saveSingleStudentToCloud(cls, newStudent, newOrderIndex)) showToast(`Alumno "${name}" guardado en el catálogo compartido.`, 'success');
+            renderAllUI(); rebuildFaceMatcher();
+            if (await saveSingleStudentToCloud(cls, newStudent, orderIdx)) showToast(`${name} guardado en el catálogo del grado.`, 'success');
         };
-        window.toggleStudentActionMenu = (studentId, event) => {
-            if (event) event.stopPropagation();
+        window.toggleStudentMenu = (studentId, event) => {
+            event.stopPropagation();
             const menu = document.getElementById(`studentMenu_${studentId}`);
             if (!menu) return;
             const willOpen = menu.classList.contains('hidden');
             document.querySelectorAll('.student-action-menu').forEach(el => el.classList.add('hidden'));
             if (willOpen) menu.classList.remove('hidden');
         };
-        document.addEventListener('click', () => {
-            document.querySelectorAll('.student-action-menu').forEach(el => el.classList.add('hidden'));
-        });
+        document.addEventListener('click', () => { document.querySelectorAll('.student-action-menu').forEach(el => el.classList.add('hidden')); });
+        window.moveStudentOrder = async (studentId, direction) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            if (!isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede reordenar alumnos.', 'error'); return; }
+            const idx = cls.students.findIndex(s => s.id === studentId);
+            if (idx < 0) return;
+            const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+            if (targetIdx < 0 || targetIdx >= cls.students.length) return;
+            const temp = cls.students[idx];
+            cls.students[idx] = cls.students[targetIdx];
+            cls.students[targetIdx] = temp;
+            renderAllUI(); rebuildFaceMatcher();
+            await saveStudentsOrderToCloud(cls);
+        };
+        window.toggleStudentActiveStatus = async (studentId) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            if (!isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede cambiar el estado del alumno.', 'error'); return; }
+            const student = cls.students.find(s => s.id === studentId);
+            if (!student) return;
+            const nextActive = student.active === false ? true : false;
+            student.active = nextActive;
+            if (!nextActive) {
+                const classAttendance = getClassAttendance(cls.id);
+                Object.keys(classAttendance).forEach(dateKey => {
+                    if (classAttendance[dateKey] && classAttendance[dateKey][studentId]) {
+                        delete classAttendance[dateKey][studentId];
+                    }
+                });
+                await saveMyPrivateAttendanceToCloud();
+            }
+            const orderIdx = cls.students.findIndex(s => s.id === studentId);
+            renderAllUI(); rebuildFaceMatcher();
+            if (await saveSingleStudentToCloud(cls, student, orderIdx)) {
+                showToast(nextActive ? `${student.name} marcado como Activo.` : `${student.name} marcado como Retirado.`, 'success');
+            }
+        };
         window.openEditStudentModal = (studentId) => {
             const cls = getActiveClass();
-            if (!cls || !isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede editar alumnos.', 'error'); return; }
+            if (!cls) return;
+            if (!isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede editar alumnos.', 'error'); return; }
             const s = cls.students.find(st => st.id === studentId);
             if (!s) return;
             document.getElementById('editStudentOriginalId').value = s.id;
@@ -4219,10 +4225,11 @@
         window.saveEditedStudent = async (e) => {
             e.preventDefault();
             const cls = getActiveClass();
-            if (!cls || !isCurrentUserGuide(cls)) return;
+            if (!cls) return;
+            if (!isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede editar alumnos.', 'error'); return; }
             const origId = document.getElementById('editStudentOriginalId').value;
             const newId = document.getElementById('editStudentId').value.trim();
-            const newCode = document.getElementById('editStudentCode').value.trim().toUpperCase();
+            const newStudentCode = document.getElementById('editStudentCode').value.trim().toUpperCase();
             const newName = document.getElementById('editStudentName').value.trim();
             const newGuardianName = document.getElementById('editGuardianName').value.trim();
             const newGuardianPhone = document.getElementById('editGuardianPhone').value.trim();
@@ -4231,579 +4238,417 @@
             const newHealthCondition = document.getElementById('editHealthCondition').value.trim();
             const newHealthMedication = document.getElementById('editHealthMedication').value.trim();
             if (!newId || !newName) return;
-            if (newId.toLowerCase() !== origId.toLowerCase() && cls.students.some(s => s.id.toLowerCase() === newId.toLowerCase())) {
-                showToast('Ya existe otro alumno con esa clave.', 'error'); return;
-            }
-            const idx = cls.students.findIndex(s => s.id === origId);
-            if (idx === -1) return;
-            cls.students[idx].id = newId;
-            cls.students[idx].studentCode = newCode;
-            cls.students[idx].name = newName;
-            cls.students[idx].guardianName = newGuardianName;
-            cls.students[idx].guardianPhone = newGuardianPhone;
-            cls.students[idx].guardian2Name = newGuardian2Name;
-            cls.students[idx].guardian2Phone = newGuardian2Phone;
-            cls.students[idx].healthCondition = newHealthCondition;
-            cls.students[idx].healthMedication = newHealthMedication;
-            cls.students[idx].emergencyPhone = '46113714';
-            if (origId !== newId) {
+            if (newId !== origId && cls.students.some(s => s.id === newId)) { showToast('Ya existe otro alumno con esa clave.', 'error'); return; }
+            const student = cls.students.find(s => s.id === origId);
+            if (!student) return;
+            student.id = newId;
+            student.studentCode = newStudentCode;
+            student.name = newName;
+            student.guardianName = newGuardianName;
+            student.guardianPhone = newGuardianPhone;
+            student.guardian2Name = newGuardian2Name;
+            student.guardian2Phone = newGuardian2Phone;
+            student.healthCondition = newHealthCondition;
+            student.healthMedication = newHealthMedication;
+            if (newId !== origId) {
                 const classAttendance = getClassAttendance(cls.id);
                 Object.keys(classAttendance).forEach(dateKey => {
-                    if (classAttendance[dateKey][origId]) {
+                    if (classAttendance[dateKey] && classAttendance[dateKey][origId]) {
                         classAttendance[dateKey][newId] = classAttendance[dateKey][origId];
                         delete classAttendance[dateKey][origId];
                     }
                 });
-                await saveMyPrivateAttendanceToCloud();
                 await deleteSingleStudentFromCloud(cls.id, origId);
-            }
-            closeEditStudentModal();
-            rebuildFaceMatcher();
-            renderAllUI();
-            if (await saveSingleStudentToCloud(cls, cls.students[idx], idx)) showToast('Datos del alumno actualizados.', 'success');
-        };
-        window.moveStudentOrder = async (studentId, direction) => {
-            const cls = getActiveClass();
-            if (!cls || !isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede reordenar alumnos.', 'error'); return; }
-            const idx = cls.students.findIndex(s => s.id === studentId);
-            if (idx === -1) return;
-            const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-            if (targetIdx < 0 || targetIdx >= cls.students.length) return;
-            const temp = cls.students[idx];
-            cls.students[idx] = cls.students[targetIdx];
-            cls.students[targetIdx] = temp;
-            rebuildFaceMatcher();
-            renderAllUI();
-            if (await saveStudentsOrderToCloud(cls)) showToast('Orden de alumnos actualizado.', 'success');
-        };
-        window.toggleStudentActiveStatus = async (studentId) => {
-            const cls = getActiveClass();
-            if (!cls || !isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede cambiar el estado de retiro.', 'error'); return; }
-            const s = cls.students.find(st => st.id === studentId);
-            if (!s) return;
-            const nextActive = s.active === false ? true : false;
-            const actionLabel = nextActive ? 'reactivar' : 'marcar como retirado';
-            if (!confirm(`¿Seguro que deseas ${actionLabel} a ${s.name}?`)) return;
-            s.active = nextActive;
-            if (!nextActive) {
-                const classAttendance = getClassAttendance(cls.id);
-                const today = getTodayStr();
-                if (classAttendance[today] && classAttendance[today][studentId]) {
-                    delete classAttendance[today][studentId];
-                }
                 await saveMyPrivateAttendanceToCloud();
             }
-            const idx = cls.students.findIndex(st => st.id === studentId);
-            rebuildFaceMatcher();
-            renderAllUI();
-            if (await saveSingleStudentToCloud(cls, s, idx)) {
-                showToast(nextActive ? `${s.name} reactivado.` : `${s.name} marcado como retirado.`, 'success');
-            }
+            const orderIdx = cls.students.findIndex(s => s.id === newId);
+            closeEditStudentModal();
+            renderAllUI(); rebuildFaceMatcher();
+            if (await saveSingleStudentToCloud(cls, student, orderIdx)) showToast('Datos del alumno actualizados.', 'success');
         };
         window.deleteStudent = async (studentId) => {
             const cls = getActiveClass();
-            if (!cls || !isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede eliminar alumnos.', 'error'); return; }
+            if (!cls) return;
+            if (!isCurrentUserGuide(cls)) { showToast('Solo el maestro guía puede eliminar alumnos.', 'error'); return; }
             const s = cls.students.find(st => st.id === studentId);
-            if (!s) return;
-            if (!confirm(`¿Eliminar a ${s.name} de este grado?`)) return;
+            if (!s || !confirm(`¿Eliminar permanentemente a ${s.name} del catálogo de este grado?`)) return;
             cls.students = cls.students.filter(st => st.id !== studentId);
             const classAttendance = getClassAttendance(cls.id);
-            Object.keys(classAttendance).forEach(d => delete classAttendance[d][studentId]);
-            rebuildFaceMatcher();
-            renderAllUI();
+            Object.keys(classAttendance).forEach(dateKey => {
+                if (classAttendance[dateKey] && classAttendance[dateKey][studentId]) delete classAttendance[dateKey][studentId];
+            });
+            renderAllUI(); rebuildFaceMatcher();
             await deleteSingleStudentFromCloud(cls.id, studentId);
-            await saveStudentsOrderToCloud(cls);
             await saveMyPrivateAttendanceToCloud();
-            showToast('Alumno eliminado.', 'success');
+            showToast('Alumno eliminado del grado.', 'success');
         };
-        function renderAllUI() {
+        window.cycleStudentStatus = async (studentId) => {
             const cls = getActiveClass();
             if (!cls) return;
-            const isGuide = isCurrentUserGuide(cls);
-            document.getElementById('classGuideInfo').textContent = `${cls.guideName || 'Docente Guía'} (${cls.grade} - ${cls.section})`;
-            const btnEditGuide = document.getElementById('btnEditGuideName');
-            if (btnEditGuide) btnEditGuide.classList.toggle('hidden', !isGuide);
-            document.getElementById('scannerClassTitle').textContent = `${cls.grade} - ${cls.section}`;
-            document.getElementById('regClassLabel').textContent = `${cls.grade} - ${cls.section}`;
-            document.getElementById('reportClassTitle').textContent = `${cls.grade} - ${cls.section}`;
-            document.getElementById('badgeStudentCount').textContent = cls.students.length;
-            document.getElementById('guideEditorCard').classList.toggle('hidden', !isGuide);
-            document.getElementById('readOnlyGuideNotice').classList.toggle('hidden', isGuide);
-            const listCol = document.getElementById('studentsListColumn');
-            listCol.className = isGuide ? 'lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-col min-w-0' : 'lg:col-span-12 bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 flex flex-col min-w-0';
-            document.getElementById('btnDeleteClass').classList.toggle('hidden', !isGuide);
-            const listContainer = document.getElementById('registeredStudentsList');
-            if (cls.students.length === 0) {
-                listContainer.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs">${isGuide ? 'Aún no hay alumnos registrados en este grado.' : 'El maestro guía aún no ha registrado alumnos en este grado.'}</div>`;
-            } else {
-                listContainer.innerHTML = cls.students.map((s, idx) => {
-                    const isActive = s.active !== false;
-                    const safeNameAttr = String(s.name || '').replace(/"/g, '&quot;');
-                    return `
-                    <div class="relative flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isActive ? 'border-slate-200 bg-slate-50/70' : 'border-amber-200 bg-amber-50/50 opacity-75'}">
-                        <div onclick="openGuardianInfoModal('${s.id}')" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer hover:opacity-85 transition-opacity" title="Toca para ver encargado y contactar">
-                            <img src="${s.photo || 'logoineb.png'}" alt="${safeNameAttr}" class="w-10 h-10 rounded-full object-cover border border-navy-900 shrink-0">
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <p class="font-bold text-navy-900 text-xs sm:text-sm truncate">${s.name}</p>
-                                    ${!isActive ? '<span class="text-[10px] font-extrabold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">Retirado</span>' : ''}
-                                </div>
-                                <p class="text-[11px] text-slate-500 font-medium truncate">Clave: ${s.id}${s.studentCode ? ` • Cód: ${s.studentCode}` : ''}</p>
-                            </div>
-                        </div>
-                        ${isGuide ? `
-                        <div class="relative shrink-0">
-                            <button type="button" onclick="toggleStudentActionMenu('${s.id}', event)" class="px-2.5 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1 shadow-xs" title="Opciones del alumno">
-                                <span>Acciones</span>
-                                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <div id="studentMenu_${s.id}" class="student-action-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
-                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); moveStudentOrder('${s.id}', 'up')" ${idx === 0 ? 'disabled' : ''} class="w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-40 flex items-center gap-2 text-navy-900">
-                                    <i data-lucide="arrow-up" class="w-3.5 h-3.5 text-navy-800"></i> Subir en la lista
-                                </button>
-                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); moveStudentOrder('${s.id}', 'down')" ${idx === cls.students.length - 1 ? 'disabled' : ''} class="w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-40 flex items-center gap-2 text-navy-900">
-                                    <i data-lucide="arrow-down" class="w-3.5 h-3.5 text-navy-800"></i> Bajar en la lista
-                                </button>
-                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); openEditStudentModal('${s.id}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5 text-navy-800"></i> Editar datos
-                                </button>
-                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); toggleStudentActiveStatus('${s.id}')" class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center gap-2 text-amber-800">
-                                    <i data-lucide="${isActive ? 'user-minus' : 'user-check'}" class="w-3.5 h-3.5"></i> ${isActive ? 'Marcar retirado' : 'Reactivar alumno'}
-                                </button>
-                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); deleteStudent('${s.id}')" class="w-full px-3 py-2 text-left hover:bg-red-50 flex items-center gap-2 text-crimson-600">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar alumno
-                                </button>
-                            </div>
-                        </div>` : ''}
-                    </div>`;
-                }).join('');
+            const studentObj = cls.students.find(st => st.id === studentId);
+            if (studentObj && studentObj.active === false) {
+                showToast('Este alumno está marcado como Retirado.', 'error');
+                return;
             }
-            populateExportMonths();
-            rebuildFaceMatcher();
-            updateCameraButtonState();
-            updateStatsAndReport();
-            renderGradesUI();
-            lucide.createIcons();
-        }
-        function getTodayStr() {
-            const now = new Date();
-            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        }
-        function formatDisplayDateGuat(dateStr) {
-            const clean = normalizeDateKey(dateStr) || String(dateStr || '');
-            const parts = clean.split('-');
-            if (parts.length !== 3) return clean;
-            const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-            return dt.toLocaleDateString('es-GT', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-        }
-        function getSelectedReportDateKey(classAttendance) {
-            const today = getTodayStr();
-            const keys = Object.keys(classAttendance || {}).filter(k => normalizeDateKey(k));
-            if (selectedReportDateKey && normalizeDateKey(selectedReportDateKey)) {
-                return normalizeDateKey(selectedReportDateKey);
-            }
-            if (classAttendance && classAttendance[today]) {
-                return today;
-            }
-            if (keys.length > 0) {
-                keys.sort();
-                return keys[keys.length - 1];
-            }
-            return today;
-        }
-        window.handleReportDateChange = () => {
-            const sel = document.getElementById('reportDateSelector');
-            if (!sel || !sel.value) return;
-            selectedReportDateKey = normalizeDateKey(sel.value) || sel.value;
-            updateStatsAndReport();
-        };
-        function updateStatsAndReport() {
-            const cls = getActiveClass();
-            if (!cls) return;
-            const activeStudents = cls.students.filter(s => s.active !== false);
+            const targetDate = selectedReportDateKey || getTodayStr();
             const classAttendance = getClassAttendance(cls.id);
-            const today = getTodayStr();
-            const activeDateKey = getSelectedReportDateKey(classAttendance);
-            const selector = document.getElementById('reportDateSelector');
-            if (selector) {
-                const dateSet = new Set([today, ...Object.keys(classAttendance || {}).map(k => normalizeDateKey(k)).filter(Boolean)]);
-                if (activeDateKey) dateSet.add(activeDateKey);
-                const sortedDates = Array.from(dateSet).sort().reverse();
-                selector.innerHTML = sortedDates.map(dKey => {
-                    const label = dKey === today ? `${dKey} (Hoy)` : dKey;
-                    return `<option value="${dKey}" ${dKey === activeDateKey ? 'selected' : ''}>${label}</option>`;
-                }).join('');
-                selector.value = activeDateKey;
-            }
-            const dayRecords = classAttendance[activeDateKey] || {};
-            let presentCount = 0;
-            activeStudents.forEach(s => { if (dayRecords[s.id]?.status === 'ASISTENTE') presentCount++; });
-            document.getElementById('statTotal').textContent = activeStudents.length;
-            document.getElementById('statPresent').textContent = presentCount;
-            document.getElementById('statAbsent').textContent = Math.max(0, activeStudents.length - presentCount);
-            document.getElementById('reportDateBadge').textContent = `Fecha: ${formatDisplayDateGuat(activeDateKey)}`;
-            document.getElementById('attendanceTableBody').innerHTML = activeStudents.map(s => {
-                const rec = dayRecords[s.id];
-                const status = rec?.status || 'INASISTENTE';
-                const isSelected = selectedReportStudentId === s.id;
-                let badgeClass = 'bg-red-100 text-crimson-700';
-                if (status === 'ASISTENTE') badgeClass = 'bg-emerald-100 text-emerald-700';
-                else if (status === 'PERMISO') badgeClass = 'bg-amber-100 text-amber-800';
-                return `
-                <tr onclick="selectReportStudentRow('${s.id}')" class="cursor-pointer transition-colors ${isSelected ? 'row-selected-sky bg-sky-100' : 'hover:bg-slate-50/70'}">
-                    <td class="py-2.5 px-2 sm:px-4 font-bold text-navy-900 whitespace-nowrap">${s.id}</td>
-                    <td class="py-2.5 px-2 sm:px-4 font-semibold text-navy-900 whitespace-nowrap">${s.name}</td>
-                    <td class="py-2.5 px-2 sm:px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${rec?.time || '--:--'}</td>
-                    <td class="py-2.5 px-2 sm:px-4 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${status}</span></td>
-                    <td class="py-2.5 px-2 sm:px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
-                        <div class="inline-flex items-center gap-1">
-                            <button type="button" onclick="setManualStatus('${s.id}', 'ASISTENTE')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white">Asistente</button>
-                            <button type="button" onclick="setManualStatus('${s.id}', 'PERMISO')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white">Permiso</button>
-                            <button type="button" onclick="setManualStatus('${s.id}', 'INASISTENTE')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-crimson-600 hover:bg-crimson-700 text-white">Falta</button>
-                        </div>
-                    </td>
-                </tr>`;
-            }).join('');
-        }
-        window.selectReportStudentRow = (studentId) => {
-            selectedReportStudentId = selectedReportStudentId === studentId ? null : studentId;
-            updateStatsAndReport();
-        };
-        window.setManualStatus = async (studentId, nextStatus) => {
-            const cls = getActiveClass();
-            if (!cls) return;
-            const classAttendance = getClassAttendance(cls.id);
-            const activeDateKey = getSelectedReportDateKey(classAttendance);
-            selectedReportDateKey = activeDateKey;
-            if (!classAttendance[activeDateKey]) classAttendance[activeDateKey] = {};
-            const timeStr = nextStatus === 'ASISTENTE'
-                ? (classAttendance[activeDateKey][studentId]?.time && classAttendance[activeDateKey][studentId]?.time !== '--:--'
-                    ? classAttendance[activeDateKey][studentId].time
-                    : new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' }))
-                : '--:--';
-            classAttendance[activeDateKey][studentId] = { status: nextStatus, time: timeStr };
-            updateStatsAndReport();
+            if (!classAttendance[targetDate]) classAttendance[targetDate] = {};
+            const current = classAttendance[targetDate][studentId]?.status || 'INASISTENTE';
+            const next = current === 'ASISTENTE' ? 'INASISTENTE' : (current === 'INASISTENTE' ? 'PERMISO' : 'ASISTENTE');
+            const timeStr = next === 'ASISTENTE' ? new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+            classAttendance[targetDate][studentId] = { status: next, time: timeStr };
+            renderStatsAndTable();
             await saveMyPrivateAttendanceToCloud();
         };
         window.resetTodayAttendance = async () => {
             const cls = getActiveClass();
             if (!cls) return;
+            const targetDate = selectedReportDateKey || getTodayStr();
+            if (!confirm(`¿Reiniciar tu registro de asistencia de la fecha ${targetDate} en este grado?`)) return;
             const classAttendance = getClassAttendance(cls.id);
-            const activeDateKey = getSelectedReportDateKey(classAttendance);
-            if (!confirm(`¿Reiniciar todos los registros de asistencia del día ${activeDateKey}?`)) return;
-            delete classAttendance[activeDateKey];
-            updateStatsAndReport();
+            classAttendance[targetDate] = {};
+            renderStatsAndTable();
             await saveMyPrivateAttendanceToCloud();
-            showToast(`Asistencia del día ${activeDateKey} reiniciada.`, 'success');
+            showToast(`Asistencia del ${targetDate} reiniciada.`, 'success');
         };
-        function populateExportMonths() {
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function getAvailableReportDates(cls) {
+            const today = getTodayStr();
+            const rawMap = getClassAttendance(cls.id);
+            const dateSet = new Set([today]);
+            Object.keys(rawMap).forEach((k) => {
+                const norm = normalizeDateKey(k);
+                if (norm) dateSet.add(norm);
+            });
+            return Array.from(dateSet).sort((a, b) => b.localeCompare(a));
+        }
+        window.handleReportDateChange = () => {
+            const sel = document.getElementById('reportDateSelector');
+            if (!sel) return;
+            selectedReportDateKey = sel.value || getTodayStr();
+            renderStatsAndTable();
+        };
+        function renderAllUI() {
             const cls = getActiveClass();
-            const select = document.getElementById('exportMonthSelector');
-            if (!cls || !select) return;
+            if (!cls) return;
+            const isGuide = isCurrentUserGuide(cls);
+            const isAdmin = Boolean(currentUser && currentUser.uid === ADMIN_UID);
+            document.getElementById('classGuideInfo').textContent = cls.guideName || 'Docente Guía';
+            const btnEditGuide = document.getElementById('btnEditGuideName');
+            if (btnEditGuide) {
+                btnEditGuide.classList.toggle('hidden', !(isGuide || isAdmin));
+            }
+            document.getElementById('scannerClassTitle').textContent = `${cls.grade} - ${cls.section}`;
+            document.getElementById('regClassLabel').textContent = `${cls.grade} - ${cls.section}`;
+            document.getElementById('reportClassTitle').textContent = `${cls.grade} - ${cls.section}`;
+            document.getElementById('badgeStudentCount').textContent = cls.students.filter(s => s.active !== false).length;
+            document.getElementById('guideEditorCard').classList.toggle('hidden', !isGuide);
+            document.getElementById('readOnlyGuideNotice').classList.toggle('hidden', isGuide);
+            document.getElementById('otherGuideName').textContent = cls.guideName || 'otro docente';
+            document.getElementById('btnDeleteClass').classList.toggle('hidden', !isGuide);
+            const listEl = document.getElementById('registeredStudentsList');
+            if (cls.students.length === 0) {
+                listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No hay alumnos registrados en este grado aún.</p>';
+            } else {
+                listEl.innerHTML = cls.students.map((s, idx) => {
+                    const isActive = s.active !== false;
+                    return `
+                    <div class="relative flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isActive ? 'border-slate-200 bg-slate-50/70' : 'border-amber-200 bg-amber-50/50 opacity-75'}">
+                        <div onclick="openGuardianInfoModal('${s.id}')" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer hover:opacity-85 transition-opacity" title="Toca para ver datos del encargado y salud">
+                            <img src="${s.photo || 'logoineb.png'}" alt="${s.name}" class="w-10 h-10 rounded-full object-cover border border-slate-300 shrink-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-navy-900 truncate">${s.name}</p>
+                                <p class="text-[11px] text-slate-500 font-semibold truncate">
+                                    Clave: ${s.id}${s.studentCode ? ` • Cód: ${s.studentCode}` : ''} • ${isActive ? '<span class="text-emerald-700">Activo</span>' : '<span class="text-amber-800">Retirado</span>'}
+                                </p>
+                            </div>
+                        </div>
+                        ${isGuide ? `
+                        <div class="relative shrink-0">
+                            <button type="button" onclick="toggleStudentMenu('${s.id}', event)" class="p-2 rounded-lg text-slate-600 hover:text-navy-900 hover:bg-slate-200/70 transition-colors" title="Opciones del alumno">
+                                <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                            </button>
+                            <div id="studentMenu_${s.id}" class="student-action-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); moveStudentOrder('${s.id}', 'up')" ${idx === 0 ? 'disabled' : ''} class="w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-35 flex items-center gap-2 text-navy-900">
+                                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i> Subir
+                                </button>
+                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); moveStudentOrder('${s.id}', 'down')" ${idx === cls.students.length - 1 ? 'disabled' : ''} class="w-full px-3 py-2 text-left hover:bg-slate-50 disabled:opacity-35 flex items-center gap-2 text-navy-900">
+                                    <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i> Bajar
+                                </button>
+                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); openEditStudentModal('${s.id}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                                </button>
+                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); toggleStudentActiveStatus('${s.id}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 ${isActive ? 'text-amber-700' : 'text-emerald-700'}">
+                                    <i data-lucide="${isActive ? 'user-minus' : 'user-check'}" class="w-3.5 h-3.5"></i> ${isActive ? 'Retirado' : 'Marcar Activo'}
+                                </button>
+                                <div class="border-t border-slate-100 my-1"></div>
+                                <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); deleteStudent('${s.id}')" class="w-full px-3 py-2 text-left hover:bg-red-50 flex items-center gap-2 text-crimson-600">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar
+                                </button>
+                            </div>
+                        </div>` : ''}
+                    </div>
+                `;
+                }).join('');
+            }
+            populateMonthSelector();
+            renderStatsAndTable();
+            renderGradesUI();
+            rebuildFaceMatcher();
+            lucide.createIcons();
+        }
+        window.selectReportStudentRow = (studentId) => {
+            selectedReportStudentId = selectedReportStudentId === studentId ? null : studentId;
+            renderStatsAndTable();
+        };
+        function renderStatsAndTable() {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const today = getTodayStr();
+            const availableDates = getAvailableReportDates(cls);
+            if (!selectedReportDateKey || !availableDates.includes(selectedReportDateKey)) {
+                selectedReportDateKey = today;
+            }
+            const dateSel = document.getElementById('reportDateSelector');
+            if (dateSel) {
+                dateSel.innerHTML = availableDates.map((dKey) => {
+                    const label = dKey === today ? `${dKey} (Hoy)` : dKey;
+                    return `<option value="${dKey}" ${dKey === selectedReportDateKey ? 'selected' : ''}>${label}</option>`;
+                }).join('');
+            }
             const classAttendance = getClassAttendance(cls.id);
+            const activeStudents = cls.students.filter(s => s.active !== false);
+            const total = activeStudents.length;
+            const todayMap = classAttendance[today] || {};
+            let present = 0;
+            activeStudents.forEach(s => { if (todayMap[s.id]?.status === 'ASISTENTE') present++; });
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statPresent').textContent = present;
+            document.getElementById('statAbsent').textContent = Math.max(0, total - present);
+            const viewDateMap = classAttendance[selectedReportDateKey] || {};
+            document.getElementById('reportDateBadge').textContent = `Fecha seleccionada: ${selectedReportDateKey}`;
+            const tbody = document.getElementById('attendanceTableBody');
+            if (cls.students.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">Sin alumnos en este grado.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = cls.students.map(s => {
+                const isActive = s.active !== false;
+                const isSelected = selectedReportStudentId === s.id;
+                const rec = viewDateMap[s.id];
+                const status = !isActive ? 'RETIRADO' : (rec ? rec.status : 'INASISTENTE');
+                const time = !isActive ? '--:--' : (rec ? rec.time : '--:--');
+                const badgeClass = status === 'ASISTENTE'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : (status === 'PERMISO' ? 'bg-sky-100 text-sky-700' : (status === 'RETIRADO' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-crimson-600'));
+                return `
+                    <tr onclick="selectReportStudentRow('${s.id}')" class="cursor-pointer transition-colors ${isSelected ? 'row-selected-sky bg-sky-100' : (isActive ? 'hover:bg-slate-50' : 'bg-slate-100/80 opacity-65')}">
+                        <td class="py-2.5 px-2 sm:px-4 font-bold text-navy-900 whitespace-nowrap">${s.id}</td>
+                        <td class="py-2.5 px-2 sm:px-4 font-semibold text-navy-900">${s.name}</td>
+                        <td class="py-2.5 px-2 sm:px-4 font-mono text-xs text-slate-500 whitespace-nowrap">${time}</td>
+                        <td class="py-2.5 px-2 sm:px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeClass}">${status}</span></td>
+                        <td class="py-2.5 px-2 sm:px-4 text-right whitespace-nowrap">
+                            <button type="button" onclick="event.stopPropagation(); cycleStudentStatus('${s.id}')" ${!isActive ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 disabled:opacity-40 text-white text-xs font-bold">Cambiar</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        function populateMonthSelector() {
+            const cls = getActiveClass();
+            const sel = document.getElementById('exportMonthSelector');
+            if (!cls || !sel) return;
             const monthsSet = new Set();
             const now = new Date();
             monthsSet.add(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
-            Object.keys(classAttendance).forEach(dateStr => {
-                const norm = normalizeDateKey(dateStr);
-                if (norm) monthsSet.add(norm.slice(0, 7));
+            Object.keys(getClassAttendance(cls.id)).forEach(d => {
+                const norm = normalizeDateKey(d);
+                if (norm && norm.length >= 7) monthsSet.add(norm.slice(0, 7));
             });
             const sorted = Array.from(monthsSet).sort().reverse();
-            const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-            select.innerHTML = sorted.map(ym => {
+            const names = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+            sel.innerHTML = sorted.map(ym => {
                 const [y, m] = ym.split('-');
-                return `<option value="${ym}">${monthNames[parseInt(m, 10) - 1]} ${y}</option>`;
+                return `<option value="${ym}">${names[parseInt(m, 10) - 1]} ${y}</option>`;
             }).join('');
-        }
-        function getAttendanceMarkLetter(rawStatus) {
-            const st = String(rawStatus || '').trim().toUpperCase();
-            if (st === 'ASISTENTE' || st === 'P' || st === 'A') return 'A';
-            if (st === 'PERMISO' || st === 'PR') return 'P';
-            if (st === 'INASISTENTE' || st === 'F' || st === 'I') return 'I';
-            return '';
         }
         window.exportToExcel = async () => {
             const cls = getActiveClass();
             if (!cls) return;
-            const activeStudents = cls.students.filter(s => s.active !== false);
             const ym = document.getElementById('exportMonthSelector').value;
             const [yearStr, monthStr] = ym.split('-');
-            const year = parseInt(yearStr, 10);
-            const month = parseInt(monthStr, 10);
+            const year = parseInt(yearStr, 10), month = parseInt(monthStr, 10);
             const daysInMonth = new Date(year, month, 0).getDate();
-            const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-            const monthLabel = monthNames[month - 1];
+            const monthNames = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+            const monthTitle = `${monthNames[month - 1]} ${year}`;
             const classAttendance = getClassAttendance(cls.id);
-            const activeDatesInMonth = Object.keys(classAttendance)
-                .map(k => normalizeDateKey(k))
-                .filter(k => k && k.startsWith(`${ym}-`))
-                .sort();
-            const firstRecordedDateKey = activeDatesInMonth.length > 0 ? activeDatesInMonth[0] : null;
-            const firstRecordedTime = firstRecordedDateKey
-                ? Object.values(classAttendance[firstRecordedDateKey] || {}).find(r => r && r.time && r.time !== '--:--')?.time || ''
-                : '';
-            const headerHoraLabel = firstRecordedTime
-                ? (firstRecordedTime.toLowerCase().includes('m.') ? firstRecordedTime : `${firstRecordedTime} p. m.`)
-                : '';
-            const dayTimesMap = {};
-            for (let d = 1; d <= daysInMonth; d++) {
-                const dateKey = `${ym}-${String(d).padStart(2, '0')}`;
-                const dayRec = classAttendance[dateKey] || {};
-                const anyTime = Object.values(dayRec).find(r => r && r.time && r.time !== '--:--')?.time || '';
-                if (anyTime) {
-                    dayTimesMap[d] = anyTime.toLowerCase().includes('m.') ? anyTime : `${anyTime} p. m.`;
-                }
-            }
-
             const workbook = new ExcelJS.Workbook();
-            const sheet = workbook.addWorksheet(`ASISTENCIA_${monthLabel}`);
-            sheet.pageSetup = {
-                orientation: 'landscape',
-                paperSize: 1,
-                fitToPage: true,
-                fitToWidth: 1,
-                fitToHeight: 1,
-                margins: { left: 0.15, right: 0.15, top: 0.15, bottom: 0.15, header: 0.05, footer: 0.05 }
-            };
-
+            const sheet = workbook.addWorksheet(`Asistencia_${ym}`);
+            sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+            const colWidths = [7, 26];
+            for (let d = 1; d <= daysInMonth; d++) colWidths.push(3.8);
+            colWidths.push(6.5, 6.5, 6.5);
+            sheet.columns = colWidths.map(w => ({ width: w }));
+            const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
+            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 96, true);
             const totalCols = 2 + daysInMonth + 3;
             const lastColLetter = sheet.getColumn(totalCols).letter;
-            const dayColStart = 3;
-            const dayColEnd = 2 + daysInMonth;
-            const dayStartLetter = sheet.getColumn(dayColStart).letter;
-            const dayEndLetter = sheet.getColumn(dayColEnd).letter;
-            const colAIdx = 1;
-            const colBIdx = 2;
-            const colAIdxLetter = sheet.getColumn(colAIdx).letter;
-            const colBIdxLetter = sheet.getColumn(colBIdx).letter;
-            const colAIdxNum = daysInMonth + 3;
-            const colIIndex = daysInMonth + 4;
-            const colPIndex = daysInMonth + 5;
-            const colALetter = sheet.getColumn(colAIdxNum).letter;
-            const colILetter = sheet.getColumn(colIIndex).letter;
-            const colPLetter = sheet.getColumn(colPIndex).letter;
-
-            const colWidths = [5.5, 24];
-            for (let d = 1; d <= daysInMonth; d++) colWidths.push(3.6);
-            colWidths.push(4.2, 4.2, 4.2);
-            sheet.columns = colWidths.map(w => ({ width: w }));
-
+            const teacherName = document.getElementById('currentTeacherName')?.textContent?.trim() || (currentUser && (currentUser.displayName || currentUser.email)) || 'DOCENTE';
             const thinBorder = {
-                top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                top: { style: 'thin', color: { argb: 'FF334155' } },
+                left: { style: 'thin', color: { argb: 'FF334155' } },
+                bottom: { style: 'thin', color: { argb: 'FF334155' } },
+                right: { style: 'thin', color: { argb: 'FF334155' } }
             };
-
-            const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
-            if (headerAsset) {
-                addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 88);
-            } else {
-                sheet.mergeCells(`A1:${lastColLetter}4`);
-                const topBanner = sheet.getCell('A1');
-                topBanner.value = 'INSTITUTO NACIONAL DE EDUCACIÓN BÁSICA — INEB CAJOLÁ';
-                topBanner.font = { bold: true, size: 15, color: { argb: 'FFFFFFFF' } };
-                topBanner.alignment = { horizontal: 'center', vertical: 'middle' };
-                topBanner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
-                for (let r = 1; r <= 4; r++) sheet.getRow(r).height = 22;
-            }
-
             sheet.mergeCells(`A5:${lastColLetter}5`);
-            const titleBar = sheet.getCell('A5');
-            titleBar.value = 'ASISTENCIA';
-            titleBar.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
-            titleBar.alignment = { horizontal: 'center', vertical: 'middle' };
-            titleBar.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
-            sheet.getRow(5).height = 18;
-
-            const metaRow = sheet.getRow(6);
-            metaRow.height = 18;
-            const teacherShown = document.getElementById('currentTeacherName')?.textContent?.trim() || cls.guideName || 'DOCENTE';
-            const splitA = Math.max(3, Math.floor(totalCols * 0.28));
-            const splitB = Math.max(splitA + 2, Math.floor(totalCols * 0.48));
-            const splitC = Math.max(splitB + 2, Math.floor(totalCols * 0.62));
-            const splitD = Math.max(splitC + 2, Math.floor(totalCols * 0.80));
-
-            sheet.mergeCells(6, 1, 6, splitA);
-            sheet.getCell(6, 1).value = `DOCENTE: ${teacherShown}`;
-
-            sheet.mergeCells(6, splitA + 1, 6, splitB);
-            sheet.getCell(6, splitA + 1).value = `GRADO: ${cls.grade}`;
-
-            sheet.mergeCells(6, splitB + 1, 6, splitC);
-            sheet.getCell(6, splitB + 1).value = `SECCIÓN: ${String(cls.section || '').replace(/^secci[oó]n\s*/i, '')}`;
-
-            sheet.mergeCells(6, splitC + 1, 6, splitD);
-            sheet.getCell(6, splitC + 1).value = `MES: ${monthLabel} ${year}`;
-
-            sheet.mergeCells(6, splitD + 1, 6, totalCols);
-            sheet.getCell(6, splitD + 1).value = `HORA: ${headerHoraLabel}`;
-
+            sheet.getCell('A5').value = `CONTROL DE ASISTENCIA MENSUAL — ${cls.grade.toUpperCase()} "${cls.section.toUpperCase()}" (${monthTitle})`;
+            sheet.getRow(5).height = 22;
+            sheet.mergeCells(`A6:${lastColLetter}6`);
+            sheet.getCell('A6').value = `DOCENTE: ${String(teacherName).toUpperCase()}`;
+            sheet.getRow(6).height = 18;
+            for (let r = 5; r <= 6; r++) {
+                const cell = sheet.getCell(r, 1);
+                cell.font = { bold: true, size: r === 5 ? 10 : 9, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: r === 5 ? 'FF0B1F3F' : 'FF14284F' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            }
+            const hdrRowNum = 7;
+            sheet.getCell(hdrRowNum, 1).value = 'CLAVE';
+            sheet.getCell(hdrRowNum, 2).value = 'ESTUDIANTE';
+            for (let d = 1; d <= daysInMonth; d++) {
+                sheet.getCell(hdrRowNum, 2 + d).value = d;
+            }
+            sheet.getCell(hdrRowNum, 2 + daysInMonth + 1).value = 'A';
+            sheet.getCell(hdrRowNum, 2 + daysInMonth + 2).value = 'I';
+            sheet.getCell(hdrRowNum, 2 + daysInMonth + 3).value = 'P';
+            sheet.getRow(hdrRowNum).height = 22;
             for (let c = 1; c <= totalCols; c++) {
-                const cell = metaRow.getCell(c);
-                cell.font = { bold: true, size: 8, color: { argb: 'FF0F172A' } };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-                cell.alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle' };
-                cell.border = thinBorder;
-            }
-
-            const timeRow = sheet.getRow(7);
-            timeRow.height = 14;
-            sheet.mergeCells(7, 1, 7, 2);
-            timeRow.getCell(1).value = 'Hora';
-            timeRow.getCell(1).font = { bold: true, size: 7.5, color: { argb: 'FF475569' } };
-            timeRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
-            timeRow.getCell(1).border = thinBorder;
-            timeRow.getCell(2).border = thinBorder;
-
-            for (let d = 1; d <= daysInMonth; d++) {
-                const colIdx = dayColStart + (d - 1);
-                const tCell = timeRow.getCell(colIdx);
-                tCell.value = dayTimesMap[d] || '';
-                tCell.font = { size: 6.5, color: { argb: 'FF334155' } };
-                tCell.alignment = { horizontal: 'center', vertical: 'middle' };
-                tCell.border = thinBorder;
-            }
-            for (let c = colAIdxNum; c <= totalCols; c++) {
-                timeRow.getCell(c).border = thinBorder;
-            }
-
-            const hdrRow = sheet.getRow(8);
-            hdrRow.height = 20;
-            hdrRow.getCell(1).value = 'Clave';
-            hdrRow.getCell(2).value = 'Estudiante';
-            for (let d = 1; d <= daysInMonth; d++) {
-                const cCell = hdrRow.getCell(dayColStart + (d - 1));
-                cCell.value = String(d).padStart(2, '0');
-                cCell.font = { bold: true, size: 8, color: { argb: 'FFFFFFFF' } };
-                cCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C1C' } };
-                cCell.alignment = { horizontal: 'center', vertical: 'middle' };
-                cCell.border = thinBorder;
-            }
-            hdrRow.getCell(colAIdxNum).value = 'A';
-            hdrRow.getCell(colIIndex).value = 'I';
-            hdrRow.getCell(colPIndex).value = 'P';
-            [1, 2, colAIdxNum, colIIndex, colPIndex].forEach((c) => {
-                const cell = hdrRow.getCell(c);
+                const cell = sheet.getCell(hdrRowNum, c);
+                const isA = c === 2 + daysInMonth + 1;
+                const isI = c === 2 + daysInMonth + 2;
+                const isP = c === 2 + daysInMonth + 3;
                 cell.font = { bold: true, size: 8.5, color: { argb: 'FFFFFFFF' } };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C1C' } };
+                cell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: isA ? 'FF047857' : (isI ? 'FFB91C1C' : (isP ? 'FF0284C7' : 'FF0B1F3F')) }
+                };
                 cell.alignment = { horizontal: c === 2 ? 'left' : 'center', vertical: 'middle' };
                 cell.border = thinBorder;
-            });
-
-            const startRow = 9;
-            activeStudents.forEach((s, idx) => {
+            }
+            const startRow = 8;
+            const firstDayColLet = sheet.getColumn(3).letter;
+            const lastDayColLet = sheet.getColumn(2 + daysInMonth).letter;
+            const colALet = sheet.getColumn(2 + daysInMonth + 1).letter;
+            const colILet = sheet.getColumn(2 + daysInMonth + 2).letter;
+            const colPLet = sheet.getColumn(2 + daysInMonth + 3).letter;
+            cls.students.forEach((s, idx) => {
                 const rNum = startRow + idx;
                 const row = sheet.getRow(rNum);
-                row.height = 17;
-
-                row.getCell(1).value = String(s.id).padStart(2, '0');
-                row.getCell(2).value = s.name;
-
+                row.height = 18;
+                const isActive = s.active !== false;
+                row.getCell(1).value = Number(s.id) || s.id;
+                row.getCell(2).value = s.name.toUpperCase();
                 for (let d = 1; d <= daysInMonth; d++) {
-                    const dateKey = `${ym}-${String(d).padStart(2, '0')}`;
-                    const rec = classAttendance[dateKey]?.[s.id];
-                    const mark = rec ? getAttendanceMarkLetter(rec.status) : '';
-                    const dCell = row.getCell(dayColStart + (d - 1));
-                    dCell.value = mark;
-                    let textArgb = 'FF0F172A';
-                    if (mark === 'A') textArgb = 'FF047857';
-                    else if (mark === 'I') textArgb = 'FFB91C1C';
-                    else if (mark === 'P') textArgb = 'FFB45309';
-                    dCell.font = { bold: Boolean(mark), size: 8, color: { argb: textArgb } };
-                    dCell.alignment = { horizontal: 'center', vertical: 'middle' };
-                    dCell.border = thinBorder;
+                    const dayStr = `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`;
+                    const rec = classAttendance[dayStr]?.[s.id];
+                    let mark = '';
+                    if (isActive && rec) {
+                        if (rec.status === 'ASISTENTE') mark = 'A';
+                        else if (rec.status === 'INASISTENTE') mark = 'I';
+                        else if (rec.status === 'PERMISO') mark = 'P';
+                    }
+                    row.getCell(2 + d).value = mark;
                 }
-
-                row.getCell(colAIdxNum).value = { formula: `COUNTIF(${dayStartLetter}${rNum}:${dayEndLetter}${rNum},"A")` };
-                row.getCell(colIIndex).value = { formula: `COUNTIF(${dayStartLetter}${rNum}:${dayEndLetter}${rNum},"I")` };
-                row.getCell(colPIndex).value = { formula: `COUNTIF(${dayStartLetter}${rNum}:${dayEndLetter}${rNum},"P")` };
-
-                row.getCell(1).font = { size: 8, color: { argb: 'FF0F172A' } };
-                row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
-                row.getCell(1).border = thinBorder;
-
-                row.getCell(2).font = { size: 8, color: { argb: 'FF0F172A' } };
-                row.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
-                row.getCell(2).border = thinBorder;
-
-                row.getCell(colAIdxNum).font = { bold: true, size: 8, color: { argb: 'FF047857' } };
-                row.getCell(colIIndex).font = { bold: true, size: 8, color: { argb: 'FFB91C1C' } };
-                row.getCell(colPIndex).font = { bold: true, size: 8, color: { argb: 'FFB45309' } };
-                [colAIdxNum, colIIndex, colPIndex].forEach((c) => {
-                    row.getCell(c).alignment = { horizontal: 'center', vertical: 'middle' };
-                    row.getCell(c).border = thinBorder;
-                });
+                row.getCell(2 + daysInMonth + 1).value = { formula: `COUNTIF(${firstDayColLet}${rNum}:${lastDayColLet}${rNum},"A")` };
+                row.getCell(2 + daysInMonth + 2).value = { formula: `COUNTIF(${firstDayColLet}${rNum}:${lastDayColLet}${rNum},"I")` };
+                row.getCell(2 + daysInMonth + 3).value = { formula: `COUNTIF(${firstDayColLet}${rNum}:${lastDayColLet}${rNum},"P")` };
+                for (let c = 1; c <= totalCols; c++) {
+                    const cell = row.getCell(c);
+                    const val = cell.value;
+                    cell.alignment = { horizontal: c === 2 ? 'left' : 'center', vertical: 'middle' };
+                    cell.border = thinBorder;
+                    if (val === 'A' || c === 2 + daysInMonth + 1) {
+                        cell.font = { bold: true, size: 8.5, color: { argb: 'FF047857' } };
+                    } else if (val === 'I' || c === 2 + daysInMonth + 2) {
+                        cell.font = { bold: true, size: 8.5, color: { argb: 'FFB91C1C' } };
+                    } else if (val === 'P' || c === 2 + daysInMonth + 3) {
+                        cell.font = { bold: true, size: 8.5, color: { argb: 'FF0284C7' } };
+                    } else {
+                        cell.font = { bold: c === 1, size: 8.5, color: { argb: 'FF0F172A' } };
+                    }
+                }
             });
-
-            if (activeStudents.length > 0) {
-                const endRow = startRow + activeStudents.length - 1;
+            if (cls.students.length > 0) {
+                const endRow = startRow + cls.students.length - 1;
                 const totRowNum = endRow + 1;
                 const totRow = sheet.getRow(totRowNum);
-                totRow.height = 18;
-                sheet.mergeCells(totRowNum, 1, totRowNum, 2);
-                totRow.getCell(1).value = 'TOTALES DEL DÍA';
+                totRow.height = 20;
+                sheet.mergeCells(`A${totRowNum}:B${totRowNum}`);
+                totRow.getCell(1).value = 'TOTAL DIARIO / MENSUAL';
                 for (let d = 1; d <= daysInMonth; d++) {
-                    const colIdx = dayColStart + (d - 1);
-                    const colLet = sheet.getColumn(colIdx).letter;
-                    totRow.getCell(colIdx).value = { formula: `COUNTIF(${colLet}${startRow}:${colLet}${endRow},"A")` };
+                    const colLet = sheet.getColumn(2 + d).letter;
+                    totRow.getCell(2 + d).value = { formula: `COUNTIF(${colLet}${startRow}:${colLet}${endRow},"A")` };
                 }
-                totRow.getCell(colAIdxNum).value = { formula: `SUM(${colALetter}${startRow}:${colALetter}${endRow})` };
-                totRow.getCell(colIIndex).value = { formula: `SUM(${colILetter}${startRow}:${colILetter}${endRow})` };
-                totRow.getCell(colPIndex).value = { formula: `SUM(${colPLetter}${startRow}:${colPLetter}${endRow})` };
+                totRow.getCell(2 + daysInMonth + 1).value = { formula: `SUM(${colALet}${startRow}:${colALet}${endRow})` };
+                totRow.getCell(2 + daysInMonth + 2).value = { formula: `SUM(${colILet}${startRow}:${colILet}${endRow})` };
+                totRow.getCell(2 + daysInMonth + 3).value = { formula: `SUM(${colPLet}${startRow}:${colPLet}${endRow})` };
                 for (let c = 1; c <= totalCols; c++) {
                     const cell = totRow.getCell(c);
-                    cell.font = { bold: true, size: 8, color: { argb: 'FFFFFFFF' } };
+                    cell.font = { bold: true, size: 8.5, color: { argb: 'FFFFFFFF' } };
                     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
                     cell.alignment = { horizontal: c <= 2 ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
             }
-
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a');
             a.href = url;
-            a.download = `ASISTENCIA_${monthLabel}_${year}.xlsx`;
+            a.download = `Asistencia_${cls.grade}_${cls.section}_${ym}.xlsx`;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
-        function showToast(message, type = 'success') {
+        function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
-            toast.className = `toast-enter pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-white text-xs font-bold ${type === 'success' ? 'bg-navy-900 border-l-4 border-emerald-400' : 'bg-crimson-600'}`;
-            toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            const bg = type === 'success' ? 'bg-emerald-700' : (type === 'error' ? 'bg-crimson-600' : 'bg-navy-900');
+            toast.className = `toast-enter ${bg} text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 max-w-xs pointer-events-auto`;
+            toast.innerHTML = `<span>${message}</span>`;
             container.appendChild(toast);
-            lucide.createIcons();
             setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.25s'; setTimeout(() => toast.remove(), 250); }, 3200);
         }
         let deferredPwaPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPwaPrompt = e;
-            const btnInstall = document.getElementById('btnInstallApp');
-            if (btnInstall) {
-                btnInstall.classList.remove('hidden');
-                btnInstall.classList.add('inline-flex');
+            const btn = document.getElementById('btnInstallApp');
+            if (btn) {
+                btn.classList.remove('hidden');
+                btn.classList.add('inline-flex');
             }
         });
         window.triggerPwaInstall = async () => {
             if (!deferredPwaPrompt) return;
             deferredPwaPrompt.prompt();
-            await deferredPwaPrompt.userChoice.catch(() => {});
+            await deferredPwaPrompt.userChoice;
             deferredPwaPrompt = null;
-            const btnInstall = document.getElementById('btnInstallApp');
-            if (btnInstall) {
-                btnInstall.classList.add('hidden');
-                btnInstall.classList.remove('inline-flex');
+            const btn = document.getElementById('btnInstallApp');
+            if (btn) {
+                btn.classList.add('hidden');
+                btn.classList.remove('inline-flex');
             }
         };
         window.addEventListener('appinstalled', () => {
             deferredPwaPrompt = null;
-            const btnInstall = document.getElementById('btnInstallApp');
-            if (btnInstall) {
-                btnInstall.classList.add('hidden');
-                btnInstall.classList.remove('inline-flex');
+            const btn = document.getElementById('btnInstallApp');
+            if (btn) {
+                btn.classList.add('hidden');
+                btn.classList.remove('inline-flex');
             }
+            showToast('¡Aplicación instalada en tu dispositivo!', 'success');
         });
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
