@@ -4772,15 +4772,16 @@
             schedLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
             sheet.getRow(7).height = 34;
 
-            dayCols.forEach((dObj, idx) => {
+                        dayCols.forEach((dObj, idx) => {
                 const colIdx = firstDayCol + idx;
+                const isWeekend = dObj.dow === 0 || dObj.dow === 6;
                 const dayRecs = classAttendance[dObj.iso] || {};
                 const firstTime = Object.values(dayRecs).find(rec => rec && rec.time && rec.time !== '--:--')?.time || '';
                 const cell = sheet.getCell(7, colIdx);
                 cell.value = firstTime;
                 cell.font = { name: 'Calibri', size: 8, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFE2EFDA' : 'FFD9E1F2' } };
             });
 
             sheet.getCell(7, colA).value = 'A';
@@ -4797,13 +4798,35 @@
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
             });
 
-            dayCols.forEach((dObj, idx) => {
-                const cell = sheet.getCell(8, firstDayCol + idx);
-                cell.value = dObj.day;
-                cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
-                cell.alignment = { horizontal: 'center', vertical: 'middle' };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
-            });
+                                        dayCols.forEach((dObj, dIdx) => {
+                    const colIdx = firstDayCol + dIdx;
+                    const isWeekend = dObj.dow === 0 || dObj.dow === 6;
+                    const cell = row.getCell(colIdx);
+                    const rec = classAttendance[dObj.iso]?.[s.id];
+                    let mark = '';
+                    let markColor = 'FF000000';
+                    let markBg = isWeekend ? 'FFE2EFDA' : null;
+                    if (rec) {
+                        if (rec.status === 'ASISTENTE') {
+                            mark = 'A';
+                            markColor = 'FF1E6B3A';
+                            markBg = 'FFD9F2E2';
+                        } else if (rec.status === 'PERMISO') {
+                            mark = 'P';
+                            markColor = 'FF8C6200';
+                            markBg = 'FFFDEBC8';
+                        } else {
+                            mark = 'I';
+                            markColor = 'FF9E1B32';
+                            markBg = 'FFFCE2E2';
+                        }
+                    }
+                    cell.value = mark;
+                    cell.font = { name: 'Calibri', bold: true, size: 9, color: { argb: markColor } };
+                    if (markBg) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: markBg } };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.border = thinBorder;
+                });
 
             sheet.getCell(8, colA).value = 'TOT';
             sheet.getCell(8, colI).value = 'TOT';
