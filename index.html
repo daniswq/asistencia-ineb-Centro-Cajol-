@@ -1084,16 +1084,105 @@
             return { width: Math.max(12, w), height: Math.max(12, h) };
         }
 
-        function addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, maxHeight = 96, stretchDown = false) {
-            if (!headerAsset) return;
-            const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
-            const totalPx = Math.max(120, Math.round(colWidths.reduce((sum, w) => sum + ((w || 8) * 7.2), 0)));
+        async function addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, maxHeight = 96, stretchDown = false) {
+            const endColIdx = Math.max(2, colWidths.length);
             const rowH = 22;
-            const drawH = stretchDown
-                ? (rowH * 4)
-                : fitImageSizeProportional(headerAsset.dims.width, headerAsset.dims.height, totalPx, maxHeight).height;
-            sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: totalPx, height: drawH } });
+            const totalHeightPx = rowH * 4;
+            const totalWidthPx = Math.max(480, Math.round(colWidths.reduce((sum, w) => sum + ((w || 8) * 7.5), 0)));
+
             for (let r = 1; r <= 4; r++) sheet.getRow(r).height = rowH;
+
+            if (headerAsset) {
+                const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
+                sheet.addImage(imageId, {
+                    tl: { col: 0, row: 0 },
+                    br: { col: endColIdx, row: 4 },
+                    editAs: 'oneCell'
+                });
+                return;
+            }
+
+            const logoSrc = (document.querySelector('header img[src*="logoineb"]') || document.querySelector('#authScreen img[src*="logoineb"]'))?.getAttribute('src') || 'logoineb.png';
+            const loadedImg = await new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = logoSrc;
+            });
+            if (!loadedImg) return;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = totalWidthPx;
+            canvas.height = Math.max(88, totalHeightPx);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const h = canvas.height;
+            const w = canvas.width;
+
+            ctx.fillStyle = '#081B38';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.fillStyle = '#9E1B32';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(w * 0.34, 0);
+            ctx.lineTo(w * 0.25, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#C89D28';
+            ctx.beginPath();
+            ctx.moveTo(w * 0.34, 0);
+            ctx.lineTo(w * 0.355, 0);
+            ctx.lineTo(w * 0.265, h);
+            ctx.lineTo(w * 0.25, h);
+            ctx.closePath();
+            ctx.fill();
+
+            const badgeRadius = Math.min(h * 0.38, w * 0.055);
+            const badgeCx = w * 0.145;
+            const badgeCy = h * 0.5;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(badgeCx, badgeCy, badgeRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.lineWidth = Math.max(2.5, h * 0.03);
+            ctx.strokeStyle = '#EAB308';
+            ctx.stroke();
+
+            const innerPad = badgeRadius * 0.22;
+            const imgSize = (badgeRadius - innerPad) * 1.75;
+            ctx.drawImage(loadedImg, badgeCx - imgSize / 2, badgeCy - imgSize / 2, imgSize, imgSize);
+            ctx.restore();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#FFFFFF';
+
+            const titleSize = Math.max(15, Math.min(34, Math.round(h * 0.25)));
+            ctx.font = `700 ${titleSize}px Calibri, Arial, sans-serif`;
+            ctx.fillText('Instituto Nacional de Educación Básica', w * 0.61, h * 0.34);
+
+            const subSize = Math.max(20, Math.min(44, Math.round(h * 0.34)));
+            ctx.font = `800 ${subSize}px Calibri, Arial, sans-serif`;
+            ctx.fillText('INEB', w * 0.61, h * 0.68);
+
+            const base64Png = canvas.toDataURL('image/png').split(',')[1];
+            const imageId = workbook.addImage({
+                base64: base64Png,
+                extension: 'png'
+            });
+
+            sheet.addImage(imageId, {
+                tl: { col: 0, row: 0 },
+                br: { col: endColIdx, row: 4 },
+                editAs: 'oneCell'
+            });
         }
 
         function updateAdminBackupVisibility(user) {
@@ -4594,16 +4683,7 @@
             const monthLabelUpper = monthNames[monthIdx] || 'MES';
             const classAttendance = getClassAttendance(cls.id);
             const activeStudents = cls.students.filter(s => s.active !== false);
-            const dateSet = new Set();
-            Object.keys(classAttendance).forEach((dKey) => {
-                if (dKey.startsWith(selectedYM + '-')) {
-                    const dayObj = classAttendance[dKey];
-                    if (dayObj && typeof dayObj === 'object' && Object.keys(dayObj).length > 0) {
-                        dateSet.add(dKey);
-                    }
-                }
-            });
-            const recordedDates = Array.from(dateSet).sort();
+
             const totalDaysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
             const weekdayDates = [];
             for (let day = 1; day <= totalDaysInMonth; day++) {
@@ -4619,8 +4699,11 @@
                 const iso = `${yearStr}-${monthStr}-${String(day).padStart(2, '0')}`;
                 return { iso, day, dow: new Date(yearNum, monthIdx, day).getDay() };
             });
+
             const workbook = new ExcelJS.Workbook();
-            const sheet = workbook.addWorksheet(`Asistencia_${monthLabelUpper}`);
+            const sheet = workbook.addWorksheet(`Asistencia_${monthLabelUpper}`, {
+                views: [{ showGridLines: true }]
+            });
             sheet.pageSetup = {
                 orientation: 'landscape',
                 paperSize: 1,
@@ -4629,187 +4712,224 @@
                 fitToHeight: 1,
                 margins: { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0.1, footer: 0.1 }
             };
+
             const firstDayCol = 4;
             const lastDayCol = 3 + dayCols.length;
             const colA = lastDayCol + 1;
             const colI = lastDayCol + 2;
             const colP = lastDayCol + 3;
-            const colWidths = [5.5, 11, 28];
-            for (let i = 0; i < dayCols.length; i++) colWidths.push(3.8);
+
+            const colWidths = [8, 12, 34];
+            for (let i = 0; i < dayCols.length; i++) colWidths.push(4.3);
             colWidths.push(5.2, 5.2, 5.2);
             sheet.columns = colWidths.map(w => ({ width: w }));
+
             const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
-            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 92, true);
+            await addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 92, true);
+
             const thinBorder = {
-                top: { style: 'thin', color: { argb: 'FF334155' } },
-                left: { style: 'thin', color: { argb: 'FF334155' } },
-                bottom: { style: 'thin', color: { argb: 'FF334155' } },
-                right: { style: 'thin', color: { argb: 'FF334155' } }
+                top: { style: 'thin', color: { argb: 'FF000000' } },
+                left: { style: 'thin', color: { argb: 'FF000000' } },
+                bottom: { style: 'thin', color: { argb: 'FF000000' } },
+                right: { style: 'thin', color: { argb: 'FF000000' } }
             };
+
             const guideUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
             const gradeUpper = String(cls.grade || '').toUpperCase();
             const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
             const lastColLetter = sheet.getColumn(colP).letter;
-            sheet.mergeCells(`A5:C5`);
-            sheet.getCell('A5').value = `CONTROL DE ASISTENCIA — ${monthLabelUpper} ${yearStr}`;
-            sheet.mergeCells(`D5:${lastColLetter}5`);
-            sheet.getCell('D5').value = `GRADO: ${gradeUpper}   |   SECCIÓN: "${sectionClean}"`;
-            sheet.getRow(5).height = 20;
-            sheet.mergeCells(`A6:C6`);
-            sheet.getCell('A6').value = `DOCENTE GUÍA: ${guideUpper}`;
+
+            sheet.mergeCells(`A5:${lastColLetter}5`);
+            const titleCell = sheet.getCell('A5');
+            titleCell.value = `CONTROL DE ASISTENCIA — ${monthLabelUpper} ${yearStr}`;
+            titleCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+            titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
+            sheet.getRow(5).height = 22;
+            for (let c = 1; c <= colP; c++) sheet.getCell(5, c).border = thinBorder;
+
+            sheet.mergeCells('A6:C6');
+            const guideCell = sheet.getCell('A6');
+            guideCell.value = `DOCENTE GUÍA: ${guideUpper}`;
+            guideCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
+            guideCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+            guideCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
+
             sheet.mergeCells(`D6:${lastColLetter}6`);
-            sheet.getCell('D6').value = `DÍAS REGISTRADOS EN EL MES: ${recordedDates.length}`;
+            const gradeCell = sheet.getCell('D6');
+            gradeCell.value = `GRADO: ${gradeUpper}  |  SECCIÓN: "${sectionClean}"`;
+            gradeCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
+            gradeCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            gradeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
             sheet.getRow(6).height = 20;
-            for (let r = 5; r <= 6; r++) {
-                for (let c = 1; c <= colP; c++) {
-                    const cell = sheet.getCell(r, c);
-                    cell.font = { bold: true, size: 8.5, color: { argb: 'FF0F172A' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-                    cell.alignment = { vertical: 'middle', horizontal: c <= 3 ? 'left' : 'center' };
-                    cell.border = thinBorder;
-                }
-            }
-            const dowShort = ['D', 'L', 'M', 'Mi', 'J', 'V', 'S'];
-            sheet.getCell('A7').value = 'CLAVE';
-            sheet.getCell('B7').value = 'CÓDIGO';
-            sheet.getCell('C7').value = 'NOMBRE DEL ESTUDIANTE';
+            for (let c = 1; c <= colP; c++) sheet.getCell(6, c).border = thinBorder;
+
+            sheet.mergeCells('A7:C7');
+            const schedLabelCell = sheet.getCell('A7');
+            schedLabelCell.value = 'HORARIO DE ASISTENCIA';
+            schedLabelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } };
+            schedLabelCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            schedLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
+            sheet.getRow(7).height = 34;
+
             dayCols.forEach((dObj, idx) => {
-                const cell = sheet.getCell(7, firstDayCol + idx);
-                cell.value = dowShort[dObj.dow] || '';
-                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                const colIdx = firstDayCol + idx;
+                const dayRecs = classAttendance[dObj.iso] || {};
+                const firstTime = Object.values(dayRecs).find(rec => rec && rec.time && rec.time !== '--:--')?.time || '';
+                const cell = sheet.getCell(7, colIdx);
+                cell.value = firstTime;
+                cell.font = { name: 'Calibri', size: 8, bold: true, color: { argb: 'FF000000' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
             });
+
             sheet.getCell(7, colA).value = 'A';
             sheet.getCell(7, colI).value = 'I';
             sheet.getCell(7, colP).value = 'P';
-            sheet.getRow(7).height = 18;
-            sheet.getCell('A8').value = '';
-            sheet.getCell('B8').value = '';
-            sheet.getCell('C8').value = monthLabelUpper;
+
+            sheet.getRow(8).height = 22;
+            const baseHeaders = ['CLAVE', 'CÓDIGO', 'NOMBRE DEL ESTUDIANTE'];
+            baseHeaders.forEach((hText, idx) => {
+                const cell = sheet.getCell(8, idx + 1);
+                cell.value = hText;
+                cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
+                cell.alignment = { horizontal: idx === 2 ? 'left' : 'center', vertical: 'middle', indent: idx === 2 ? 1 : 0 };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
+            });
+
             dayCols.forEach((dObj, idx) => {
                 const cell = sheet.getCell(8, firstDayCol + idx);
                 cell.value = dObj.day;
+                cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
             });
+
             sheet.getCell(8, colA).value = 'TOT';
             sheet.getCell(8, colI).value = 'TOT';
             sheet.getCell(8, colP).value = 'TOT';
-            sheet.getRow(8).height = 18;
+
             for (let r = 7; r <= 8; r++) {
                 for (let c = 1; c <= colP; c++) {
                     const cell = sheet.getCell(r, c);
                     const isA = c === colA;
                     const isI = c === colI;
                     const isP = c === colP;
-                    cell.font = {
-                        bold: true,
-                        size: 8,
-                        color: { argb: (isA || isI || isP) ? 'FFFFFFFF' : 'FF0F172A' }
-                    };
-                    cell.fill = {
-                        type: 'pattern',
-                        pattern: 'solid',
-                        fgColor: {
-                            argb: isA ? 'FF15803D' : (isI ? 'FF8C1D2F' : (isP ? 'FF0B1F3F' : 'FFCBD5E1'))
-                        }
-                    };
-                    cell.alignment = { horizontal: c === 3 ? 'left' : 'center', vertical: 'middle' };
+                    if (isA || isI || isP) {
+                        cell.font = { name: 'Calibri', size: r === 7 ? 10 : 8, bold: true, color: { argb: 'FFFFFFFF' } };
+                        cell.fill = {
+                            type: 'pattern',
+                            pattern: 'solid',
+                            fgColor: { argb: isA ? 'FF1E6B3A' : (isI ? 'FF7A1C1C' : 'FF0F2C59') }
+                        };
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    }
                     cell.border = thinBorder;
                 }
             }
+
             const firstDayColLet = sheet.getColumn(firstDayCol).letter;
             const lastDayColLet = sheet.getColumn(lastDayCol).letter;
             const startDataRow = 9;
+
             activeStudents.forEach((s, idx) => {
                 const rIdx = startDataRow + idx;
                 const row = sheet.getRow(rIdx);
-                row.height = 18;
+                row.height = 20;
                 row.getCell(1).value = Number(s.id) || s.id;
                 row.getCell(2).value = (s.studentCode || '—').toUpperCase();
                 row.getCell(3).value = String(s.name || '').toUpperCase();
+
                 dayCols.forEach((dObj, dIdx) => {
                     const colIdx = firstDayCol + dIdx;
                     const cell = row.getCell(colIdx);
                     const rec = classAttendance[dObj.iso]?.[s.id];
                     let mark = '';
-                    let markColor = 'FF0F172A';
+                    let markColor = 'FF000000';
                     let markBg = null;
                     if (rec) {
                         if (rec.status === 'ASISTENTE') {
                             mark = 'A';
-                            markColor = 'FF15803D';
-                            markBg = 'FFDCFCE7';
+                            markColor = 'FF1E6B3A';
+                            markBg = 'FFD9F2E2';
                         } else if (rec.status === 'PERMISO') {
                             mark = 'P';
-                            markColor = 'FFB45309';
-                            markBg = 'FFFEF3C7';
+                            markColor = 'FF8C6200';
+                            markBg = 'FFFDEBC8';
                         } else {
                             mark = 'I';
-                            markColor = 'FF8C1D2F';
-                            markBg = 'FFFEE2E2';
+                            markColor = 'FF9E1B32';
+                            markBg = 'FFFCE2E2';
                         }
                     }
                     cell.value = mark;
-                    cell.font = { bold: true, size: 8, color: { argb: markColor } };
+                    cell.font = { name: 'Calibri', bold: true, size: 9, color: { argb: markColor } };
                     if (markBg) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: markBg } };
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 });
+
                 row.getCell(colA).value = { formula: `COUNTIF(${firstDayColLet}${rIdx}:${lastDayColLet}${rIdx},"A")` };
                 row.getCell(colI).value = { formula: `COUNTIF(${firstDayColLet}${rIdx}:${lastDayColLet}${rIdx},"I")` };
                 row.getCell(colP).value = { formula: `COUNTIF(${firstDayColLet}${rIdx}:${lastDayColLet}${rIdx},"P")` };
+
                 [
-                    { idx: 1, align: 'center', bold: true, bg: null, color: 'FF0F172A' },
-                    { idx: 2, align: 'center', bold: false, bg: null, color: 'FF334155' },
-                    { idx: 3, align: 'left', bold: true, bg: null, color: 'FF0F172A' },
-                    { idx: colA, align: 'center', bold: true, bg: 'FFDCFCE7', color: 'FF15803D' },
-                    { idx: colI, align: 'center', bold: true, bg: 'FFFEE2E2', color: 'FF8C1D2F' },
-                    { idx: colP, align: 'center', bold: true, bg: 'FFFEF3C7', color: 'FFB45309' }
+                    { idx: 1, align: 'center', bold: true, bg: null, color: 'FF000000', indent: 0 },
+                    { idx: 2, align: 'center', bold: false, bg: null, color: 'FF000000', indent: 0 },
+                    { idx: 3, align: 'left', bold: false, bg: null, color: 'FF000000', indent: 1 },
+                    { idx: colA, align: 'center', bold: true, bg: 'FFD9F2E2', color: 'FF1E6B3A', indent: 0 },
+                    { idx: colI, align: 'center', bold: true, bg: 'FFFCE2E2', color: 'FF9E1B32', indent: 0 },
+                    { idx: colP, align: 'center', bold: true, bg: 'FFFDEBC8', color: 'FF8C6200', indent: 0 }
                 ].forEach(cfg => {
                     const c = row.getCell(cfg.idx);
-                    c.font = { bold: cfg.bold, size: 8.5, color: { argb: cfg.color } };
+                    c.font = { name: 'Calibri', bold: cfg.bold, size: 9, color: { argb: cfg.color } };
                     if (cfg.bg) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cfg.bg } };
-                    c.alignment = { horizontal: cfg.align, vertical: 'middle' };
+                    c.alignment = { horizontal: cfg.align, vertical: 'middle', indent: cfg.indent };
                     c.border = thinBorder;
                 });
             });
-            const endDataRow = startDataRow + activeStudents.length - 1;
-            if (activeStudents.length > 0) {
-                const sumRowNum = endDataRow + 1;
-                const sumRow = sheet.getRow(sumRowNum);
-                sumRow.height = 19;
-                sheet.mergeCells(`A${sumRowNum}:C${sumRowNum}`);
-                sumRow.getCell(1).value = 'TOTAL ASISTENTES POR DÍA';
-                dayCols.forEach((_, dIdx) => {
-                    const colIdx = firstDayCol + dIdx;
-                    const colLet = sheet.getColumn(colIdx).letter;
-                    sumRow.getCell(colIdx).value = { formula: `COUNTIF(${colLet}${startDataRow}:${colLet}${endDataRow},"A")` };
-                });
-                sumRow.getCell(colA).value = { formula: `SUM(${sheet.getColumn(colA).letter}${startDataRow}:${sheet.getColumn(colA).letter}${endDataRow})` };
-                sumRow.getCell(colI).value = { formula: `SUM(${sheet.getColumn(colI).letter}${startDataRow}:${sheet.getColumn(colI).letter}${endDataRow})` };
-                sumRow.getCell(colP).value = { formula: `SUM(${sheet.getColumn(colP).letter}${startDataRow}:${sheet.getColumn(colP).letter}${endDataRow})` };
-                for (let c = 1; c <= colP; c++) {
-                    const cell = sumRow.getCell(c);
-                    cell.font = { bold: true, size: 8, color: { argb: 'FFFFFFFF' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
-                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                }
-            }
-            const sigRow = (activeStudents.length > 0 ? endDataRow + 4 : startDataRow + 3);
-            sheet.mergeCells(`B${sigRow}:C${sigRow}`);
-            sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
-            sheet.getCell(`B${sigRow}`).font = { bold: true, size: 8.5 };
-            sheet.getCell(`B${sigRow}`).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`B${sigRow + 1}:C${sigRow + 1}`);
-            sheet.getCell(`B${sigRow + 1}`).value = `DOCENTE GUÍA: ${guideUpper}`;
-            sheet.getCell(`B${sigRow + 1}`).font = { bold: true, size: 8.5 };
-            sheet.getCell(`B${sigRow + 1}`).alignment = { horizontal: 'center' };
+
+            const endDataRow = activeStudents.length > 0 ? (startDataRow + activeStudents.length - 1) : (startDataRow - 1);
+            const sigLineRow = endDataRow + 4;
+            const sigTitleRow = sigLineRow + 1;
+
+            sheet.mergeCells(`B${sigLineRow}:G${sigLineRow}`);
+            const leftLineCell = sheet.getCell(`B${sigLineRow}`);
+            leftLineCell.value = 'F. _______________________________';
+            leftLineCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } };
+            leftLineCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+            sheet.mergeCells(`B${sigTitleRow}:G${sigTitleRow}`);
+            const leftTitleCell = sheet.getCell(`B${sigTitleRow}`);
+            leftTitleCell.value = `DOCENTE GUÍA: ${guideUpper}`;
+            leftTitleCell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF000000' } };
+            leftTitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+            const rightStartCol = Math.max(9, colP - 10);
+            const rightStartLetter = sheet.getColumn(rightStartCol).letter;
+
+            sheet.mergeCells(`${rightStartLetter}${sigLineRow}:${lastColLetter}${sigLineRow}`);
+            const rightLineCell = sheet.getCell(`${rightStartLetter}${sigLineRow}`);
+            rightLineCell.value = 'F. ____________________________________';
+            rightLineCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } };
+            rightLineCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+            sheet.mergeCells(`${rightStartLetter}${sigTitleRow}:${lastColLetter}${sigTitleRow}`);
+            const rightTitleCell = sheet.getCell(`${rightStartLetter}${sigTitleRow}`);
+            rightTitleCell.value = 'Comision de Evaluación';
+            rightTitleCell.font = { name: 'Calibri', size: 10, bold: false, color: { argb: 'FF000000' } };
+            rightTitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
             const outBuffer = await workbook.xlsx.writeBuffer();
+            const safeGrade = gradeUpper.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
+            const safeSection = sectionClean.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
+            const fileName = `Asistencia_${safeGrade}_Sección_${safeSection}_${monthLabelUpper}_${yearStr}.xlsx`;
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a');
             a.href = url;
-            a.download = `Asistencia_${cls.grade}_${cls.section}_${monthLabelUpper}_${yearStr}.xlsx`;
+            a.download = fileName;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+            showToast(`Excel ${fileName} descargado.`, 'success');
         };
 
         window.switchTab = (tabName) => {
