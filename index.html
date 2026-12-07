@@ -966,7 +966,8 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
         const ADMIN_UID = 'rT0NToC3vnQ6MvuAT0HMdip3sd13';
-        const MODEL_URL = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+        const MODEL_URL_FALLBACK = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
 
         let currentUser = null;
         let catalogClasses = [];
@@ -1084,19 +1085,19 @@
             return { width: Math.max(12, w), height: Math.max(12, h) };
         }
 
-        async function addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, maxHeight = 96, stretchDown = false) {
+        async function addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, maxHeight = 96, stretchDown = false, bannerRows = 4) {
             const endColIdx = Math.max(2, colWidths.length);
             const rowH = 22;
-            const totalHeightPx = rowH * 4;
+            const totalHeightPx = rowH * bannerRows;
             const totalWidthPx = Math.max(480, Math.round(colWidths.reduce((sum, w) => sum + ((w || 8) * 7.5), 0)));
 
-            for (let r = 1; r <= 4; r++) sheet.getRow(r).height = rowH;
+            for (let r = 1; r <= bannerRows; r++) sheet.getRow(r).height = rowH;
 
             if (headerAsset) {
                 const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
                 sheet.addImage(imageId, {
                     tl: { col: 0, row: 0 },
-                    br: { col: endColIdx, row: 4 },
+                    br: { col: endColIdx, row: bannerRows },
                     editAs: 'oneCell'
                 });
                 return;
@@ -1180,7 +1181,7 @@
 
             sheet.addImage(imageId, {
                 tl: { col: 0, row: 0 },
-                br: { col: endColIdx, row: 4 },
+                br: { col: endColIdx, row: bannerRows },
                 editAs: 'oneCell'
             });
         }
@@ -2236,6 +2237,48 @@
             });
         };
 
+        window.handleGradeCellKeydown = (e, rowIdx, colIdx) => {
+            const key = e.key;
+            if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(key)) return;
+            e.preventDefault();
+            let dRow = 0;
+            let dCol = 0;
+            if (key === 'ArrowUp') dRow = -1;
+            else if (key === 'ArrowDown' || key === 'Enter') dRow = 1;
+            else if (key === 'ArrowLeft') dCol = -1;
+            else if (key === 'ArrowRight') dCol = 1;
+
+            const maxCols = 11; // 0..9 actividades, 10 evaluación final
+            let nextRow = rowIdx + dRow;
+            let nextCol = colIdx + dCol;
+
+            if (dCol !== 0) {
+                while (nextCol >= 0 && nextCol < maxCols) {
+                    const target = document.querySelector(`.grade-grid-input[data-grade-row="${nextRow}"][data-grade-col="${nextCol}"]:not(:disabled)`);
+                    if (target) {
+                        target.focus();
+                        target.select();
+                        return;
+                    }
+                    nextCol += dCol;
+                }
+            } else if (dRow !== 0) {
+                const allRows = Array.from(document.querySelectorAll(`.grade-grid-input[data-grade-col="${colIdx}"]:not(:disabled)`));
+                if (allRows.length === 0) return;
+                if (dRow > 0) {
+                    const nextEl = allRows.find(el => Number(el.dataset.gradeRow) > rowIdx);
+                    if (nextEl) { nextEl.focus(); nextEl.select(); }
+                } else {
+                    const prevEls = allRows.filter(el => Number(el.dataset.gradeRow) < rowIdx);
+                    if (prevEls.length > 0) {
+                        const prevEl = prevEls[prevEls.length - 1];
+                        prevEl.focus();
+                        prevEl.select();
+                    }
+                }
+            }
+        };
+
         window.selectGradeStudentRow = (studentId) => {
             selectedGradeStudentId = selectedGradeStudentId === studentId ? null : studentId;
             renderGradesUI();
@@ -2529,7 +2572,7 @@
                     </th>
                 </tr>
             `;
-            document.getElementById('gradesTableBody').innerHTML = cls.students.map((s) => {
+            document.getElementById('gradesTableBody').innerHTML = cls.students.map((s, rowIdx) => {
                 const isActive = s.active !== false;
                 const isSelected = selectedGradeStudentId === s.id;
                 const stScores = resolveStudentScoreEntry(unitObj, s) || { acts: [], exam: '' };
@@ -2542,9 +2585,12 @@
                     return `
                         <td class="p-1 text-center border-l border-slate-200">
                             <input type="number" min="0" max="${escapeAttr(act.max)}" step="1" value="${escapeAttr(val)}" ${disabledAttr}
+                                data-grade-row="${rowIdx}" data-grade-col="${idx}"
                                 onclick="event.stopPropagation()"
+                                onfocus="this.select()"
+                                onkeydown="handleGradeCellKeydown(event, ${rowIdx}, ${idx})"
                                 onchange="updateStudentActivityScore('${jsSid}', ${idx}, this.value)"
-                                class="w-11 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 disabled:bg-slate-100 disabled:text-slate-700">
+                                class="grade-grid-input w-11 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
                         </td>
                     `;
                 }).join('');
@@ -2558,9 +2604,12 @@
                         <td id="gradeZona_${domSid}" class="py-2 px-1.5 text-center font-extrabold text-navy-900 bg-slate-100/90 border-l border-slate-300">${zona}</td>
                         <td class="p-1 text-center border-l border-slate-200">
                             <input type="number" min="0" max="${examMax}" step="1" value="${escapeAttr(examVal)}" ${examDisabledAttr}
+                                data-grade-row="${rowIdx}" data-grade-col="10"
                                 onclick="event.stopPropagation()"
+                                onfocus="this.select()"
+                                onkeydown="handleGradeCellKeydown(event, ${rowIdx}, 10)"
                                 onchange="updateStudentExamScore('${jsSid}', this.value)"
-                                class="w-12 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 disabled:bg-slate-100 disabled:text-slate-700">
+                                class="grade-grid-input w-12 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
                         </td>
                         <td id="gradeTotal_${domSid}" class="py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}">${total}</td>
                     </tr>
@@ -2679,8 +2728,9 @@
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = thinBorder;
             }
+            const activeStudents = cls.students.filter(s => s.active !== false);
             const startDataRow = 9;
-            cls.students.forEach((s, index) => {
+            activeStudents.forEach((s, index) => {
                 const rIdx = startDataRow + index;
                 const { apellidos, nombres } = splitFullNameGuatemala(s.name);
                 const stScores = resolveStudentScoreEntry(unitObj, s) || { acts: [], exam: '' };
@@ -2713,8 +2763,8 @@
                     cell.border = thinBorder;
                 }
             });
-            if (cls.students.length > 0) {
-                const endDataRow = startDataRow + cls.students.length - 1;
+            if (activeStudents.length > 0) {
+                const endDataRow = startDataRow + activeStudents.length - 1;
                 const avgRowNum = endDataRow + 1;
                 const avgRow = sheet.getRow(avgRowNum);
                 avgRow.height = 20;
@@ -2732,7 +2782,7 @@
                     cell.border = thinBorder;
                 }
             }
-            const sigRow = startDataRow + cls.students.length + 4;
+            const sigRow = startDataRow + activeStudents.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
@@ -2946,9 +2996,10 @@
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = thinBorder;
             }
+            const activeStudents = cls.students.filter(s => s.active !== false);
             const startRow = 9;
             const lastAreaColLet = sheet.getColumn(3 + CNB_AREAS.length).letter;
-            cls.students.forEach((st, idx) => {
+            activeStudents.forEach((st, idx) => {
                 const rNum = startRow + idx;
                 const row = sheet.getRow(rNum);
                 row.height = 18;
@@ -2986,8 +3037,8 @@
                     cell.border = thinBorder;
                 }
             });
-            if (cls.students.length > 0) {
-                const endRow = startRow + cls.students.length - 1;
+            if (activeStudents.length > 0) {
+                const endRow = startRow + activeStudents.length - 1;
                 const avgRowNum = endRow + 1;
                 const avgRow = sheet.getRow(avgRowNum);
                 avgRow.height = 20;
@@ -3005,7 +3056,7 @@
                     cell.border = thinBorder;
                 }
             }
-            const sigRow = startRow + cls.students.length + 4;
+            const sigRow = startRow + activeStudents.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
@@ -3070,8 +3121,9 @@
                 bottom: { style: 'thin', color: { argb: 'FF64748B' } },
                 right: { style: 'thin', color: { argb: 'FF64748B' } }
             };
+            const activeStudents = cls.students.filter(s => s.active !== false);
             let currentRow = 1;
-            cls.students.forEach((st, idx) => {
+            activeStudents.forEach((st, idx) => {
                 if (headerAsset) {
                     const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
                     const fittedHdr = fitImageSizeProportional(headerAsset.dims.width, headerAsset.dims.height, cardFullPx, 50);
@@ -3195,12 +3247,12 @@
                     cell.border = thinBorder;
                 }
                 currentRow += 1;
-                const isEndOfThree = ((idx + 1) % 3 === 0) && ((idx + 1) < cls.students.length);
+                const isEndOfThree = ((idx + 1) % 3 === 0) && ((idx + 1) < activeStudents.length);
                 if (isEndOfThree) {
                     sheet.getRow(currentRow).height = 2;
                     sheet.getRow(currentRow).addPageBreak();
                     currentRow += 1;
-                } else if ((idx + 1) < cls.students.length) {
+                } else if ((idx + 1) < activeStudents.length) {
                     sheet.getRow(currentRow).height = 3.5;
                     currentRow += 1;
                 }
@@ -3698,6 +3750,10 @@
             receivedGradebooksByClass = (receivedByClass && typeof receivedByClass === 'object') ? receivedByClass : {};
             const sortedClasses = [...(classes || [])].sort((a, b) => `${a.grade} ${a.section}`.localeCompare(`${b.grade} ${b.section}`));
             catalogClasses = sortedClasses;
+            if (!activeClassId && currentUser) {
+                const myGuideClass = sortedClasses.find(c => c.guideUid === currentUser.uid);
+                if (myGuideClass) activeClassId = myGuideClass.id;
+            }
             renderClassSelector();
         }
 
@@ -4074,7 +4130,10 @@
             }
             document.getElementById('noClassesAlert').classList.add('hidden');
             document.getElementById('workspaceViews').classList.remove('hidden');
-            if (!activeClassId || !catalogClasses.some(c => c.id === activeClassId)) activeClassId = catalogClasses[0].id;
+            if (!activeClassId || !catalogClasses.some(c => c.id === activeClassId)) {
+                const myGuideClass = currentUser ? catalogClasses.find(c => c.guideUid === currentUser.uid) : null;
+                activeClassId = myGuideClass ? myGuideClass.id : catalogClasses[0].id;
+            }
             selector.innerHTML = catalogClasses.map(c => `<option value="${escapeAttr(c.id)}" ${c.id === activeClassId ? 'selected' : ''}>${escapeAttr(c.grade)} - ${escapeAttr(c.section)}</option>`).join('');
             renderAllUI();
         }
@@ -4138,12 +4197,32 @@
             const dot = document.getElementById('aiStatusDot');
             const text = document.getElementById('aiStatusText');
             try {
+                if (typeof faceapi === 'undefined') {
+                    throw new Error('Librería face-api no disponible');
+                }
                 text.textContent = 'Cargando IA...';
-                await Promise.all([
-                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-                    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-                ]);
+                if (faceapi.tf && faceapi.tf.setBackend) {
+                    try {
+                        await faceapi.tf.setBackend('webgl');
+                        await faceapi.tf.ready();
+                    } catch (_) {
+                        await faceapi.tf.setBackend('cpu');
+                        await faceapi.tf.ready();
+                    }
+                }
+                try {
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+                        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+                    ]);
+                } catch (_) {
+                    await Promise.all([
+                        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL_FALLBACK),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL_FALLBACK),
+                        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL_FALLBACK)
+                    ]);
+                }
                 modelsLoaded = true;
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
@@ -4151,6 +4230,7 @@
                 rebuildFaceMatcher();
                 updateCameraButtonState();
             } catch (err) {
+                console.error('Error cargando IA facial:', err);
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-crimson-600/20 text-red-200 border border-red-400/40';
                 dot.className = 'w-2 h-2 rounded-full bg-red-400';
                 text.textContent = 'Error IA';
@@ -4716,7 +4796,7 @@
             sheet.columns = colWidths.map(w => ({ width: w }));
 
             const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
-            await addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 92, true);
+            await addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 110, true, 5);
 
             const thinBorder = {
                 top: { style: 'thin', color: { argb: 'FF000000' } },
@@ -4730,59 +4810,59 @@
             const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
             const lastColLetter = sheet.getColumn(colP).letter;
 
-            sheet.mergeCells(`A5:${lastColLetter}5`);
-            const titleCell = sheet.getCell('A5');
+            sheet.mergeCells(`A6:${lastColLetter}6`);
+            const titleCell = sheet.getCell('A6');
             titleCell.value = `CONTROL DE ASISTENCIA — ${monthLabelUpper} ${yearStr}`;
             titleCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
             titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
             titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
-            sheet.getRow(5).height = 22;
-            for (let c = 1; c <= colP; c++) sheet.getCell(5, c).border = thinBorder;
+            sheet.getRow(6).height = 22;
+            for (let c = 1; c <= colP; c++) sheet.getCell(6, c).border = thinBorder;
 
-            sheet.mergeCells('A6:C6');
-            const guideCell = sheet.getCell('A6');
+            sheet.mergeCells('A7:C7');
+            const guideCell = sheet.getCell('A7');
             guideCell.value = `DOCENTE GUÍA: ${guideUpper}`;
             guideCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
             guideCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
             guideCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
 
-            sheet.mergeCells(`D6:${lastColLetter}6`);
-            const gradeCell = sheet.getCell('D6');
+            sheet.mergeCells(`D7:${lastColLetter}7`);
+            const gradeCell = sheet.getCell('D7');
             gradeCell.value = `GRADO: ${gradeUpper}  |  SECCIÓN: "${sectionClean}"`;
             gradeCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
             gradeCell.alignment = { horizontal: 'center', vertical: 'middle' };
             gradeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
-            sheet.getRow(6).height = 20;
-            for (let c = 1; c <= colP; c++) sheet.getCell(6, c).border = thinBorder;
+            sheet.getRow(7).height = 20;
+            for (let c = 1; c <= colP; c++) sheet.getCell(7, c).border = thinBorder;
 
-            sheet.mergeCells('A7:C7');
-            const schedLabelCell = sheet.getCell('A7');
+            sheet.mergeCells('A8:C8');
+            const schedLabelCell = sheet.getCell('A8');
             schedLabelCell.value = 'HORARIO DE ASISTENCIA';
             schedLabelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } };
             schedLabelCell.alignment = { horizontal: 'center', vertical: 'middle' };
             schedLabelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEBF3FA' } };
-            sheet.getRow(7).height = 34;
+            sheet.getRow(8).height = 34;
 
             dayCols.forEach((dObj, idx) => {
                 const colIdx = firstDayCol + idx;
                 const isWeekend = dObj.dow === 0 || dObj.dow === 6;
                 const dayRecs = classAttendance[dObj.iso] || {};
                 const firstTime = Object.values(dayRecs).find(rec => rec && rec.time && rec.time !== '--:--')?.time || '';
-                const cell = sheet.getCell(7, colIdx);
+                const cell = sheet.getCell(8, colIdx);
                 cell.value = firstTime;
                 cell.font = { name: 'Calibri', size: 8, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFE2EFDA' : 'FFD9E1F2' } };
             });
 
-            sheet.getCell(7, colA).value = 'A';
-            sheet.getCell(7, colI).value = 'I';
-            sheet.getCell(7, colP).value = 'P';
+            sheet.getCell(8, colA).value = 'A';
+            sheet.getCell(8, colI).value = 'I';
+            sheet.getCell(8, colP).value = 'P';
 
-            sheet.getRow(8).height = 22;
+            sheet.getRow(9).height = 22;
             const baseHeaders = ['CLAVE', 'CÓDIGO', 'NOMBRE DEL ESTUDIANTE'];
             baseHeaders.forEach((hText, idx) => {
-                const cell = sheet.getCell(8, idx + 1);
+                const cell = sheet.getCell(9, idx + 1);
                 cell.value = hText;
                 cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: idx === 2 ? 'left' : 'center', vertical: 'middle', indent: idx === 2 ? 1 : 0 };
@@ -4791,25 +4871,25 @@
 
             dayCols.forEach((dObj, idx) => {
                 const isWeekend = dObj.dow === 0 || dObj.dow === 6;
-                const cell = sheet.getCell(8, firstDayCol + idx);
+                const cell = sheet.getCell(9, firstDayCol + idx);
                 cell.value = dObj.day;
                 cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFE2EFDA' : 'FFD9E1F2' } };
             });
 
-            sheet.getCell(8, colA).value = 'TOT';
-            sheet.getCell(8, colI).value = 'TOT';
-            sheet.getCell(8, colP).value = 'TOT';
+            sheet.getCell(9, colA).value = 'TOT';
+            sheet.getCell(9, colI).value = 'TOT';
+            sheet.getCell(9, colP).value = 'TOT';
 
-            for (let r = 7; r <= 8; r++) {
+            for (let r = 8; r <= 9; r++) {
                 for (let c = 1; c <= colP; c++) {
                     const cell = sheet.getCell(r, c);
                     const isA = c === colA;
                     const isI = c === colI;
                     const isP = c === colP;
                     if (isA || isI || isP) {
-                        cell.font = { name: 'Calibri', size: r === 7 ? 10 : 8, bold: true, color: { argb: 'FFFFFFFF' } };
+                        cell.font = { name: 'Calibri', size: r === 8 ? 10 : 8, bold: true, color: { argb: 'FFFFFFFF' } };
                         cell.fill = {
                             type: 'pattern',
                             pattern: 'solid',
@@ -4823,7 +4903,7 @@
 
             const firstDayColLet = sheet.getColumn(firstDayCol).letter;
             const lastDayColLet = sheet.getColumn(lastDayCol).letter;
-            const startDataRow = 9;
+            const startDataRow = 10;
 
             activeStudents.forEach((s, idx) => {
                 const rIdx = startDataRow + idx;
@@ -4975,9 +5055,10 @@
                     const safeCode = escapeAttr(s.studentCode || '');
                     const safeName = escapeAttr(s.name || '');
                     const safeId = escapeAttr(s.id || '');
+                    const openUpwards = idx >= cls.students.length - 2 && cls.students.length > 2;
                     return `
-                    <div class="relative flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isActive ? 'border-slate-200 bg-slate-50/70' : 'border-amber-200 bg-amber-50/60 opacity-75'}">
-                        <div onclick="openGuardianInfoModal('${jsId}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer group" title="Ver encargado, salud, llamar o enviar WhatsApp">
+                    <div class="relative flex items-center justify-between gap-2 p-2.5 rounded-xl border ${isActive ? 'border-slate-200 bg-slate-50/70' : 'border-amber-300 bg-amber-50/80'}">
+                        <div onclick="openGuardianInfoModal('${jsId}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer group ${isActive ? '' : 'opacity-75'}" title="Ver encargado, salud, llamar o enviar WhatsApp">
                             <img src="${safePhoto}" alt="${safeName}" class="w-11 h-11 rounded-xl object-cover border border-slate-300 shrink-0 group-hover:ring-2 group-hover:ring-navy-900 transition-all">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5">
@@ -4989,11 +5070,11 @@
                             </div>
                         </div>
                         ${isGuide ? `
-                        <div class="relative shrink-0">
-                            <button type="button" onclick="toggleStudentMenu('${jsId}', event)" class="p-2 rounded-lg text-slate-600 hover:text-navy-900 hover:bg-slate-200/70 transition-colors" title="Opciones del alumno">
+                        <div class="relative shrink-0 z-20">
+                            <button type="button" onclick="toggleStudentMenu('${jsId}', event)" class="p-2 rounded-lg text-slate-700 hover:text-navy-900 hover:bg-slate-200/80 transition-colors" title="Opciones del alumno">
                                 <i data-lucide="more-vertical" class="w-4 h-4"></i>
                             </button>
-                            <div id="studentMenu_${safeId}" class="student-action-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                            <div id="studentMenu_${safeId}" class="student-action-menu hidden absolute right-0 ${openUpwards ? 'bottom-full mb-1' : 'top-full mt-1'} w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 text-xs font-semibold">
                                 ${idx > 0 ? `<button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); moveStudentOrder('${jsId}', 'up')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2"><i data-lucide="arrow-up" class="w-3.5 h-3.5 text-slate-500"></i> Subir en lista</button>` : ''}
                                 ${idx < cls.students.length - 1 ? `<button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); moveStudentOrder('${jsId}', 'down')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2"><i data-lucide="arrow-down" class="w-3.5 h-3.5 text-slate-500"></i> Bajar en lista</button>` : ''}
                                 <button type="button" onclick="document.querySelectorAll('.student-action-menu').forEach(e=>e.classList.add('hidden')); openEditStudentModal('${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2"><i data-lucide="pencil" class="w-3.5 h-3.5 text-navy-800"></i> Editar alumno</button>
