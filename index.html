@@ -503,6 +503,7 @@
                                 </p>
                             </div>
                             <div id="receivedGradebooksList" class="space-y-1.5"></div>
+                            <div id="unitFoldersContainer" class="space-y-2 pt-2 border-t border-slate-200"></div>
                             <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
                                 <button type="button" onclick="exportConsolidatedGradesToExcel()" class="px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                     <i data-lucide="table-2" class="w-4 h-4 text-amber-300"></i>
@@ -611,10 +612,6 @@
                 <button type="button" onclick="closeGradesOptionsModal(); exportGradesToExcel();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
                     <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                     <span>Excel Cotejo</span>
-                </button>
-                <button type="button" onclick="closeGradesOptionsModal(); deleteCurrentCourseSheet();" class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-xs font-bold flex items-center gap-2.5 text-left">
-                    <i data-lucide="trash-2" class="w-4 h-4 text-crimson-600 shrink-0"></i>
-                    <span>Borrar Cuadro</span>
                 </button>
             </div>
         </div>
@@ -2560,6 +2557,7 @@
                     `;
                     }).join('');
             }
+            renderUnitFolders(cls, items, isGuide && showReceivedPanel);
             const isReadOnlyMode = Boolean(loadedReadOnlyItem);
             const showBottomTable = !hideTopAndTable && (isReadOnlyMode || hasCreatedCourseSheet(cls.id));
             const tableContainer = document.getElementById('gradesTableContainer');
@@ -3137,6 +3135,150 @@
             a.remove();
             URL.revokeObjectURL(url);
             showToast('Consolidado de notas generado en Excel.', 'success');
+        };
+
+        let unitFoldersByClass = {};
+        let unitFoldersState = {};
+        let unitFoldersLoading = {};
+        const unitFoldersOpen = {};
+
+        window.setUnitFolderOpen = (unit, isOpen) => { unitFoldersOpen[unit] = Boolean(isOpen); };
+
+        function emptyUnitFolders() {
+            const o = {};
+            UNIT_KEYS.forEach(u => { o[u] = []; });
+            return o;
+        }
+
+        async function loadUnitFolders(cls) {
+            try {
+                const snap = await getDoc(doc(db, "docentes", currentUser.uid));
+                const all = snap.exists() ? (snap.data().carpetasUnidadesByClass || {}) : {};
+                const raw = all[cls.id] || {};
+                const folders = emptyUnitFolders();
+                UNIT_KEYS.forEach(u => {
+                    if (Array.isArray(raw[u])) folders[u] = raw[u].map(String);
+                });
+                unitFoldersByClass[cls.id] = folders;
+                unitFoldersState[cls.id] = 'ok';
+            } catch (_) {
+                unitFoldersState[cls.id] = 'error';
+            }
+        }
+
+        async function saveUnitFolders(cls) {
+            try {
+                await setDoc(doc(db, "docentes", currentUser.uid), {
+                    carpetasUnidadesByClass: { [cls.id]: unitFoldersByClass[cls.id] }
+                }, { merge: true });
+                return true;
+            } catch (err) {
+                showToast('No se pudo guardar la carpeta: ' + (err.code || err.message), 'error');
+                return false;
+            }
+        }
+
+        function renderUnitFolders(cls, items, visible) {
+            const box = document.getElementById('unitFoldersContainer');
+            if (!box || !visible || !cls) return;
+            const state = unitFoldersState[cls.id];
+            if (state === 'error') {
+                box.innerHTML = '<p class="text-[11px] text-crimson-600">No se pudieron cargar las carpetas. Revisa tu conexión y vuelve a abrir Cuadro cursos.</p>';
+                return;
+            }
+            if (!state) {
+                box.innerHTML = '<p class="text-[11px] text-slate-500">Cargando carpetas...</p>';
+                if (!unitFoldersLoading[cls.id]) {
+                    unitFoldersLoading[cls.id] = true;
+                    loadUnitFolders(cls).finally(() => {
+                        unitFoldersLoading[cls.id] = false;
+                        renderUnitFolders(cls, getGuideOnlyReceivedList(cls), true);
+                    });
+                }
+                return;
+            }
+            const folders = unitFoldersByClass[cls.id];
+            box.innerHTML = `
+                <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
+                    <i data-lucide="folders" class="w-4 h-4 text-crimson-600"></i>
+                    Carpetas por Unidad
+                </p>
+            ` + UNIT_KEYS.map((unit, idx) => {
+                const ids = (folders[unit] || []).filter(id => items.some(it => it.id === id));
+                const available = items.filter(it => !ids.includes(it.id));
+                const jsUnit = escapeJsSingle(unit);
+                const rows = ids.length === 0
+                    ? '<p class="text-[11px] text-slate-500">Carpeta vacía.</p>'
+                    : ids.map(id => {
+                        const it = items.find(x => x.id === id);
+                        const jsId = escapeJsSingle(id);
+                        const color = getSubjectHeaderStyle(it.courseName).bg;
+                        return `
+                        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                            <div class="min-w-0 flex items-center gap-2 flex-1">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
+                                <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
+                                <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">Abrir</button>
+                                <button type="button" onclick="removeCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Quitar de la carpeta (no borra el cuadro)">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>`;
+                    }).join('');
+                const options = available.length === 0
+                    ? '<option value="">No hay más cuadros por agregar</option>'
+                    : '<option value="">Agregar cuadro...</option>' + available.map(it =>
+                        `<option value="${escapeAttr(it.id)}">${escapeAttr(it.courseName)} • ${escapeAttr(it.senderName)}</option>`
+                    ).join('');
+                return `
+                <details ${unitFoldersOpen[unit] ? 'open' : ''} ontoggle="setUnitFolderOpen('${jsUnit}', this.open)" class="bg-white border border-slate-200 rounded-xl">
+                    <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-navy-900 flex items-center gap-2">
+                        <i data-lucide="folder" class="w-4 h-4 text-amber-600"></i>
+                        <span>${escapeAttr(unit)}</span>
+                        <span class="text-[11px] font-extrabold bg-slate-200 px-2 py-0.5 rounded-full">${ids.length}</span>
+                    </summary>
+                    <div class="px-3 pb-3 space-y-1.5">
+                        ${rows}
+                        <div class="flex items-center gap-1.5 pt-1">
+                            <select id="unitFolderSelect_${idx}" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-semibold text-navy-900">${options}</select>
+                            <button type="button" onclick="addCuadroToUnitFolder('${jsUnit}', ${idx})" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Agregar</button>
+                        </div>
+                    </div>
+                </details>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        window.addCuadroToUnitFolder = async (unit, idx) => {
+            const cls = getActiveClass();
+            if (!cls || !isCurrentUserGuide(cls) || !unitFoldersByClass[cls.id]) return;
+            const id = document.getElementById(`unitFolderSelect_${idx}`)?.value || '';
+            if (!id) {
+                showToast('Selecciona un cuadro para agregar.', 'error');
+                return;
+            }
+            const folder = unitFoldersByClass[cls.id][unit];
+            if (!folder.includes(id)) folder.push(id);
+            unitFoldersOpen[unit] = true;
+            renderUnitFolders(cls, getGuideOnlyReceivedList(cls), true);
+            if (await saveUnitFolders(cls)) showToast(`Cuadro agregado a ${unit}.`, 'success');
+        };
+
+        window.removeCuadroFromUnitFolder = async (unit, id) => {
+            const cls = getActiveClass();
+            if (!cls || !isCurrentUserGuide(cls) || !unitFoldersByClass[cls.id]) return;
+            unitFoldersByClass[cls.id][unit] = unitFoldersByClass[cls.id][unit].filter(x => x !== id);
+            unitFoldersOpen[unit] = true;
+            renderUnitFolders(cls, getGuideOnlyReceivedList(cls), true);
+            if (await saveUnitFolders(cls)) showToast(`Cuadro quitado de ${unit}.`, 'success');
+        };
+
+        window.openCuadroFromUnitFolder = (unit, id) => {
+            activeGradeUnit = unit;
+            window.loadSentGradebookReadOnly(id);
         };
 
         window.exportReportCardsToExcel = async () => {
