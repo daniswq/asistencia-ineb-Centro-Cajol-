@@ -2180,13 +2180,15 @@
                         senderName,
                         readOnly: true,
                         updatedAt: new Date().toISOString(),
+                        ultimaUnidadEnviada: activeGradeUnit,
+                        unidadesEnviadas: { [activeGradeUnit]: new Date().toISOString() },
                         units: cleanUnits
                     },
                     { merge: true }
                 );
                 await loadReceivedGradebooksForClass(cls);
                 renderGradesUI();
-                showToast(`Cuadro "${courseTitle}" enviado al maestro guía en modo solo lectura.`, 'success');
+                showToast(`Cuadro "${courseTitle}" (${activeGradeUnit}) enviado al maestro guía en modo solo lectura.`, 'success');
             } catch (err) {
                 console.error('Error sendGradebookToGuide:', err);
                 showToast(`No se pudo enviar (${err.code || 'error'}): ${err.message}`, 'error');
@@ -2210,6 +2212,29 @@
             } catch (_) {
                 receivedGradebooksByClass[cls.id] = receivedGradebooksByClass[cls.id] || [];
             }
+        }
+
+        // Unidades a las que pertenece un cuadro recibido.
+        // Usa las unidades registradas al enviar; si el cuadro es antiguo, las deduce de las notas ingresadas.
+        function getSentUnitsOfItem(item) {
+            if (!item) return [];
+            const sent = item.unidadesEnviadas && typeof item.unidadesEnviadas === 'object'
+                ? Object.keys(item.unidadesEnviadas).map(normalizeUnitName)
+                : [];
+            if (sent.length > 0) return UNIT_KEYS.filter(u => sent.includes(u));
+            const units = item.units || {};
+            const withData = [];
+            Object.keys(units).forEach((k) => {
+                const scores = (units[k] && units[k].scores) || {};
+                const hasData = Object.values(scores).some((sc) => {
+                    if (!sc) return false;
+                    const acts = Array.isArray(sc.acts) ? sc.acts : [];
+                    return acts.some(v => v !== '' && v !== null && v !== undefined) ||
+                        (sc.exam !== '' && sc.exam !== null && sc.exam !== undefined);
+                });
+                if (hasData) withData.push(normalizeUnitName(k));
+            });
+            return UNIT_KEYS.filter(u => withData.includes(u));
         }
 
         function getGuideOnlyReceivedList(cls) {
@@ -2535,6 +2560,7 @@
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
                                 <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                                ${getSentUnitsOfItem(it).map(u => `<span class="hidden sm:inline text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded shrink-0">${escapeAttr(u.split(' ')[0])}</span>`).join('')}
                             </div>
                             <div class="relative shrink-0">
                                 <button type="button" onclick="toggleSentItemMenu('${jsId}', event)" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold inline-flex items-center gap-1">
@@ -3203,8 +3229,11 @@
                     <i data-lucide="folders" class="w-4 h-4 text-crimson-600"></i>
                     Carpetas por Unidad
                 </p>
+                <p class="text-[11px] text-slate-500">Los cuadros se agrupan automáticamente según la unidad en que el docente los envió. También puedes agregar otros manualmente.</p>
             ` + UNIT_KEYS.map((unit, idx) => {
-                const ids = (folders[unit] || []).filter(id => items.some(it => it.id === id));
+                const autoIds = items.filter(it => getSentUnitsOfItem(it).includes(unit)).map(it => it.id);
+                const manualIds = (folders[unit] || []).filter(id => items.some(it => it.id === id) && !autoIds.includes(id));
+                const ids = [...autoIds, ...manualIds];
                 const available = items.filter(it => !ids.includes(it.id));
                 const jsUnit = escapeJsSingle(unit);
                 const rows = ids.length === 0
@@ -3213,18 +3242,20 @@
                         const it = items.find(x => x.id === id);
                         const jsId = escapeJsSingle(id);
                         const color = getSubjectHeaderStyle(it.courseName).bg;
+                        const isAuto = autoIds.includes(id);
                         return `
                         <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                 <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
                                 <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                                ${isAuto ? '<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded shrink-0" title="El docente envió este cuadro en esta unidad">Recibido</span>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" onclick="openCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">Abrir</button>
-                                <button type="button" onclick="removeCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Quitar de la carpeta (no borra el cuadro)">
+                                ${isAuto ? '' : `<button type="button" onclick="removeCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Quitar de la carpeta (no borra el cuadro)">
                                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                                </button>
+                                </button>`}
                             </div>
                         </div>`;
                     }).join('');
