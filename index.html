@@ -496,14 +496,8 @@
                             </div>
                         </div>
                         <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
-                                    <i data-lucide="inbox" class="w-4 h-4 text-crimson-600"></i>
-                                    Cuadros Enviados por Docentes (Solo Guía)
-                                </p>
-                            </div>
-                            <div id="receivedGradebooksList" class="space-y-1.5"></div>
-                            <div id="unitFoldersContainer" class="space-y-2 pt-2 border-t border-slate-200"></div>
+                            <div id="receivedGradebooksList" class="hidden"></div>
+                            <div id="unitFoldersContainer" class="space-y-2"></div>
                             <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
                                 <button type="button" onclick="exportConsolidatedGradesToExcel()" class="px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                     <i data-lucide="table-2" class="w-4 h-4 text-amber-300"></i>
@@ -2221,9 +2215,8 @@
             const sent = item.unidadesEnviadas && typeof item.unidadesEnviadas === 'object'
                 ? Object.keys(item.unidadesEnviadas).map(normalizeUnitName)
                 : [];
-            if (sent.length > 0) return UNIT_KEYS.filter(u => sent.includes(u));
             const units = item.units || {};
-            const withData = [];
+            const withData = [...sent];
             Object.keys(units).forEach((k) => {
                 const scores = (units[k] && units[k].scores) || {};
                 const hasData = Object.values(scores).some((sc) => {
@@ -3164,6 +3157,32 @@
         };
 
         let unitFoldersByClass = {};
+        let seenCuadrosByClass = {};
+
+        function getUnitSentTimestamp(item, unit) {
+            const map = (item && item.unidadesEnviadas) || {};
+            const key = Object.keys(map).find(k => normalizeUnitName(k) === unit);
+            return key ? String(map[key] || '') : '';
+        }
+
+        function isCuadroNewInUnit(cls, item, unit) {
+            const sentTs = getUnitSentTimestamp(item, unit);
+            if (!sentTs) return false;
+            const seenTs = (((seenCuadrosByClass[cls.id] || {})[item.id]) || {})[unit] || '';
+            return seenTs < sentTs;
+        }
+
+        async function markCuadroSeen(cls, item, unit) {
+            const sentTs = getUnitSentTimestamp(item, unit);
+            if (!sentTs || !isCuadroNewInUnit(cls, item, unit)) return;
+            seenCuadrosByClass[cls.id] = seenCuadrosByClass[cls.id] || {};
+            seenCuadrosByClass[cls.id][item.id] = { ...(seenCuadrosByClass[cls.id][item.id] || {}), [unit]: sentTs };
+            try {
+                await setDoc(doc(db, "docentes", currentUser.uid), {
+                    cuadrosVistosByClass: { [cls.id]: { [item.id]: { [unit]: sentTs } } }
+                }, { merge: true });
+            } catch (_) {}
+        }
         let unitFoldersState = {};
         let unitFoldersLoading = {};
         const unitFoldersOpen = {};
@@ -3186,6 +3205,8 @@
                     if (Array.isArray(raw[u])) folders[u] = raw[u].map(String);
                 });
                 unitFoldersByClass[cls.id] = folders;
+                const allSeen = snap.exists() ? (snap.data().cuadrosVistosByClass || {}) : {};
+                seenCuadrosByClass[cls.id] = allSeen[cls.id] || {};
                 unitFoldersState[cls.id] = 'ok';
             } catch (_) {
                 unitFoldersState[cls.id] = 'error';
@@ -3234,6 +3255,7 @@
                 const autoIds = items.filter(it => getSentUnitsOfItem(it).includes(unit)).map(it => it.id);
                 const manualIds = (folders[unit] || []).filter(id => items.some(it => it.id === id) && !autoIds.includes(id));
                 const ids = [...autoIds, ...manualIds];
+                const newCount = ids.filter(id => isCuadroNewInUnit(cls, items.find(x => x.id === id), unit)).length;
                 const available = items.filter(it => !ids.includes(it.id));
                 const jsUnit = escapeJsSingle(unit);
                 const rows = ids.length === 0
@@ -3243,19 +3265,36 @@
                         const jsId = escapeJsSingle(id);
                         const color = getSubjectHeaderStyle(it.courseName).bg;
                         const isAuto = autoIds.includes(id);
+                        const isNew = isCuadroNewInUnit(cls, it, unit);
+                        const menuKey = escapeAttr(`${idx}_${id}`);
+                        const jsMenuKey = escapeJsSingle(`${idx}_${id}`);
+                        const closeMenus = "document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden'));";
                         return `
-                        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                        <div class="flex items-center justify-between gap-2 bg-white border ${isNew ? 'border-red-300 bg-red-50/40' : 'border-slate-200'} rounded-lg px-3 py-2 text-xs">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                 <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
                                 <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
-                                ${isAuto ? '<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded shrink-0" title="El docente envió este cuadro en esta unidad">Recibido</span>' : ''}
+                                ${isNew ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" onclick="openCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">Abrir</button>
-                                ${isAuto ? '' : `<button type="button" onclick="removeCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Quitar de la carpeta (no borra el cuadro)">
-                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                                </button>`}
+                                <div class="relative">
+                                    <button type="button" onclick="toggleSentItemMenu('${jsMenuKey}', event)" class="px-1.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-navy-900" title="Más acciones">
+                                        <i data-lucide="more-vertical" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <div id="sentItemMenu_${menuKey}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                        <button type="button" onclick="${closeMenus} downloadCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-700 flex items-center gap-2">
+                                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar
+                                        </button>
+                                        ${isAuto ? '' : `<button type="button" onclick="${closeMenus} removeCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                            <i data-lucide="x" class="w-3.5 h-3.5"></i> Quitar de carpeta
+                                        </button>`}
+                                        <button type="button" onclick="${closeMenus} deleteSentGradebookItem('${jsId}')" class="w-full px-3 py-2 text-left hover:bg-red-50 text-crimson-600 flex items-center gap-2">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>`;
                     }).join('');
@@ -3270,6 +3309,7 @@
                         <i data-lucide="folder" class="w-4 h-4 text-amber-600"></i>
                         <span>${escapeAttr(unit)}</span>
                         <span class="text-[11px] font-extrabold bg-slate-200 px-2 py-0.5 rounded-full">${ids.length}</span>
+                        ${newCount > 0 ? `<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded">${newCount} NUEVO${newCount > 1 ? 'S' : ''}</span>` : ''}
                     </summary>
                     <div class="px-3 pb-3 space-y-1.5">
                         ${rows}
@@ -3308,8 +3348,16 @@
         };
 
         window.openCuadroFromUnitFolder = (unit, id) => {
+            const cls = getActiveClass();
+            const item = cls ? getGuideOnlyReceivedList(cls).find(x => x.id === id) : null;
             activeGradeUnit = unit;
             window.loadSentGradebookReadOnly(id);
+            if (cls && item) markCuadroSeen(cls, item, unit);
+        };
+
+        window.downloadCuadroFromUnitFolder = (unit, id) => {
+            activeGradeUnit = unit;
+            window.downloadSentGradebookExcel(id);
         };
 
         window.exportReportCardsToExcel = async () => {
