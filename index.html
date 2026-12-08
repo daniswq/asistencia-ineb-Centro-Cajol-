@@ -499,10 +499,6 @@
                             <div id="receivedGradebooksList" class="hidden"></div>
                             <div id="unitFoldersContainer" class="space-y-2"></div>
                             <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
-                                <button type="button" onclick="exportConsolidatedGradesToExcel()" class="px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                    <i data-lucide="table-2" class="w-4 h-4 text-amber-300"></i>
-                                    <span>Generar Consolidado de Notas</span>
-                                </button>
                                 <button type="button" onclick="exportReportCardsToExcel()" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                     <i data-lucide="id-card" class="w-4 h-4"></i>
                                     <span>Tarjetas Calificación</span>
@@ -1044,6 +1040,7 @@
         let voiceLatestHeard = '';
 
         const UNIT_KEYS = ['Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad'];
+        const UNIT_ROMAN = { 'Primera Unidad': 'I', 'Segunda Unidad': 'II', 'Tercera Unidad': 'III', 'Cuarta Unidad': 'IV' };
         const DEFAULT_ACTIVITIES = [
             { name: 'Asistencia, participación y uniforme', max: 5 },
             { name: 'Carátula, separador y cuaderno forrado', max: 10 },
@@ -2550,21 +2547,15 @@
                         const isCurrent = !loadedReadOnlyItem && activeSheetId === item.key;
                         const jsKey = escapeJsSingle(item.key);
                         return `
-                        <div class="flex items-center justify-between gap-2 bg-white border ${isCurrent ? 'border-sky-400 bg-sky-50/40' : 'border-slate-200'} rounded-lg px-3 py-2 text-xs">
+                        <div ondblclick="selectCourseFromMyCourses('${jsKey}')" title="Doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
-                                <span class="font-bold text-navy-900 truncate">${escapeAttr(item.name)}</span>
-                                <span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded shrink-0" title="Última unidad con la que trabajaste">${escapeAttr(item.lastUnit)}</span>
-                                ${isCurrent ? '<span class="text-[10px] font-extrabold bg-sky-100 text-sky-900 px-2 py-0.5 rounded shrink-0">Activo</span>' : ''}
+                                <span class="font-bold text-navy-900 break-words min-w-0">${escapeAttr(item.name)}</span>
+                                <span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded shrink-0" title="Última unidad: ${escapeAttr(item.lastUnit)}">${UNIT_ROMAN[item.lastUnit] || 'I'}</span>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="selectCourseFromMyCourses('${jsKey}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
-                                    Abrir
-                                </button>
-                                <button type="button" onclick="deleteCourseFromMyCourses('${jsKey}')" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Borrar curso de Mis Cursos">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
+                            <button type="button" ondblclick="event.stopPropagation()" onclick="event.stopPropagation(); deleteCourseFromMyCourses('${jsKey}')" class="shrink-0 px-2 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Borrar curso de Mis Cursos">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
                         </div>
                         `;
                     }).join('');
@@ -2993,7 +2984,8 @@
             return foundKey ? courseSrc.units[foundKey] : null;
         }
 
-        window.exportConsolidatedGradesToExcel = async () => {
+        window.exportConsolidatedGradesToExcel = async (unitArg) => {
+            const targetUnit = unitArg ? normalizeUnitName(unitArg) : activeGradeUnit;
             const cls = getActiveClass();
             if (!cls) return;
             if (!isCurrentUserGuide(cls)) {
@@ -3001,13 +2993,16 @@
                 return;
             }
             await loadReceivedGradebooksForClass(cls).catch(() => {});
-            const receivedList = getGuideOnlyReceivedList(cls);
+            let receivedList = getGuideOnlyReceivedList(cls);
+            if (unitArg) receivedList = getUnitFolderItems(cls, receivedList, targetUnit);
             if (receivedList.length === 0) {
-                showToast('No hay cuadros en "Cuadro cursos" para generar el consolidado.', 'error');
+                showToast(unitArg
+                    ? `La carpeta ${targetUnit} no tiene cuadros para generar el consolidado.`
+                    : 'No hay cuadros en "Cuadro cursos" para generar el consolidado.', 'error');
                 return;
             }
             const workbook = new ExcelJS.Workbook();
-            const unitUpper = String(activeGradeUnit || 'PRIMERA UNIDAD').toUpperCase();
+            const unitUpper = String(targetUnit || 'PRIMERA UNIDAD').toUpperCase();
             const safeSheetName = `Consolidado_${unitUpper.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 31);
             const sheet = workbook.addWorksheet(safeSheetName);
             sheet.pageSetup = {
@@ -3118,7 +3113,7 @@
                 let hasAnyGrade = false;
                 CNB_AREAS.forEach((areaName, aIdx) => {
                     const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName);
-                    const targetUnitObj = matchingSrc ? getUnitObjByName(matchingSrc, activeGradeUnit) : null;
+                    const targetUnitObj = matchingSrc ? getUnitObjByName(matchingSrc, targetUnit) : null;
                     let scoreVal = '';
                     if (targetUnitObj && hasStudentScoreInUnit(targetUnitObj, st)) {
                         scoreVal = Number(computeStudentGradeTotals(targetUnitObj, st).total);
@@ -3263,6 +3258,12 @@
             }
         }
 
+        // Cuadros de una carpeta: los enviados/con notas en esa unidad + los agregados manualmente antes
+        function getUnitFolderItems(cls, items, unit) {
+            const manual = ((unitFoldersByClass[cls.id] || {})[unit]) || [];
+            return items.filter(it => getSentUnitsOfItem(it).includes(unit) || manual.includes(it.id));
+        }
+
         function renderUnitFolders(cls, items, visible) {
             const box = document.getElementById('unitFoldersContainer');
             if (!box || !visible || !cls) return;
@@ -3351,9 +3352,11 @@
                     </summary>
                     <div class="px-3 pb-3 space-y-1.5">
                         ${rows}
-                        <div class="flex items-center gap-1.5 pt-1">
-                            <select id="unitFolderSelect_${idx}" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-semibold text-navy-900">${options}</select>
-                            <button type="button" onclick="addCuadroToUnitFolder('${jsUnit}', ${idx})" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Agregar</button>
+                        <div class="flex justify-end pt-1">
+                            <button type="button" onclick="exportConsolidatedGradesToExcel('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold flex items-center gap-1.5">
+                                <i data-lucide="table-2" class="w-3.5 h-3.5 text-amber-300"></i>
+                                <span>Generar Consolidado (${escapeAttr(unit)})</span>
+                            </button>
                         </div>
                     </div>
                 </details>`;
