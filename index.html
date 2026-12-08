@@ -395,6 +395,7 @@
                         <div class="min-w-0">
                             <h2 class="font-bold text-navy-900 text-sm sm:text-base truncate">Reporte • <span id="reportClassTitle" class="text-crimson-600"></span></h2>
                             <p id="reportDateBadge" class="text-[11px] sm:text-xs text-slate-500 truncate"></p>
+                            <p id="noClassReasonBadge" class="hidden mt-1 inline-block text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1"></p>
                             <div class="mt-1.5 flex flex-wrap items-center gap-2">
                                 <label for="reportDateSelector" class="text-[11px] font-bold text-navy-900">Fecha:</label>
                                 <select id="reportDateSelector" onchange="handleReportDateChange()" class="px-2.5 py-1 rounded-lg bg-navy-900 text-white border border-brass-500 text-xs font-bold shadow-xs"></select>
@@ -402,6 +403,9 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <button type="button" onclick="resetTodayAttendance()" class="px-3 py-2 rounded-xl bg-navy-800 hover:bg-navy-900 text-white border border-brass-500/70 text-xs font-bold shadow-xs">Reiniciar Día</button>
+                            <button type="button" onclick="openNoClassReasonModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+                                <i data-lucide="calendar-x" class="w-4 h-4"></i> Sin clases / Motivo
+                            </button>
                             <select id="exportMonthSelector" class="px-2.5 py-2 rounded-xl bg-navy-900 text-white border border-brass-500 text-xs font-bold shadow-xs"></select>
                             <button type="button" onclick="exportToExcel()" class="px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                 <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Exportar Excel
@@ -860,6 +864,40 @@
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeNewClassModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
                 <button type="submit" class="px-4 py-2 rounded-xl bg-crimson-600 text-white text-xs font-bold">Guardar en Nube</button>
+            </div>
+        </form>
+    </div>
+    <div id="noClassReasonModal" onclick="if(event.target === this) closeNoClassReasonModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
+        <form onsubmit="saveNoClassReason(event)" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h3 class="font-bold text-navy-900 text-base">Motivo sin clases / sin asistencia</h3>
+                <button type="button" onclick="closeNoClassReasonModal()" class="p-1 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500">Fecha: <strong id="noClassReasonDate" class="text-navy-900"></strong></p>
+            <div>
+                <label class="block text-xs font-bold text-navy-900 mb-1">Motivo *</label>
+                <select id="noClassReasonSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                    <option value="">Selecciona un motivo…</option>
+                    <option value="Feriado / día festivo">Feriado / día festivo</option>
+                    <option value="Suspensión de clases">Suspensión de clases</option>
+                    <option value="Actividad institucional">Actividad institucional</option>
+                    <option value="Capacitación o reunión docente">Capacitación o reunión docente</option>
+                    <option value="Lluvia o emergencia">Lluvia o emergencia</option>
+                    <option value="Falta de energía o internet">Falta de energía o internet</option>
+                    <option value="No se pasó asistencia">No se pasó asistencia</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-navy-900 mb-1">Detalle (opcional)</label>
+                <input type="text" id="noClassReasonNote" maxlength="120" placeholder="Ej. Día del maestro" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 pt-2">
+                <button type="button" id="btnClearNoClassReason" onclick="clearNoClassReason()" class="hidden px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-crimson-600">Quitar motivo</button>
+                <button type="button" onclick="closeNoClassReasonModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-crimson-600 text-white text-xs font-bold">Guardar</button>
             </div>
         </form>
     </div>
@@ -2730,15 +2768,18 @@
             }
             const activeStudents = cls.students.filter(s => s.active !== false);
             const startDataRow = 9;
-            activeStudents.forEach((s, index) => {
+            const activeRowNums = [];
+            cls.students.forEach((s, index) => {
                 const rIdx = startDataRow + index;
+                const isRetired = s.active === false;
+                if (!isRetired) activeRowNums.push(rIdx);
                 const { apellidos, nombres } = splitFullNameGuatemala(s.name);
                 const stScores = resolveStudentScoreEntry(unitObj, s) || { acts: [], exam: '' };
                 const row = sheet.getRow(rIdx);
                 row.height = 18;
                 row.getCell(1).value = Number(s.id) || s.id;
                 row.getCell(2).value = apellidos.toUpperCase();
-                row.getCell(3).value = nombres.toUpperCase();
+                row.getCell(3).value = isRetired ? `${nombres.toUpperCase()} - RETIRADO` : nombres.toUpperCase();
                 for (let i = 0; i < 10; i++) {
                     const val = stScores.acts && stScores.acts[i] !== '' && stScores.acts[i] !== undefined && stScores.acts[i] !== null && !Number.isNaN(parseFloat(stScores.acts[i]))
                         ? parseFloat(stScores.acts[i]) : 0;
@@ -2762,9 +2803,10 @@
                     cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
+                if (isRetired) paintRetiredRow(row, 16, 3);
             });
             if (activeStudents.length > 0) {
-                const endDataRow = startDataRow + activeStudents.length - 1;
+                const endDataRow = startDataRow + cls.students.length - 1;
                 const avgRowNum = endDataRow + 1;
                 const avgRow = sheet.getRow(avgRowNum);
                 avgRow.height = 20;
@@ -2772,7 +2814,7 @@
                 avgRow.getCell(1).value = 'PROMEDIO GENERAL';
                 for (let c = 4; c <= 16; c++) {
                     const colLet = sheet.getColumn(c).letter;
-                    avgRow.getCell(c).value = { formula: `ROUND(AVERAGE(${colLet}${startDataRow}:${colLet}${endDataRow}),1)` };
+                    avgRow.getCell(c).value = { formula: `ROUND(AVERAGE(${buildActiveRangeRef(colLet, activeRowNums)}),1)` };
                 }
                 for (let c = 1; c <= 16; c++) {
                     const cell = avgRow.getCell(c);
@@ -2782,7 +2824,7 @@
                     cell.border = thinBorder;
                 }
             }
-            const sigRow = startDataRow + activeStudents.length + 4;
+            const sigRow = startDataRow + cls.students.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
@@ -2999,14 +3041,17 @@
             const activeStudents = cls.students.filter(s => s.active !== false);
             const startRow = 9;
             const lastAreaColLet = sheet.getColumn(3 + CNB_AREAS.length).letter;
-            activeStudents.forEach((st, idx) => {
+            const activeRowNums = [];
+            cls.students.forEach((st, idx) => {
                 const rNum = startRow + idx;
+                const isRetired = st.active === false;
+                if (!isRetired) activeRowNums.push(rNum);
                 const row = sheet.getRow(rNum);
                 row.height = 18;
                 const { apellidos, nombres } = splitFullNameGuatemala(st.name);
                 row.getCell(1).value = Number(st.id) || st.id;
                 row.getCell(2).value = apellidos.toUpperCase();
-                row.getCell(3).value = nombres.toUpperCase();
+                row.getCell(3).value = isRetired ? `${nombres.toUpperCase()} - RETIRADO` : nombres.toUpperCase();
                 let hasAnyGrade = false;
                 CNB_AREAS.forEach((areaName, aIdx) => {
                     const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName);
@@ -3036,9 +3081,10 @@
                     cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
+                if (isRetired) paintRetiredRow(row, totalCols, 3);
             });
             if (activeStudents.length > 0) {
-                const endRow = startRow + activeStudents.length - 1;
+                const endRow = startRow + cls.students.length - 1;
                 const avgRowNum = endRow + 1;
                 const avgRow = sheet.getRow(avgRowNum);
                 avgRow.height = 20;
@@ -3046,7 +3092,7 @@
                 avgRow.getCell(1).value = 'PROMEDIO GENERAL';
                 for (let c = 4; c <= totalCols; c++) {
                     const colLet = sheet.getColumn(c).letter;
-                    avgRow.getCell(c).value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${startRow}:${colLet}${endRow}),0),"")` };
+                    avgRow.getCell(c).value = { formula: `IFERROR(ROUND(AVERAGE(${buildActiveRangeRef(colLet, activeRowNums)}),0),"")` };
                 }
                 for (let c = 1; c <= totalCols; c++) {
                     const cell = avgRow.getCell(c);
@@ -3056,7 +3102,7 @@
                     cell.border = thinBorder;
                 }
             }
-            const sigRow = startRow + activeStudents.length + 4;
+            const sigRow = startRow + cls.students.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
             sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
@@ -3121,9 +3167,9 @@
                 bottom: { style: 'thin', color: { argb: 'FF64748B' } },
                 right: { style: 'thin', color: { argb: 'FF64748B' } }
             };
-            const activeStudents = cls.students.filter(s => s.active !== false);
+            const allStudents = cls.students;
             let currentRow = 1;
-            activeStudents.forEach((st, idx) => {
+            allStudents.forEach((st, idx) => {
                 if (headerAsset) {
                     const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
                     const fittedHdr = fitImageSizeProportional(headerAsset.dims.width, headerAsset.dims.height, cardFullPx, 50);
@@ -3144,7 +3190,7 @@
                 currentRow += 1;
                 const info1Row = currentRow;
                 sheet.mergeCells(`A${info1Row}:C${info1Row}`);
-                sheet.getCell(`A${info1Row}`).value = `Estudiante: ${String(st.name || '').toUpperCase()}`;
+                sheet.getCell(`A${info1Row}`).value = `Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`;
                 sheet.mergeCells(`D${info1Row}:E${info1Row}`);
                 sheet.getCell(`D${info1Row}`).value = `Clave: ${st.id}`;
                 sheet.mergeCells(`F${info1Row}:H${info1Row}`);
@@ -3163,7 +3209,7 @@
                     for (let c = 1; c <= 8; c++) {
                         const cell = sheet.getCell(r, c);
                         cell.font = { bold: true, size: 7.5, color: { argb: 'FF0A1E40' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.active === false ? RETIRED_FILL_ARGB : 'FFF1F5F9' } };
                         cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
                         cell.border = thinBorder;
                     }
@@ -3247,12 +3293,12 @@
                     cell.border = thinBorder;
                 }
                 currentRow += 1;
-                const isEndOfThree = ((idx + 1) % 3 === 0) && ((idx + 1) < activeStudents.length);
+                const isEndOfThree = ((idx + 1) % 3 === 0) && ((idx + 1) < allStudents.length);
                 if (isEndOfThree) {
                     sheet.getRow(currentRow).height = 2;
                     sheet.getRow(currentRow).addPageBreak();
                     currentRow += 1;
-                } else if ((idx + 1) < activeStudents.length) {
+                } else if ((idx + 1) < allStudents.length) {
                     sheet.getRow(currentRow).height = 3.5;
                     currentRow += 1;
                 }
@@ -4648,6 +4694,92 @@
             await saveStudentsOrderToCloud(cls);
         };
 
+        const RETIRED_FILL_ARGB = 'FFFFC7CE';
+        const NO_CLASS_KEY = '_sinClase';
+
+        function paintRetiredRow(row, totalCols, nameCol) {
+            for (let c = 1; c <= totalCols; c++) {
+                row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: RETIRED_FILL_ARGB } };
+            }
+            if (nameCol) {
+                const nameCell = row.getCell(nameCol);
+                nameCell.alignment = { ...(nameCell.alignment || {}), shrinkToFit: true };
+            }
+        }
+
+        function buildActiveRangeRef(colLet, rowNumbers) {
+            const parts = [];
+            let start = null;
+            let prev = null;
+            rowNumbers.forEach((n) => {
+                if (start === null) { start = n; prev = n; return; }
+                if (n === prev + 1) { prev = n; return; }
+                parts.push(start === prev ? `${colLet}${start}` : `${colLet}${start}:${colLet}${prev}`);
+                start = n; prev = n;
+            });
+            if (start !== null) parts.push(start === prev ? `${colLet}${start}` : `${colLet}${start}:${colLet}${prev}`);
+            return parts.join(',');
+        }
+
+        function getNoClassReasonText(rec) {
+            if (!rec || !rec.reason) return '';
+            return rec.note ? `${rec.reason} — ${rec.note}` : rec.reason;
+        }
+
+        window.openNoClassReasonModal = () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const targetDate = getSelectedReportDate();
+            const rec = (getClassAttendance(cls.id)[targetDate] || {})[NO_CLASS_KEY];
+            const sel = document.getElementById('noClassReasonSelect');
+            const note = document.getElementById('noClassReasonNote');
+            document.getElementById('noClassReasonDate').textContent = formatDateReadable(targetDate);
+            sel.value = '';
+            note.value = '';
+            if (rec && rec.reason) {
+                const hasOption = Array.from(sel.options).some(o => o.value === rec.reason);
+                sel.value = hasOption ? rec.reason : 'Otro';
+                note.value = rec.note || (hasOption ? '' : rec.reason);
+            }
+            document.getElementById('btnClearNoClassReason').classList.toggle('hidden', !(rec && rec.reason));
+            document.getElementById('noClassReasonModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeNoClassReasonModal = () => {
+            document.getElementById('noClassReasonModal').classList.add('hidden');
+        };
+
+        window.saveNoClassReason = async (e) => {
+            if (e) e.preventDefault();
+            const cls = getActiveClass();
+            if (!cls) return;
+            const reason = document.getElementById('noClassReasonSelect').value;
+            const note = document.getElementById('noClassReasonNote').value.trim();
+            if (!reason) {
+                showToast('Selecciona un motivo.', 'error');
+                return;
+            }
+            const targetDate = getSelectedReportDate();
+            const classAttendance = getClassAttendance(cls.id);
+            if (!classAttendance[targetDate]) classAttendance[targetDate] = {};
+            classAttendance[targetDate][NO_CLASS_KEY] = { reason, note };
+            closeNoClassReasonModal();
+            renderStatsAndReport();
+            if (await saveMyPrivateAttendanceToCloud()) showToast('Motivo guardado.', 'success');
+        };
+
+        window.clearNoClassReason = async () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            const targetDate = getSelectedReportDate();
+            const classAttendance = getClassAttendance(cls.id);
+            if (classAttendance[targetDate]) delete classAttendance[targetDate][NO_CLASS_KEY];
+            closeNoClassReasonModal();
+            renderStatsAndReport();
+            if (await saveMyPrivateAttendanceToCloud()) showToast('Motivo eliminado.', 'success');
+        };
+
         function getTodayStr() {
             const d = new Date();
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -4905,13 +5037,13 @@
             const lastDayColLet = sheet.getColumn(lastDayCol).letter;
             const startDataRow = 10;
 
-            activeStudents.forEach((s, idx) => {
+            cls.students.forEach((s, idx) => {
                 const rIdx = startDataRow + idx;
                 const row = sheet.getRow(rIdx);
                 row.height = 20;
                 row.getCell(1).value = Number(s.id) || s.id;
                 row.getCell(2).value = (s.studentCode || '—').toUpperCase();
-                row.getCell(3).value = String(s.name || '').toUpperCase();
+                row.getCell(3).value = String(s.name || '').toUpperCase() + (s.active === false ? ' - RETIRADO' : '');
 
                 dayCols.forEach((dObj, dIdx) => {
                     const colIdx = firstDayCol + dIdx;
@@ -4961,9 +5093,10 @@
                     c.alignment = { horizontal: cfg.align, vertical: 'middle', indent: cfg.indent };
                     c.border = thinBorder;
                 });
+                if (s.active === false) paintRetiredRow(row, colP, 3);
             });
 
-            const endDataRow = activeStudents.length > 0 ? (startDataRow + activeStudents.length - 1) : (startDataRow - 1);
+            const endDataRow = cls.students.length > 0 ? (startDataRow + cls.students.length - 1) : (startDataRow - 1);
             const sigLineRow = endDataRow + 4;
             const sigTitleRow = sigLineRow + 1;
 
@@ -4993,6 +5126,24 @@
             rightTitleCell.value = 'Comision de Evaluación';
             rightTitleCell.font = { name: 'Calibri', size: 10, bold: false, color: { argb: 'FF000000' } };
             rightTitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+            const noClassDays = dayCols.filter(d => classAttendance[d.iso] && classAttendance[d.iso][NO_CLASS_KEY]);
+            if (noClassDays.length > 0) {
+                let obsRow = sigTitleRow + 2;
+                sheet.mergeCells(`A${obsRow}:${lastColLetter}${obsRow}`);
+                const obsTitle = sheet.getCell(`A${obsRow}`);
+                obsTitle.value = 'OBSERVACIONES (días sin clases / sin asistencia):';
+                obsTitle.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
+                obsTitle.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+                noClassDays.forEach((d) => {
+                    obsRow += 1;
+                    sheet.mergeCells(`A${obsRow}:${lastColLetter}${obsRow}`);
+                    const obsCell = sheet.getCell(`A${obsRow}`);
+                    obsCell.value = `Día ${d.day}: ${getNoClassReasonText(classAttendance[d.iso][NO_CLASS_KEY])}`;
+                    obsCell.font = { name: 'Calibri', size: 9, color: { argb: 'FF000000' } };
+                    obsCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+                });
+            }
 
             const outBuffer = await workbook.xlsx.writeBuffer();
             const safeGrade = gradeUpper.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
@@ -5120,6 +5271,12 @@
             populateExportMonthSelector();
             document.getElementById('reportDateBadge').textContent = `Fecha mostrada: ${formatDateReadable(targetDate)}`;
             const targetRec = classAttendance[targetDate] || {};
+            const noClassBadge = document.getElementById('noClassReasonBadge');
+            if (noClassBadge) {
+                const noClassText = getNoClassReasonText(targetRec[NO_CLASS_KEY]);
+                noClassBadge.textContent = noClassText ? `Sin clases / sin asistencia: ${noClassText}` : '';
+                noClassBadge.classList.toggle('hidden', !noClassText);
+            }
             const tbody = document.getElementById('attendanceTableBody');
             tbody.innerHTML = cls.students.length === 0
                 ? `<tr><td colspan="5" class="py-8 text-center text-slate-400 text-xs">No hay alumnos registrados en esta aula.</td></tr>`
@@ -5196,4 +5353,3 @@
     </script>
 </body>
 </html>
-
