@@ -1701,6 +1701,9 @@
             showMyCoursesPanel = false;
             syncGradesSubtabButtons();
             renderGradesUI();
+            loadReceivedGradebooksForClass(cls).then(() => {
+                if (showReceivedPanel) renderGradesUI();
+            }).catch(() => {});
         };
 
         window.openMyCoursesPanel = () => {
