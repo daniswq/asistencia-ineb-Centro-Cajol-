@@ -4484,10 +4484,37 @@
                         <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
                         <div class="text-slate-500 truncate">${escapeAttr(r.email || r.uid)}</div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">${status}${action}</div>
+                    <div class="flex items-center gap-1.5 shrink-0">${status}${action}${isAdmin ? '' : `<button type="button" onclick="deleteTeacherRecord('${jsUid}')" class="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700" title="Eliminar maestro y sus datos"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`}</div>
                 </div>`;
             }).join('');
+            lucide.createIcons();
         }
+
+        // Elimina de Firestore el registro del maestro con su asistencia y notas.
+        // La cuenta de inicio de sesión solo se puede borrar en Firebase → Authentication.
+        window.deleteTeacherRecord = async (uid) => {
+            if (!isAdminUser() || uid === ADMIN_UID) return;
+            const row = teacherAccessRows.find(r => r.uid === uid);
+            const label = row ? (row.name || row.email || uid) : uid;
+            if (!confirm(`¿Eliminar a "${label}"?\n\nSe borrarán de Firestore su registro, su asistencia y sus notas. Esto no se puede deshacer (salvo con un respaldo JSON).\n\nLos cuadros que ya envió al guía no se borran.`)) return;
+            try {
+                for (const col of [PRIVATE_ATT_COL, PRIVATE_GB_COL]) {
+                    const snap = await getDocs(collection(db, "docentes", uid, col));
+                    for (let i = 0; i < snap.docs.length; i += 400) {
+                        const batch = writeBatch(db);
+                        snap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+                        await batch.commit();
+                    }
+                }
+                await deleteDoc(doc(db, "docentes", uid));
+                teacherAccessRows = teacherAccessRows.filter(r => r.uid !== uid);
+                renderTeacherAccessList();
+                refreshPendingTeachersBadge();
+                showToast(`${label} eliminado. Bórralo también en Firebase → Authentication para que no pueda volver a entrar.`, 'success');
+            } catch (err) {
+                showToast('No se pudo eliminar: ' + (err.code || err.message), 'error');
+            }
+        };
 
         window.openTeacherAccessModal = async () => {
             if (!isAdminUser()) return;
