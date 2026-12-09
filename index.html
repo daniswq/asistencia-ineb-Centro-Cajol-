@@ -1072,6 +1072,8 @@
         let selectedReportDateKey = null;
         let activeSheetId = 'sheet_default';
         let loadedReadOnlyItem = null;
+        // Celdas cambiadas en el último reenvío del cuadro abierto: { itemId, unit, cells: { studentId: [idxActividad | 'e'] } }
+        let readOnlyChangedCells = null;
         let showReceivedPanel = false;
         let showMyCoursesPanel = true;
         let selectedReportStudentId = null;
@@ -2073,6 +2075,7 @@
                 showToast('Solo el maestro guía de esta sección puede ver Cuadro cursos.', 'error');
                 return;
             }
+            Object.keys(unitFoldersOpen).forEach(u => { unitFoldersOpen[u] = false; });
             showReceivedPanel = true;
             showMyCoursesPanel = false;
             syncGradesSubtabButtons();
@@ -2577,9 +2580,41 @@
                     scores: enrichedScores
                 };
             });
+            // Celdas modificadas respecto al envío anterior de esta misma unidad (para el punto verde del guía)
+            const payloadRef = doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId);
+            const sentAt = new Date().toISOString();
+            let changedCells = {};
+            try {
+                const prevSnap = await getDoc(payloadRef);
+                const prev = prevSnap.exists() ? prevSnap.data() : null;
+                const prevSentUnits = prev && prev.unidadesEnviadas ? Object.keys(prev.unidadesEnviadas).map(normalizeUnitName) : [];
+                if (prev && prevSentUnits.includes(activeGradeUnit)) {
+                    const findUnit = (units) => {
+                        const k = Object.keys(units || {}).find(x => normalizeUnitName(x) === activeGradeUnit);
+                        return (k && units[k] && units[k].scores) || {};
+                    };
+                    const oldScores = findUnit(prev.units);
+                    const newScores = findUnit(cleanUnits);
+                    const norm = (v) => (v === null || v === undefined) ? '' : String(v).trim();
+                    new Set([...Object.keys(oldScores), ...Object.keys(newScores)]).forEach((stId) => {
+                        const o = oldScores[stId] || {};
+                        const n = newScores[stId] || {};
+                        const oa = Array.isArray(o.acts) ? o.acts : [];
+                        const na = Array.isArray(n.acts) ? n.acts : [];
+                        const cells = [];
+                        for (let i = 0; i < Math.max(oa.length, na.length, 10); i++) {
+                            if (norm(oa[i]) !== norm(na[i])) cells.push(i);
+                        }
+                        if (norm(o.exam) !== norm(n.exam)) cells.push('e');
+                        if (cells.length) changedCells[stId] = cells;
+                    });
+                }
+            } catch (_) {
+                changedCells = {};
+            }
             try {
                 await setDoc(
-                    doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId),
+                    payloadRef,
                     {
                         id: payloadId,
                         sheetId: activeSheetId,
@@ -2590,9 +2625,10 @@
                         senderUid: currentUser.uid,
                         senderName,
                         readOnly: true,
-                        updatedAt: new Date().toISOString(),
+                        updatedAt: sentAt,
                         ultimaUnidadEnviada: activeGradeUnit,
-                        unidadesEnviadas: { [activeGradeUnit]: new Date().toISOString() },
+                        unidadesEnviadas: { [activeGradeUnit]: sentAt },
+                        cambiosPorUnidad: { [activeGradeUnit]: JSON.stringify(changedCells) },
                         units: cleanUnits
                     },
                     { merge: true }
@@ -2662,6 +2698,7 @@
             const items = getGuideOnlyReceivedList(cls);
             const item = items.find(x => x.id === payloadId);
             if (!item) return;
+            if (readOnlyChangedCells && readOnlyChangedCells.itemId !== payloadId) readOnlyChangedCells = null;
             loadedReadOnlyItem = item;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
@@ -2673,6 +2710,7 @@
 
         window.exitLoadedReadOnlyGradebook = () => {
             loadedReadOnlyItem = null;
+            readOnlyChangedCells = null;
             const cls = getActiveClass();
             if (cls) applyActiveSheetUnit(cls.id);
             renderGradesUI();
@@ -3071,8 +3109,13 @@
                     </th>
                 </tr>
             `;
+            const changedMap = (isReadOnlyMode && readOnlyChangedCells
+                && readOnlyChangedCells.itemId === loadedReadOnlyItem.id
+                && readOnlyChangedCells.unit === activeGradeUnit) ? readOnlyChangedCells.cells : null;
+            const changedDot = '<span class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-1 ring-white pointer-events-none" title="Nota modificada"></span>';
             document.getElementById('gradesTableBody').innerHTML = cls.students.map((s, rowIdx) => {
                 const isActive = s.active !== false;
+                const changedOfStudent = (changedMap && Array.isArray(changedMap[s.id])) ? changedMap[s.id] : [];
                 const isSelected = selectedGradeStudentId === s.id;
                 const stScores = resolveStudentScoreEntry(unitObj, s) || { acts: [], exam: '' };
                 const { zona, total } = computeStudentGradeTotals(unitObj, s);
@@ -3082,7 +3125,8 @@
                     const val = (stScores.acts && stScores.acts[idx] !== undefined && stScores.acts[idx] !== null) ? stScores.acts[idx] : '';
                     const disabledAttr = (!isActive || isReadOnlyMode) ? 'disabled' : '';
                     return `
-                        <td class="p-1 text-center border-l border-slate-200">
+                        <td class="p-1 text-center border-l border-slate-200 relative">
+                            ${changedOfStudent.includes(idx) ? changedDot : ''}
                             <input type="number" min="0" max="${escapeAttr(act.max)}" step="1" value="${escapeAttr(val)}" ${disabledAttr}
                                 data-grade-row="${rowIdx}" data-grade-col="${idx}"
                                 onclick="event.stopPropagation()"
@@ -3101,7 +3145,8 @@
                         <td class="py-2 px-2.5 font-semibold text-navy-900 whitespace-nowrap">${escapeAttr(s.name)}${isActive ? '' : ' <span class="text-[9px] text-amber-800">(Retirado)</span>'}</td>
                         ${actInputs}
                         <td id="gradeZona_${domSid}" class="py-2 px-1.5 text-center font-extrabold text-navy-900 bg-slate-100/90 border-l border-slate-300">${zona}</td>
-                        <td class="p-1 text-center border-l border-slate-200">
+                        <td class="p-1 text-center border-l border-slate-200 relative">
+                            ${changedOfStudent.includes('e') ? changedDot : ''}
                             <input type="number" min="0" max="${examMax}" step="1" value="${escapeAttr(examVal)}" ${examDisabledAttr}
                                 data-grade-row="${rowIdx}" data-grade-col="10"
                                 onclick="event.stopPropagation()"
@@ -3691,13 +3736,7 @@
                 return;
             }
             const folders = unitFoldersByClass[cls.id];
-            box.innerHTML = `
-                <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
-                    <i data-lucide="folders" class="w-4 h-4 text-crimson-600"></i>
-                    Carpetas por Unidad
-                </p>
-                <p class="text-[11px] text-slate-500">Los cuadros se agrupan automáticamente según la unidad en que el docente los envió. También puedes agregar otros manualmente.</p>
-            ` + UNIT_KEYS.map((unit, idx) => {
+            box.innerHTML = UNIT_KEYS.map((unit, idx) => {
                 const autoIds = items.filter(it => getSentUnitsOfItem(it).includes(unit)).map(it => it.id);
                 const manualIds = (folders[unit] || []).filter(id => items.some(it => it.id === id) && !autoIds.includes(id));
                 const ids = [...autoIds, ...manualIds];
@@ -3705,7 +3744,7 @@
                 const available = items.filter(it => !ids.includes(it.id));
                 const jsUnit = escapeJsSingle(unit);
                 const rows = ids.length === 0
-                    ? '<p class="text-[11px] text-slate-500">Carpeta vacía.</p>'
+                    ? '<p class="text-[11px] text-white/80">Carpeta vacía.</p>'
                     : ids.map(id => {
                         const it = items.find(x => x.id === id);
                         const jsId = escapeJsSingle(id);
@@ -3750,11 +3789,11 @@
                         `<option value="${escapeAttr(it.id)}">${escapeAttr(it.courseName)} • ${escapeAttr(it.senderName)}</option>`
                     ).join('');
                 return `
-                <details ${unitFoldersOpen[unit] ? 'open' : ''} ontoggle="setUnitFolderOpen('${jsUnit}', this.open)" class="bg-white border border-slate-200 rounded-xl">
-                    <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-navy-900 flex items-center gap-2">
-                        <i data-lucide="folder" class="w-4 h-4 text-amber-600"></i>
+                <details ${unitFoldersOpen[unit] ? 'open' : ''} ontoggle="setUnitFolderOpen('${jsUnit}', this.open)" class="bg-blue-700 border border-blue-800 rounded-xl shadow-sm">
+                    <summary class="cursor-pointer px-3 py-2.5 text-xs font-bold text-white flex items-center gap-2">
+                        <i data-lucide="folder" class="w-4 h-4 text-amber-300"></i>
                         <span>${escapeAttr(unit)}</span>
-                        <span class="text-[11px] font-extrabold bg-slate-200 px-2 py-0.5 rounded-full">${ids.length}</span>
+                        <span class="text-[11px] font-extrabold bg-white/20 text-white px-2 py-0.5 rounded-full">${ids.length}</span>
                         ${newCount > 0 ? `<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded">${newCount} NUEVO${newCount > 1 ? 'S' : ''}</span>` : ''}
                     </summary>
                     <div class="px-3 pb-3 space-y-1.5">
@@ -3799,7 +3838,20 @@
             const cls = getActiveClass();
             const item = cls ? getGuideOnlyReceivedList(cls).find(x => x.id === id) : null;
             activeGradeUnit = unit;
+            readOnlyChangedCells = null;
+            let changedCount = 0;
+            if (cls && item && isCuadroNewInUnit(cls, item, unit)) {
+                const map = item.cambiosPorUnidad || {};
+                const key = Object.keys(map).find(k => normalizeUnitName(k) === unit);
+                let cells = {};
+                try { cells = key ? JSON.parse(map[key] || '{}') : {}; } catch (_) { cells = {}; }
+                changedCount = Object.values(cells).reduce((n, arr) => n + (Array.isArray(arr) ? arr.length : 0), 0);
+                if (changedCount > 0) readOnlyChangedCells = { itemId: id, unit, cells };
+            }
             window.loadSentGradebookReadOnly(id);
+            if (changedCount > 0) {
+                showToast(`El punto verde marca ${changedCount === 1 ? 'la nota modificada' : `las ${changedCount} notas modificadas`} en este reenvío.`, 'success');
+            }
             if (cls && item) markCuadroSeen(cls, item, unit);
         };
 
