@@ -5874,16 +5874,24 @@
             return `${parseInt(d, 10)} de ${months[parseInt(m, 10) - 1]} de ${y}`;
         }
 
+        // Siempre se trabaja con la fecha de HOY. Si el maestro elige otro día, se respeta solo durante ese
+        // mismo día: al cambiar la fecha (por ejemplo, al abrir la app al día siguiente) vuelve a ser hoy.
+        let selectedReportDateChosenOn = null;
+
         function getSelectedReportDate() {
             const cls = getActiveClass();
             const today = getTodayStr();
+            if (selectedReportDateChosenOn !== today) {
+                selectedReportDateKey = null;
+                selectedReportDateChosenOn = null;
+            }
             if (!cls) return selectedReportDateKey || today;
             const classAttendance = getClassAttendance(cls.id);
-            const allDates = Object.keys(classAttendance).sort();
-            if (selectedReportDateKey && (selectedReportDateKey === today || allDates.includes(selectedReportDateKey))) {
+            if (selectedReportDateKey && (selectedReportDateKey === today || classAttendance[selectedReportDateKey])) {
                 return selectedReportDateKey;
             }
-            selectedReportDateKey = allDates.includes(today) ? today : (allDates[allDates.length - 1] || today);
+            selectedReportDateKey = today;
+            selectedReportDateChosenOn = today;
             return selectedReportDateKey;
         }
 
@@ -5891,8 +5899,22 @@
             const sel = document.getElementById('reportDateSelector');
             if (!sel || !sel.value) return;
             selectedReportDateKey = sel.value;
+            selectedReportDateChosenOn = getTodayStr();
             renderStatsAndReport();
         };
+
+        // Si la app quedó abierta de un día para otro, al volver a ella se pasa a la fecha de hoy
+        let lastSeenDayKey = getTodayStr();
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') return;
+            const today = getTodayStr();
+            if (today !== lastSeenDayKey) {
+                lastSeenDayKey = today;
+                selectedReportDateKey = null;
+                selectedReportDateChosenOn = null;
+                if (getActiveClass()) renderAllUI();
+            }
+        });
 
         window.selectReportStudentRow = (studentId) => {
             selectedReportStudentId = selectedReportStudentId === studentId ? null : studentId;
@@ -6119,6 +6141,14 @@
             const firstDayColLet = sheet.getColumn(firstDayCol).letter;
             const lastDayColLet = sheet.getColumn(lastDayCol).letter;
             const startDataRow = 10;
+            // Un día "con asistencia" es uno en el que se marcó al menos a un alumno (y no es día sin clase).
+            // Ese día, el alumno activo que no tiene marca cuenta como INASISTENTE.
+            const dayHadAttendance = {};
+            dayCols.forEach((dObj) => {
+                const recs = classAttendance[dObj.iso] || {};
+                dayHadAttendance[dObj.iso] = !recs[NO_CLASS_KEY] &&
+                    Object.keys(recs).some(k => k !== NO_CLASS_KEY && recs[k] && recs[k].status);
+            });
 
             cls.students.forEach((s, idx) => {
                 const rIdx = startDataRow + idx;
@@ -6132,7 +6162,10 @@
                     const colIdx = firstDayCol + dIdx;
                     const isWeekend = dObj.dow === 0 || dObj.dow === 6;
                     const cell = row.getCell(colIdx);
-                    const rec = classAttendance[dObj.iso]?.[s.id];
+                    let rec = classAttendance[dObj.iso]?.[s.id];
+                    if (!rec && s.active !== false && dayHadAttendance[dObj.iso]) {
+                        rec = { status: 'INASISTENTE', time: '--:--' };
+                    }
                     let mark = '';
                     let markColor = 'FF000000';
                     let markBg = isWeekend ? 'FFE2EFDA' : null;
