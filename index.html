@@ -551,8 +551,11 @@
                             <i data-lucide="database" class="w-3.5 h-3.5"></i> RESPALDO <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
                         </button>
                         <div id="sentItemMenu_adminBackup" class="sent-item-menu hidden absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-40 text-xs font-semibold text-left">
-                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); exportFullBackupJson()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
-                                <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-700"></i> Respaldar JSON
+                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); exportFullBackupJson(true)" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-700"></i> Respaldo completo (con fotos)
+                            </button>
+                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); exportFullBackupJson(false)" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                <i data-lucide="file-down" class="w-3.5 h-3.5 text-sky-700"></i> Respaldo sin fotos (liviano)
                             </button>
                             <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); document.getElementById('restoreBackupFileInput').click()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
                                 <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-600"></i> Restaurar Todo (JSON)
@@ -1422,7 +1425,8 @@
             return Boolean(currentUser && currentUser.uid === ADMIN_UID);
         }
 
-        window.exportFullBackupJson = async () => {
+        // includePhotos=false: respaldo liviano (sin fotos). Al restaurarlo, las fotos que ya están en la nube se conservan.
+        window.exportFullBackupJson = async (includePhotos = true) => {
             if (!isAdminUser()) {
                 showToast('Solo el administrador puede descargar respaldos.', 'error');
                 return;
@@ -1437,7 +1441,6 @@
                     return;
                 }
                 const catalogBackup = [];
-                const allSentByClass = {};
                 for (const cls of catalogClasses) {
                     const docId = cls._docId || cls.id;
                     const sentSnap = await getDocs(collection(db, "aulas_catalogo", docId, "cuadros_enviados")).catch(() => null);
@@ -1448,8 +1451,6 @@
                             if (item) sentItems.push(item);
                         });
                     }
-                    allSentByClass[cls.id] = sentItems;
-                    if (docId !== cls.id) allSentByClass[docId] = sentItems;
                     catalogBackup.push({
                         id: cls.id,
                         docId,
@@ -1457,7 +1458,12 @@
                         section: cls.section || '',
                         guideUid: cls.guideUid || '',
                         guideName: cls.guideName || '',
-                        students: (cls.students || []).map((s, idx) => serializeStudentDoc(s, idx)),
+                        students: (cls.students || []).map((s, idx) => {
+                            const st = serializeStudentDoc(s, idx);
+                            if (includePhotos) return st;
+                            const { photo, ...noPhoto } = st;
+                            return { ...noPhoto, _photoOmitted: true };
+                        }),
                         cuadrosEnviados: sentItems
                     });
                 }
@@ -1481,25 +1487,27 @@
                     app: 'Aula Virtual INEB Centro Cajolá',
                     scope: 'general_backup_with_teachers',
                     exportedAt: new Date().toISOString(),
+                    formato: 2,
+                    incluyeFotos: Boolean(includePhotos),
                     uid: currentUser.uid,
                     teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '',
-                    attendanceByClass: myAttendanceByClass,
-                    gradebooksByClass: myGradebooksByClass,
-                    receivedGradebooksByClass: allSentByClass,
+                    // Cada sección lleva sus alumnos y cuadros; cada maestro (incluido el administrador) su asistencia y notas
                     aulasCatalogo: catalogBackup,
                     docentesBackup
                 };
-                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                // Sin sangrías ni saltos de línea: mismo contenido, mucho menos peso
+                const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 const stamp = new Date().toISOString().slice(0, 10);
                 a.href = url;
-                a.download = `Respaldo_General_AulaVirtual_${stamp}.json`;
+                a.download = `Respaldo_General_AulaVirtual_${stamp}${includePhotos ? '' : '_SinFotos'}.json`;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
                 URL.revokeObjectURL(url);
-                showToast(`Respaldo general (.json) descargado (${docentesBackup.length} docente(s) y Cuadro cursos incluido).`, 'success');
+                const mb = (blob.size / (1024 * 1024)).toFixed(1);
+                showToast(`Respaldo ${includePhotos ? 'completo' : 'sin fotos'} descargado (${mb} MB, ${catalogBackup.length} sección(es), ${docentesBackup.length} maestro(s)).`, 'success');
             } catch (err) {
                 showToast('Error al generar respaldo general: ' + (err.code || err.message), 'error');
             }
