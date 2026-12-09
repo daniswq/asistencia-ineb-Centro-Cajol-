@@ -6141,13 +6141,24 @@
             const firstDayColLet = sheet.getColumn(firstDayCol).letter;
             const lastDayColLet = sheet.getColumn(lastDayCol).letter;
             const startDataRow = 10;
-            // Un día "con asistencia" es uno en el que se marcó al menos a un alumno (y no es día sin clase).
-            // Ese día, el alumno activo que no tiene marca cuenta como INASISTENTE.
+            // Días que cuentan para asistencia (el alumno activo sin marca sale como INASISTENTE):
+            //  - cualquier día en que se marcó al menos a un alumno, y
+            //  - los días de lunes a viernes desde que se empezó a pasar asistencia en esta sección hasta HOY,
+            //    aunque ese día no se haya tocado nada.
+            // Quedan en blanco: sábados y domingos sin marcas, días futuros, días antes de empezar a usar la app
+            // y los días marcados como "sin clase".
+            const todayKey = getTodayStr();
+            const recordedDays = Object.keys(classAttendance)
+                .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && Object.keys(classAttendance[k] || {}).some(id => id !== NO_CLASS_KEY));
+            const firstAttendanceDay = recordedDays.length > 0 ? recordedDays.sort()[0] : todayKey;
             const dayHadAttendance = {};
             dayCols.forEach((dObj) => {
                 const recs = classAttendance[dObj.iso] || {};
-                dayHadAttendance[dObj.iso] = !recs[NO_CLASS_KEY] &&
-                    Object.keys(recs).some(k => k !== NO_CLASS_KEY && recs[k] && recs[k].status);
+                if (recs[NO_CLASS_KEY]) { dayHadAttendance[dObj.iso] = false; return; }
+                const hasMarks = Object.keys(recs).some(k => k !== NO_CLASS_KEY && recs[k] && recs[k].status);
+                const isSchoolDay = dObj.dow >= 1 && dObj.dow <= 5;
+                const inRange = dObj.iso >= firstAttendanceDay && dObj.iso <= todayKey;
+                dayHadAttendance[dObj.iso] = hasMarks || (isSchoolDay && inRange);
             });
 
             cls.students.forEach((s, idx) => {
