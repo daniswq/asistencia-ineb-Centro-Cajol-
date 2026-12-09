@@ -3789,7 +3789,7 @@
                         `<option value="${escapeAttr(it.id)}">${escapeAttr(it.courseName)} • ${escapeAttr(it.senderName)}</option>`
                     ).join('');
                 return `
-                <details ${unitFoldersOpen[unit] ? 'open' : ''} ontoggle="setUnitFolderOpen('${jsUnit}', this.open)" class="bg-blue-700 border border-blue-800 rounded-xl shadow-sm">
+                <details ${unitFoldersOpen[unit] ? 'open' : ''} ontoggle="setUnitFolderOpen('${jsUnit}', this.open)" class="bg-navy-900 border border-navy-800 rounded-xl shadow-sm">
                     <summary class="cursor-pointer px-3 py-2.5 text-xs font-bold text-white flex items-center gap-2">
                         <i data-lucide="folder" class="w-4 h-4 text-amber-300"></i>
                         <span>${escapeAttr(unit)}</span>
@@ -3799,8 +3799,8 @@
                     <div class="px-3 pb-3 space-y-1.5">
                         ${rows}
                         <div class="flex justify-end pt-1">
-                            <button type="button" onclick="exportConsolidatedGradesToExcel('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold flex items-center gap-1.5">
-                                <i data-lucide="table-2" class="w-3.5 h-3.5 text-amber-300"></i>
+                            <button type="button" onclick="exportConsolidatedGradesToExcel('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-navy-900 text-[11px] font-bold flex items-center gap-1.5">
+                                <i data-lucide="table-2" class="w-3.5 h-3.5 text-crimson-600"></i>
                                 <span>Generar Consolidado (${escapeAttr(unit)})</span>
                             </button>
                         </div>
