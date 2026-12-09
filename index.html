@@ -6542,6 +6542,45 @@
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
             });
         }
+        // Actualización automática: al abrir la app o al volver a ella, revisa (con una consulta
+        // de pocos bytes) si en el servidor hay una versión más nueva de la página y, si la hay, recarga.
+        (function setupAutoUpdate() {
+            const RELOAD_GUARD_KEY = 'ineb_auto_update_reload_at';
+            const MIN_HIDDEN_MS = 30 * 1000;
+            let hiddenAt = 0;
+            let checking = false;
+            const pageModifiedMs = Date.parse(document.lastModified);
+            async function checkForNewVersion() {
+                if (checking || !navigator.onLine || !Number.isFinite(pageModifiedMs)) return;
+                const lastReload = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) || 0);
+                if (Date.now() - lastReload < 60 * 1000) return;
+                checking = true;
+                try {
+                    const res = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+                    const serverModified = res.ok ? res.headers.get('Last-Modified') : null;
+                    const serverMs = serverModified ? Date.parse(serverModified) : NaN;
+                    if (Number.isFinite(serverMs) && serverMs > pageModifiedMs + 1000) {
+                        sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
+                        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                            document.activeElement.blur();
+                        }
+                        setTimeout(() => location.reload(), 1200);
+                    }
+                } catch (_) {
+                } finally {
+                    checking = false;
+                }
+            }
+            window.addEventListener('load', () => setTimeout(checkForNewVersion, 1500));
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    hiddenAt = Date.now();
+                } else if (hiddenAt && Date.now() - hiddenAt >= MIN_HIDDEN_MS) {
+                    checkForNewVersion();
+                }
+            });
+            window.addEventListener('pageshow', (e) => { if (e.persisted) checkForNewVersion(); });
+        })();
         lucide.createIcons();
     </script>
 </body>
