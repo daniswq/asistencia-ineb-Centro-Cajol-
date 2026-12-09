@@ -1042,7 +1042,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, collection, deleteDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
@@ -1375,6 +1375,29 @@
         }
 
         // Escribe solo los documentos que cambiaron. Con track=true también borra los que ya no existen.
+        function isPlainMap(v) {
+            return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+        }
+
+        // Lista los campos que cambiaron entre dos versiones (para enviar solo eso y no el documento completo)
+        function diffForUpdate(prev, next, path, out) {
+            const keys = new Set([...Object.keys(prev || {}), ...Object.keys(next || {})]);
+            keys.forEach((k) => {
+                const pv = prev ? prev[k] : undefined;
+                const nv = next ? next[k] : undefined;
+                const p = [...path, k];
+                if (nv === undefined) {
+                    if (pv !== undefined) out.push([p, deleteField()]);
+                } else if (isPlainMap(pv) && isPlainMap(nv)) {
+                    diffForUpdate(pv, nv, p, out);
+                } else if (JSON.stringify(pv) !== JSON.stringify(nv)) {
+                    out.push([p, nv]);
+                }
+            });
+            return out;
+        }
+
+        // Escribe solo lo que cambió. Con track=true también borra los documentos que ya no existen.
         async function writeTeacherPrivateData(uid, attByClass, gbByClass, { track = true, parts = ['att', 'gb'] } = {}) {
             const ops = [];
             const nextJson = { att: {}, gb: {} };
@@ -1387,7 +1410,19 @@
                 Object.keys(docsMap).forEach((id) => {
                     const json = JSON.stringify(docsMap[id]);
                     nextJson[kind][id] = json;
-                    if (prev[id] !== json) ops.push({ type: 'set', ref: doc(db, "docentes", uid, col, id), data: docsMap[id] });
+                    if (prev[id] === json) return;
+                    const ref = doc(db, "docentes", uid, col, id);
+                    const fullData = JSON.parse(json);
+                    if (prev[id]) {
+                        const changes = diffForUpdate(JSON.parse(prev[id]), fullData, [], []);
+                        const safePaths = changes.every(([p]) => p.every(seg => String(seg).length > 0));
+                        if (changes.length > 0 && changes.length <= 200 && safePaths) {
+                            ops.push({ type: 'update', ref, changes, fullData });
+                            return;
+                        }
+                        if (changes.length === 0) return;
+                    }
+                    ops.push({ type: 'set', ref, fullData });
                 });
                 if (useTrack) {
                     Object.keys(prev).forEach((id) => {
@@ -1395,13 +1430,30 @@
                     });
                 }
             });
-            for (let i = 0; i < ops.length; i += 400) {
+            const commitChunk = async (chunk, forceFullSet) => {
                 const batch = writeBatch(db);
-                ops.slice(i, i + 400).forEach((op) => {
-                    if (op.type === 'set') batch.set(op.ref, op.data);
-                    else batch.delete(op.ref);
+                chunk.forEach((op) => {
+                    if (op.type === 'delete') {
+                        batch.delete(op.ref);
+                    } else if (op.type === 'update' && !forceFullSet) {
+                        const args = [];
+                        op.changes.forEach(([p, v]) => { args.push(new FieldPath(...p.map(String)), v); });
+                        batch.update(op.ref, ...args);
+                    } else {
+                        batch.set(op.ref, op.fullData);
+                    }
                 });
                 await batch.commit();
+            };
+            for (let i = 0; i < ops.length; i += 400) {
+                const chunk = ops.slice(i, i + 400);
+                try {
+                    await commitChunk(chunk, false);
+                } catch (err) {
+                    // Si el documento ya no existía en la nube (p. ej., lo borró una restauración), se envía completo
+                    if (!chunk.some(op => op.type === 'update')) throw err;
+                    await commitChunk(chunk, true);
+                }
             }
             if (track) {
                 if (privateSavedState.uid !== uid) privateSavedState = { uid, att: {}, gb: {} };
@@ -1555,7 +1607,8 @@
                         ...clean,
                         id: st.id,
                         descriptor: parseDescriptorArray(st.descriptor),
-                        _order: typeof st._order === 'number' ? st._order : idx
+                        _order: typeof st._order === 'number' ? st._order : idx,
+                        _updatedAt: serverTimestamp()
                     },
                     options: _photoOmitted ? { merge: true } : {}
                 });
@@ -4405,6 +4458,11 @@
             stopAttendanceCamera();
             stopRegCamera();
             window.stopVoiceAttendance();
+            // Borra la copia de datos de alumnos guardada en este celular
+            if (currentUser) {
+                try { localStorage.removeItem(getCacheKey(currentUser.uid)); } catch (_) {}
+            }
+            await idbStudentsClearAll().catch(() => {});
             await signOut(auth);
         };
 
@@ -4701,6 +4759,133 @@
             };
         }
 
+        // ===== Ahorro de datos: alumnos (con fotos) guardados en el celular =====
+        // Cada alumno guarda _updatedAt (hora del servidor). Al abrir la app solo se descargan los alumnos
+        // que cambiaron desde la última vez. Si alguien borra un alumno, el aula marca "alumnosCambioAt" y
+        // esa sección se descarga completa. Además, una vez por semana se hace una descarga completa.
+        const STUDENTS_IDB_NAME = 'ineb_aula_datos';
+        const STUDENTS_IDB_STORE = 'alumnos_por_seccion';
+        const FULL_STUDENTS_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+        let studentsIdbPromise = null;
+
+        function openStudentsIdb() {
+            if (!('indexedDB' in window)) return Promise.resolve(null);
+            if (!studentsIdbPromise) {
+                studentsIdbPromise = new Promise((resolve) => {
+                    try {
+                        const req = indexedDB.open(STUDENTS_IDB_NAME, 1);
+                        req.onupgradeneeded = () => {
+                            if (!req.result.objectStoreNames.contains(STUDENTS_IDB_STORE)) {
+                                req.result.createObjectStore(STUDENTS_IDB_STORE);
+                            }
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => resolve(null);
+                        req.onblocked = () => resolve(null);
+                    } catch (_) {
+                        resolve(null);
+                    }
+                });
+            }
+            return studentsIdbPromise;
+        }
+
+        async function idbStudentsGet(key) {
+            const idb = await openStudentsIdb();
+            if (!idb) return null;
+            return new Promise((resolve) => {
+                try {
+                    const req = idb.transaction(STUDENTS_IDB_STORE, 'readonly').objectStore(STUDENTS_IDB_STORE).get(key);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                } catch (_) {
+                    resolve(null);
+                }
+            });
+        }
+
+        async function idbStudentsPut(key, value) {
+            const idb = await openStudentsIdb();
+            if (!idb) return;
+            await new Promise((resolve) => {
+                try {
+                    const tx = idb.transaction(STUDENTS_IDB_STORE, 'readwrite');
+                    tx.objectStore(STUDENTS_IDB_STORE).put(value, key);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                    tx.onabort = () => resolve();
+                } catch (_) {
+                    resolve();
+                }
+            });
+        }
+
+        // Al cerrar sesión se borra la copia del celular (datos sensibles de alumnos)
+        async function idbStudentsClearAll() {
+            const idb = await openStudentsIdb();
+            if (!idb) return;
+            await new Promise((resolve) => {
+                try {
+                    const tx = idb.transaction(STUDENTS_IDB_STORE, 'readwrite');
+                    tx.objectStore(STUDENTS_IDB_STORE).clear();
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                } catch (_) {
+                    resolve();
+                }
+            });
+        }
+
+        function tsToMillis(v) {
+            if (!v) return 0;
+            if (typeof v === 'number') return v;
+            if (typeof v.toMillis === 'function') return v.toMillis();
+            if (typeof v.seconds === 'number') return v.seconds * 1000 + Math.floor((v.nanoseconds || 0) / 1e6);
+            return 0;
+        }
+
+        function plainStudentRecord(id, data) {
+            const out = { ...(data || {}) };
+            out._updatedAt = tsToMillis(out._updatedAt);
+            return { id, data: out };
+        }
+
+        function snapLikeFromRecords(records) {
+            return { forEach: (fn) => records.forEach((r) => fn({ id: r.id, data: () => r.data })) };
+        }
+
+        // Devuelve los alumnos de una sección descargando solo lo necesario
+        async function syncClassStudents(classDocId, deletionMarkerMs) {
+            const key = `${currentUser.uid}|${classDocId}`;
+            const colRef = collection(db, "aulas_catalogo", classDocId, "alumnos");
+            const cached = await idbStudentsGet(key);
+            const needFull = !cached ||
+                !Array.isArray(cached.records) ||
+                (Date.now() - (cached.fullAt || 0)) > FULL_STUDENTS_REFRESH_MS ||
+                (deletionMarkerMs || 0) > (cached.deletionMarkerMs || 0);
+            let records;
+            let fullAt = cached ? cached.fullAt : 0;
+            if (needFull) {
+                const snap = await getDocs(colRef);
+                records = snap.docs.map(d => plainStudentRecord(d.id, d.data()));
+                fullAt = Date.now();
+            } else {
+                const since = Timestamp.fromMillis(cached.lastSyncMs || 0);
+                const snap = await getDocs(query(colRef, where('_updatedAt', '>=', since)));
+                const map = new Map(cached.records.map(r => [r.id, r]));
+                snap.docs.forEach(d => map.set(d.id, plainStudentRecord(d.id, d.data())));
+                records = Array.from(map.values());
+            }
+            const lastSyncMs = records.reduce((m, r) => Math.max(m, r.data._updatedAt || 0), cached ? (cached.lastSyncMs || 0) : 0);
+            idbStudentsPut(key, {
+                records,
+                lastSyncMs,
+                fullAt,
+                deletionMarkerMs: Math.max(deletionMarkerMs || 0, cached ? (cached.deletionMarkerMs || 0) : 0)
+            });
+            return snapLikeFromRecords(records);
+        }
+
         // Une los alumnos del formato antiguo (arreglo en el documento del aula) con la subcolección "alumnos"
         function buildClassStudentsList(legacyArr, alumnosSnap, debugErrors = []) {
             const studentsMap = new Map();
@@ -4736,7 +4921,7 @@
             if (!cls || cls._studentsLoaded !== false) return true;
             if (classStudentsLoading[cls.id]) return classStudentsLoading[cls.id];
             const docId = cls._docId || cls.id;
-            classStudentsLoading[cls.id] = getDocs(collection(db, "aulas_catalogo", docId, "alumnos"))
+            classStudentsLoading[cls.id] = syncClassStudents(docId, cls._deletionMarkerMs || 0)
                 .then((snap) => {
                     cls.students = buildClassStudentsList(cls._legacyStudents || [], snap);
                     cls._studentsLoaded = true;
@@ -4829,7 +5014,7 @@
                     const legacyStudents = Array.isArray(data.students) ? data.students : [];
                     const [alunosRes, cuadrosRes] = await Promise.all([
                         shouldLoad
-                            ? getDocs(collection(db, "aulas_catalogo", docSnap.id, "alumnos")).catch((subErr) => {
+                            ? syncClassStudents(docSnap.id, tsToMillis(data.alumnosCambioAt)).catch((subErr) => {
                                 debugErrors.push(`Subcolección alumnos (${docSnap.id}): ${subErr.code || subErr.message}`);
                                 return null;
                             })
@@ -4847,6 +5032,7 @@
                         guideName: data.guideName || 'Docente Guía',
                         students: buildClassStudentsList(legacyStudents, alunosRes, debugErrors),
                         _legacyStudents: legacyStudents,
+                        _deletionMarkerMs: tsToMillis(data.alumnosCambioAt),
                         _studentsLoaded: Boolean(shouldLoad && alunosRes)
                     };
                     loadedClasses.push(clsObj);
@@ -4927,7 +5113,7 @@
                 // Si la foto no está cargada en este celular, se conserva la que ya está en la nube
                 await setDoc(
                     doc(db, "aulas_catalogo", targetClassDocId, "alumnos", safeStudentDocId),
-                    serializeStudentDoc(student, orderIndex),
+                    { ...serializeStudentDoc(student, orderIndex), _updatedAt: serverTimestamp() },
                     student._photoOmitted ? { merge: true } : {}
                 );
                 return true;
@@ -4948,6 +5134,8 @@
                 if (safeStudentDocId !== studentId) {
                     await deleteDoc(doc(db, "aulas_catalogo", targetClassDocId, "alumnos", studentId)).catch(() => {});
                 }
+                // Avisa a los demás celulares que deben volver a descargar esta sección completa
+                await setDoc(doc(db, "aulas_catalogo", targetClassDocId), { alumnosCambioAt: serverTimestamp() }, { merge: true }).catch(() => {});
                 return true;
             } catch (err) {
                 showToast('Error al eliminar alumno en Firestore: ' + (err.code || err.message), 'error');
@@ -4963,7 +5151,7 @@
                 (cls.students || []).forEach((s, idx) => {
                     const safeStudentDocId = sanitizeFirestoreDocId(s.id);
                     if (safeStudentDocId) {
-                        batch.set(doc(db, "aulas_catalogo", targetClassDocId, "alumnos", safeStudentDocId), { _order: idx }, { merge: true });
+                        batch.set(doc(db, "aulas_catalogo", targetClassDocId, "alumnos", safeStudentDocId), { _order: idx, _updatedAt: serverTimestamp() }, { merge: true });
                     }
                 });
                 await batch.commit();
@@ -5341,7 +5529,9 @@
                 return;
             }
             currentRegDescriptor = Array.from(detection.descriptor);
-            currentRegPhotoDataUrl = dataUrl;
+            // La foto se guarda pequeña (320 px): se ve bien en la app y gasta pocos datos.
+            // El reconocimiento facial usa los datos del rostro, calculados con la imagen más grande.
+            currentRegPhotoDataUrl = await downscaleImageDataUrl(dataUrl, 320, 0.8);
             document.getElementById('btnSaveStudent').disabled = false;
             setRegFeedback('¡Rostro detectado y listo para guardar!', 'success');
         }
