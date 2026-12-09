@@ -538,8 +538,8 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div>
-                    <h3 class="font-bold text-navy-900 text-base">Restaurar por Maestro / Grado Guía</h3>
-                    <p class="text-[11px] text-slate-500">Solo afecta al maestro o grado seleccionado; los demás quedan intactos.</p>
+                    <h3 class="font-bold text-navy-900 text-base">Restaurar por Maestro o Sección</h3>
+                    <p class="text-[11px] text-slate-500">Solo se restaura lo que elijas; el trabajo de los demás queda intacto.</p>
                 </div>
                 <button type="button" onclick="closeRestoreByTeacherModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
                     <i data-lucide="x" class="w-4 h-4"></i>
@@ -552,25 +552,33 @@
                     <p id="teacherBackupFileSummary" class="text-[11px] text-slate-500 mt-1">Aún no has cargado ningún archivo.</p>
                 </div>
                 <div>
-                    <label class="block font-bold text-navy-900 mb-1">2. Maestro destino a restaurar</label>
-                    <select id="restoreTargetTeacherSelect" onchange="syncGuideClassesForSelectedTeacher()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-navy-900 font-bold text-xs">
+                    <label class="block font-bold text-navy-900 mb-1">2. Maestro</label>
+                    <select id="restoreTargetTeacherSelect" onchange="syncRestoreOptions()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-navy-900 font-bold text-xs">
                         <option value="">Selecciona un maestro...</option>
                     </select>
                 </div>
-                <div id="restoreGuideClassContainer" class="hidden">
-                    <label class="block font-bold text-navy-900 mb-1">3. Grado Guía asociado (opcional)</label>
-                    <select id="restoreTargetGuideClassSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-navy-900 font-bold text-xs">
-                        <option value="">Solo datos privados del maestro (asistencia y punteos)</option>
+                <div>
+                    <label class="block font-bold text-navy-900 mb-1">3. Sección</label>
+                    <select id="restoreTargetClassSelect" onchange="syncRestoreOptions()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-navy-900 font-bold text-xs">
+                        <option value="">Todas las secciones del maestro</option>
                     </select>
                 </div>
-                <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">
-                    Se sobrescribirán únicamente los datos del maestro elegido en la colección <strong>docentes</strong> (y el grado guía si se incluye en el JSON).
+                <div>
+                    <label class="block font-bold text-navy-900 mb-1">4. ¿Qué restaurar?</label>
+                    <div class="space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                        <label class="flex items-start gap-2"><input type="checkbox" id="restoreOptPrivate" onchange="syncRestoreOptions()" checked class="mt-0.5"> <span>Asistencia y notas <strong>del maestro</strong></span></label>
+                        <label class="flex items-start gap-2"><input type="checkbox" id="restoreOptStudents" onchange="syncRestoreOptions()" class="mt-0.5"> <span>Lista de alumnos de la sección (datos, fotos y rostros)</span></label>
+                        <label class="flex items-start gap-2"><input type="checkbox" id="restoreOptCuadros" onchange="syncRestoreOptions()" class="mt-0.5"> <span id="restoreOptCuadrosLabel">Cuadros enviados al guía en la sección</span></label>
+                    </div>
+                </div>
+                <div id="restoreSummaryBox" class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">
+                    Carga un archivo y elige qué restaurar.
                 </div>
             </div>
             <div class="flex justify-end gap-2 pt-1">
                 <button type="button" onclick="closeRestoreByTeacherModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
                 <button type="button" id="btnConfirmTeacherRestore" onclick="executeRestoreForSelectedTeacher()" disabled class="px-4 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white text-xs font-bold">
-                    Restaurar Maestro
+                    Restaurar
                 </button>
             </div>
         </div>
@@ -1593,7 +1601,11 @@
             document.getElementById('teacherRestoreFileInput').value = '';
             document.getElementById('teacherBackupFileSummary').textContent = 'Aún no has cargado ningún archivo.';
             document.getElementById('btnConfirmTeacherRestore').disabled = true;
-            document.getElementById('restoreGuideClassContainer').classList.add('hidden');
+            document.getElementById('restoreTargetClassSelect').innerHTML = '<option value="">Todas las secciones del maestro</option>';
+            document.getElementById('restoreOptPrivate').checked = true;
+            document.getElementById('restoreOptStudents').checked = false;
+            document.getElementById('restoreOptCuadros').checked = false;
+            document.getElementById('restoreSummaryBox').textContent = 'Carga un archivo y elige qué restaurar.';
             const selectEl = document.getElementById('restoreTargetTeacherSelect');
             selectEl.innerHTML = '<option value="">Cargando maestros...</option>';
             document.getElementById('restoreByTeacherModal').classList.remove('hidden');
@@ -1610,7 +1622,7 @@
                     });
                 });
                 options.sort((a, b) => a.name.localeCompare(b.name));
-                selectEl.innerHTML = '<option value="">Selecciona un maestro...</option>' + options.map(o =>
+                selectEl.innerHTML = '<option value="">Ningún maestro (solo la sección)</option>' + options.map(o =>
                     `<option value="${escapeAttr(o.uid)}" data-name="${escapeAttr(o.name)}" data-email="${escapeAttr(o.email)}">${escapeAttr(o.name)}${o.email ? ` (${escapeAttr(o.email)})` : ''}</option>`
                 ).join('');
             } catch (err) {
@@ -1644,26 +1656,75 @@
                 const fechaTxt = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('es-GT') : 'sin fecha';
                 summaryEl.textContent = `Archivo listo (${file.name}) • Exportado: ${fechaTxt}`;
                 confirmBtn.disabled = false;
-                window.syncGuideClassesForSelectedTeacher();
+                const classSelect = document.getElementById('restoreTargetClassSelect');
+                const backupClasses = Array.isArray(parsed.aulasCatalogo) ? [...parsed.aulasCatalogo] : [];
+                backupClasses.sort((a, b) => `${a.grade} ${a.section}`.localeCompare(`${b.grade} ${b.section}`));
+                classSelect.innerHTML = '<option value="">Todas las secciones del maestro</option>' + backupClasses.map(c =>
+                    `<option value="${escapeAttr(c.id)}">${escapeAttr(c.grade)} - ${escapeAttr(c.section)}</option>`
+                ).join('');
+                window.syncRestoreOptions();
             } catch (err) {
                 summaryEl.textContent = 'Error al leer el JSON: ' + err.message;
                 showToast('No se pudo leer el archivo JSON.', 'error');
             }
         };
 
-        window.syncGuideClassesForSelectedTeacher = () => {
+        function getRestoreSelection() {
+            const teacherSel = document.getElementById('restoreTargetTeacherSelect');
+            const teacherUid = teacherSel?.value || '';
+            const teacherOpt = teacherSel && teacherSel.selectedIndex >= 0 ? teacherSel.options[teacherSel.selectedIndex] : null;
+            const classId = document.getElementById('restoreTargetClassSelect')?.value || '';
+            const classSel = document.getElementById('restoreTargetClassSelect');
+            const classLabel = classId && classSel ? classSel.options[classSel.selectedIndex].textContent : '';
+            return {
+                teacherUid,
+                teacherName: teacherUid ? (teacherOpt?.dataset?.name || teacherUid) : '',
+                teacherEmail: teacherUid ? (teacherOpt?.dataset?.email || '') : '',
+                classId,
+                classLabel,
+                wantPrivate: Boolean(teacherUid) && document.getElementById('restoreOptPrivate').checked,
+                wantStudents: Boolean(classId) && document.getElementById('restoreOptStudents').checked,
+                wantCuadros: Boolean(classId) && document.getElementById('restoreOptCuadros').checked
+            };
+        }
+
+        // Activa solo las opciones que tienen sentido y explica qué se va a restaurar
+        window.syncRestoreOptions = () => {
+            const optPrivate = document.getElementById('restoreOptPrivate');
+            const optStudents = document.getElementById('restoreOptStudents');
+            const optCuadros = document.getElementById('restoreOptCuadros');
             const teacherUid = document.getElementById('restoreTargetTeacherSelect')?.value || '';
-            const classContainer = document.getElementById('restoreGuideClassContainer');
-            const classSelect = document.getElementById('restoreTargetGuideClassSelect');
-            if (!classContainer || !classSelect) return;
-            const backupCatalog = Array.isArray(loadedTeacherBackupData?.aulasCatalogo) ? loadedTeacherBackupData.aulasCatalogo : [];
-            const matchingClasses = teacherUid
-                ? backupCatalog.filter(c => c.guideUid === teacherUid)
-                : [];
-            classSelect.innerHTML = '<option value="">Solo datos privados del maestro (asistencia y punteos)</option>' +
-                matchingClasses.map(c => `<option value="${escapeAttr(c.id)}">${escapeAttr(c.grade)} - ${escapeAttr(c.section)} (Guía)</option>`).join('');
-            classContainer.classList.toggle('hidden', matchingClasses.length === 0);
+            const classId = document.getElementById('restoreTargetClassSelect')?.value || '';
+            const classFirstOpt = document.getElementById('restoreTargetClassSelect')?.options[0];
+            if (classFirstOpt) classFirstOpt.textContent = teacherUid ? 'Todas las secciones del maestro' : 'Selecciona una sección...';
+            optPrivate.disabled = !teacherUid;
+            if (!teacherUid) optPrivate.checked = false;
+            optStudents.disabled = !classId;
+            optCuadros.disabled = !classId;
+            if (!classId) { optStudents.checked = false; optCuadros.checked = false; }
+            document.getElementById('restoreOptCuadrosLabel').textContent = teacherUid
+                ? 'Cuadros que este maestro envió al guía en la sección'
+                : 'Todos los cuadros enviados al guía en la sección';
+            const sel = getRestoreSelection();
+            const lines = [];
+            if (sel.wantPrivate) lines.push(`• Asistencia y notas de ${sel.teacherName}${sel.classId ? ` solo en ${sel.classLabel}` : ' en todas sus secciones'}.`);
+            if (sel.wantStudents) lines.push(`• Lista de alumnos de ${sel.classLabel}.`);
+            if (sel.wantCuadros) lines.push(sel.teacherUid ? `• Cuadros que ${sel.teacherName} envió en ${sel.classLabel}.` : `• Todos los cuadros enviados en ${sel.classLabel}.`);
+            const box = document.getElementById('restoreSummaryBox');
+            box.innerHTML = lines.length === 0
+                ? 'Elige un maestro y/o una sección, y marca qué restaurar.'
+                : '<strong>Se restaurará solo:</strong><br>' + lines.map(escapeAttr).join('<br>') + '<br><span class="text-slate-600">Nada más cambia: los demás maestros, secciones y datos quedan como están.</span>';
+            const btn = document.getElementById('btnConfirmTeacherRestore');
+            if (btn) btn.disabled = !loadedTeacherBackupData || lines.length === 0;
         };
+
+        function pickClassKeys(map, clsBackup) {
+            const out = {};
+            Object.keys(map || {}).forEach((k) => {
+                if (k === clsBackup.id || k === clsBackup.docId) out[k] = map[k];
+            });
+            return out;
+        }
 
         function extractTeacherPayloadFromBackup(backupObj, targetUid, targetEmail) {
             if (!backupObj || typeof backupObj !== 'object') return null;
@@ -1689,7 +1750,7 @@
         }
 
         window.executeRestoreForSelectedTeacher = async () => {
-            if (!currentUser || currentUser.uid !== ADMIN_UID) {
+            if (!isAdminUser()) {
                 showToast('Acción no permitida.', 'error');
                 return;
             }
@@ -1697,53 +1758,62 @@
                 showToast('Primero selecciona un archivo JSON válido.', 'error');
                 return;
             }
-            const selectEl = document.getElementById('restoreTargetTeacherSelect');
-            const targetUid = selectEl?.value || '';
-            if (!targetUid) {
-                showToast('Selecciona el maestro al que deseas restaurar.', 'error');
+            const sel = getRestoreSelection();
+            if (!sel.wantPrivate && !sel.wantStudents && !sel.wantCuadros) {
+                showToast('Marca qué deseas restaurar.', 'error');
                 return;
             }
-            const selectedOpt = selectEl.options[selectEl.selectedIndex];
-            const targetName = selectedOpt?.dataset?.name || targetUid;
-            const targetEmail = selectedOpt?.dataset?.email || '';
-            const extracted = extractTeacherPayloadFromBackup(loadedTeacherBackupData, targetUid, targetEmail);
-            if (!extracted) {
-                showToast(`No se encontraron datos de ${targetName} dentro de este JSON.`, 'error');
+            const backupClasses = Array.isArray(loadedTeacherBackupData.aulasCatalogo) ? loadedTeacherBackupData.aulasCatalogo : [];
+            const clsBackup = sel.classId ? backupClasses.find(c => c.id === sel.classId) : null;
+            if (sel.classId && !clsBackup) {
+                showToast('Esa sección no está en el respaldo.', 'error');
                 return;
             }
-            const selectedGuideClassId = document.getElementById('restoreTargetGuideClassSelect')?.value || '';
-            if (!confirm(`¿Restaurar únicamente los datos de "${targetName}"? Esto no modificará a los demás maestros.`)) {
-                return;
+            let extracted = null;
+            if (sel.wantPrivate) {
+                extracted = extractTeacherPayloadFromBackup(loadedTeacherBackupData, sel.teacherUid, sel.teacherEmail);
+                if (!extracted) {
+                    showToast(`No se encontraron datos de ${sel.teacherName} dentro de este JSON.`, 'error');
+                    return;
+                }
             }
+            const summary = document.getElementById('restoreSummaryBox').innerText;
+            if (!confirm(`${summary}\n\n¿Continuar?`)) return;
             const btn = document.getElementById('btnConfirmTeacherRestore');
             btn.disabled = true;
             btn.textContent = 'Restaurando...';
             try {
-                const cleanAttendance = {};
-                Object.keys(extracted.attendanceByClass || {}).forEach((clsId) => {
-                    cleanAttendance[clsId] = normalizeAttendanceMap(extracted.attendanceByClass[clsId]);
-                });
-                const cleanGradebooks = (extracted.gradebooksByClass && typeof extracted.gradebooksByClass === 'object')
-                    ? extracted.gradebooksByClass
-                    : {};
-                await writeTeacherPrivateData(targetUid, cleanAttendance, cleanGradebooks, { track: false });
-                if (selectedGuideClassId && Array.isArray(loadedTeacherBackupData.aulasCatalogo)) {
-                    const clsBackup = loadedTeacherBackupData.aulasCatalogo.find(c => c.id === selectedGuideClassId);
-                    if (clsBackup) await restoreClassFromBackup(clsBackup, targetUid, targetName);
+                if (sel.wantPrivate) {
+                    let att = cleanAttendanceFromBackup(extracted.attendanceByClass);
+                    let gb = (extracted.gradebooksByClass && typeof extracted.gradebooksByClass === 'object') ? extracted.gradebooksByClass : {};
+                    if (clsBackup) {
+                        att = pickClassKeys(att, clsBackup);
+                        gb = pickClassKeys(gb, clsBackup);
+                        if (Object.keys(att).length === 0 && Object.keys(gb).length === 0) {
+                            showToast(`El respaldo no tiene asistencia ni notas de ${sel.teacherName} en ${sel.classLabel}.`, 'error');
+                            return;
+                        }
+                    }
+                    await writeTeacherPrivateData(sel.teacherUid, att, gb, { track: false });
                 }
-                if (targetUid === currentUser.uid) {
-                    myAttendanceByClass = cleanAttendance;
-                    myGradebooksByClass = cleanGradebooks;
+                if (clsBackup && (sel.wantStudents || sel.wantCuadros)) {
+                    const cuadros = (Array.isArray(clsBackup.cuadrosEnviados) ? clsBackup.cuadrosEnviados : [])
+                        .filter(it => !sel.teacherUid || it.senderUid === sel.teacherUid);
+                    await restoreClassFromBackup({
+                        ...clsBackup,
+                        students: sel.wantStudents ? clsBackup.students : [],
+                        cuadrosEnviados: sel.wantCuadros ? cuadros : []
+                    });
                 }
                 await loadSharedCatalogAndPrivateAttendance();
                 renderAllUI();
                 window.closeRestoreByTeacherModal();
-                showToast(`Datos de ${targetName} restaurados sin afectar a los demás maestros.`, 'success');
+                showToast('Restauración completada. Los demás datos no se modificaron.', 'success');
             } catch (err) {
-                showToast('Error al restaurar maestro: ' + (err.code || err.message), 'error');
+                showToast('Error al restaurar: ' + (err.code || err.message), 'error');
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Restaurar Maestro';
+                btn.textContent = 'Restaurar';
             }
         };
 
