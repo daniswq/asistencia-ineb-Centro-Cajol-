@@ -523,7 +523,7 @@
                         Respaldar JSON
                     </button>
                     <button type="button" onclick="document.getElementById('restoreBackupFileInput').click()" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-amber-300 font-bold text-[11px]">
-                        Restaurar JSON
+                        Restaurar Todo (JSON)
                     </button>
                     <button type="button" onclick="openRestoreByTeacherModal()" class="px-2.5 py-1 rounded-lg bg-crimson-700 hover:bg-crimson-600 text-white font-bold text-[11px]">
                         Restaurar por Maestro
@@ -1362,7 +1362,15 @@
             });
         }
 
+        function isAdminUser() {
+            return Boolean(currentUser && currentUser.uid === ADMIN_UID);
+        }
+
         window.exportFullBackupJson = async () => {
+            if (!isAdminUser()) {
+                showToast('Solo el administrador puede descargar respaldos.', 'error');
+                return;
+            }
             if (!currentUser || !cloudDataLoaded) {
                 showToast('Espera a que carguen tus datos antes de respaldar.', 'error');
                 return;
@@ -1441,48 +1449,138 @@
             }
         };
 
+        // Escribe operaciones en lotes pequeños (Firestore acepta hasta 500 operaciones y ~10 MB por lote)
+        async function commitOpsInChunks(ops) {
+            let batch = writeBatch(db);
+            let count = 0;
+            let bytes = 0;
+            for (const op of ops) {
+                const size = op.data ? JSON.stringify(op.data).length : 100;
+                if (count > 0 && (count >= 400 || bytes + size > 4000000)) {
+                    await batch.commit();
+                    batch = writeBatch(db);
+                    count = 0;
+                    bytes = 0;
+                }
+                batch.set(op.ref, op.data, op.options || {});
+                count++;
+                bytes += size;
+            }
+            if (count > 0) await batch.commit();
+        }
+
+        // Restaura una sección completa del respaldo: datos del aula, alumnos (con fotos) y cuadros enviados
+        async function restoreClassFromBackup(clsBackup, fallbackGuideUid = '', fallbackGuideName = '') {
+            const targetDocId = clsBackup.docId || clsBackup.id;
+            if (!targetDocId) return 0;
+            await setDoc(doc(db, "aulas_catalogo", targetDocId), {
+                id: clsBackup.id || targetDocId,
+                grade: clsBackup.grade || '',
+                section: clsBackup.section || '',
+                guideUid: clsBackup.guideUid || fallbackGuideUid,
+                guideName: clsBackup.guideName || fallbackGuideName
+            }, { merge: true });
+            const ops = [];
+            (Array.isArray(clsBackup.students) ? clsBackup.students : []).forEach((st, idx) => {
+                const safeSid = sanitizeFirestoreDocId(st && st.id);
+                if (!safeSid) return;
+                const { _photoOmitted, ...clean } = st;
+                ops.push({
+                    ref: doc(db, "aulas_catalogo", targetDocId, "alumnos", safeSid),
+                    data: {
+                        ...clean,
+                        id: st.id,
+                        descriptor: parseDescriptorArray(st.descriptor),
+                        _order: typeof st._order === 'number' ? st._order : idx
+                    },
+                    options: _photoOmitted ? { merge: true } : {}
+                });
+            });
+            (Array.isArray(clsBackup.cuadrosEnviados) ? clsBackup.cuadrosEnviados : []).forEach((sentItem) => {
+                if (sentItem && sentItem.id) {
+                    ops.push({
+                        ref: doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", sanitizeFirestoreDocId(sentItem.id)),
+                        data: sentItem,
+                        options: { merge: true }
+                    });
+                }
+            });
+            await commitOpsInChunks(ops);
+            return ops.length;
+        }
+
+        function cleanAttendanceFromBackup(attByClass) {
+            const clean = {};
+            Object.keys(attByClass || {}).forEach((clsId) => {
+                clean[clsId] = normalizeAttendanceMap(attByClass[clsId]);
+            });
+            return clean;
+        }
+
+        // Restauración completa (solo administrador): todas las secciones, alumnos, cuadros y datos de todos los maestros
         window.restoreFullBackupJson = async (event) => {
             const file = event.target.files?.[0];
             event.target.value = '';
             if (!file || !currentUser) return;
+            if (!isAdminUser()) {
+                showToast('Solo el administrador puede restaurar respaldos.', 'error');
+                return;
+            }
+            let data = null;
             try {
-                const text = await file.text();
-                const data = JSON.parse(text);
-                if (!data || typeof data !== 'object' || (!data.attendanceByClass && !data.gradebooksByClass)) {
-                    showToast('El archivo de respaldo no es válido.', 'error');
-                    return;
-                }
-                if (!confirm('¿Restaurar asistencia y notas desde este archivo de respaldo en tu cuenta actual?')) return;
-                if (data.attendanceByClass && typeof data.attendanceByClass === 'object') {
-                    Object.keys(data.attendanceByClass).forEach((clsId) => {
-                        myAttendanceByClass[clsId] = normalizeAttendanceMap({
-                            ...(myAttendanceByClass[clsId] || {}),
-                            ...(data.attendanceByClass[clsId] || {})
-                        });
-                    });
-                }
-                if (data.gradebooksByClass && typeof data.gradebooksByClass === 'object') {
-                    Object.keys(data.gradebooksByClass).forEach((clsId) => {
-                        myGradebooksByClass[clsId] = data.gradebooksByClass[clsId];
-                    });
-                }
-                if (Array.isArray(data.aulasCatalogo)) {
-                    for (const clsBackup of data.aulasCatalogo) {
-                        const targetDocId = clsBackup.docId || clsBackup.id;
-                        if (targetDocId && Array.isArray(clsBackup.cuadrosEnviados)) {
-                            for (const sentItem of clsBackup.cuadrosEnviados) {
-                                if (sentItem && sentItem.id) {
-                                    await setDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", sentItem.id), sentItem, { merge: true }).catch(() => {});
-                                }
-                            }
-                        }
-                    }
-                }
-                await writeTeacherPrivateData(currentUser.uid, myAttendanceByClass, myGradebooksByClass);
-                await loadSharedCatalogAndPrivateAttendance().catch(() => renderAllUI());
-                showToast('Respaldo restaurado y guardado en Firestore.', 'success');
+                data = JSON.parse(await file.text());
             } catch (err) {
                 showToast('No se pudo leer el respaldo: ' + err.message, 'error');
+                return;
+            }
+            if (!data || typeof data !== 'object') {
+                showToast('El archivo de respaldo no es válido.', 'error');
+                return;
+            }
+            const classesList = Array.isArray(data.aulasCatalogo) ? data.aulasCatalogo : [];
+            let teachersList = Array.isArray(data.docentesBackup) ? data.docentesBackup.filter(d => d && d.uid) : [];
+            if (teachersList.length === 0 && (data.attendanceByClass || data.gradebooksByClass)) {
+                // Respaldo antiguo: solo trae los datos de quien lo generó
+                teachersList = [{
+                    uid: data.uid || currentUser.uid,
+                    name: data.teacherName || '',
+                    attendanceByClass: data.attendanceByClass || {},
+                    gradebooksByClass: data.gradebooksByClass || {}
+                }];
+            }
+            if (classesList.length === 0 && teachersList.length === 0) {
+                showToast('El archivo de respaldo no tiene datos para restaurar.', 'error');
+                return;
+            }
+            const fechaTxt = data.exportedAt ? new Date(data.exportedAt).toLocaleString('es-GT') : 'sin fecha';
+            if (!confirm(`RESTAURACIÓN COMPLETA\n\nRespaldo del: ${fechaTxt}\nSecciones: ${classesList.length}\nMaestros: ${teachersList.length}\n\nSe reemplazarán los alumnos, cuadros, asistencia y notas que estén en el respaldo. Lo que no esté en el respaldo no se borra.\n\n¿Continuar?`)) return;
+            showToast('Restaurando respaldo completo... no cierres la aplicación.', 'success');
+            const failures = [];
+            for (const clsBackup of classesList) {
+                try {
+                    await restoreClassFromBackup(clsBackup);
+                } catch (err) {
+                    failures.push(`Sección ${clsBackup.grade || ''} ${clsBackup.section || clsBackup.id || ''}: ${err.code || err.message}`);
+                }
+            }
+            for (const t of teachersList) {
+                try {
+                    await writeTeacherPrivateData(
+                        t.uid,
+                        cleanAttendanceFromBackup(t.attendanceByClass),
+                        (t.gradebooksByClass && typeof t.gradebooksByClass === 'object') ? t.gradebooksByClass : {},
+                        { track: false }
+                    );
+                } catch (err) {
+                    failures.push(`Maestro ${t.name || t.email || t.uid}: ${err.code || err.message}`);
+                }
+            }
+            await loadSharedCatalogAndPrivateAttendance().catch(() => renderAllUI());
+            if (failures.length > 0) {
+                console.error('Errores al restaurar:', failures);
+                showToast(`Restauración con ${failures.length} error(es). Primero: ${failures[0]}`, 'error');
+            } else {
+                showToast(`Respaldo restaurado: ${classesList.length} sección(es) y ${teachersList.length} maestro(s).`, 'success');
             }
         };
 
@@ -1631,38 +1729,7 @@
                 await writeTeacherPrivateData(targetUid, cleanAttendance, cleanGradebooks, { track: false });
                 if (selectedGuideClassId && Array.isArray(loadedTeacherBackupData.aulasCatalogo)) {
                     const clsBackup = loadedTeacherBackupData.aulasCatalogo.find(c => c.id === selectedGuideClassId);
-                    if (clsBackup) {
-                        const targetDocId = clsBackup.docId || clsBackup.id;
-                        await setDoc(doc(db, "aulas_catalogo", targetDocId), {
-                            id: clsBackup.id,
-                            grade: clsBackup.grade || '',
-                            section: clsBackup.section || '',
-                            guideUid: clsBackup.guideUid || targetUid,
-                            guideName: clsBackup.guideName || targetName
-                        }, { merge: true });
-                        if (Array.isArray(clsBackup.students) && clsBackup.students.length > 0) {
-                            const batch = writeBatch(db);
-                            clsBackup.students.forEach((st, idx) => {
-                                const safeSid = sanitizeFirestoreDocId(st.id);
-                                if (safeSid) {
-                                    batch.set(doc(db, "aulas_catalogo", targetDocId, "alumnos", safeSid), {
-                                        ...st,
-                                        id: st.id,
-                                        descriptor: parseDescriptorArray(st.descriptor),
-                                        _order: typeof st._order === 'number' ? st._order : idx
-                                    });
-                                }
-                            });
-                            await batch.commit();
-                        }
-                        if (Array.isArray(clsBackup.cuadrosEnviados)) {
-                            for (const sentItem of clsBackup.cuadrosEnviados) {
-                                if (sentItem && sentItem.id) {
-                                    await setDoc(doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", sentItem.id), sentItem, { merge: true });
-                                }
-                            }
-                        }
-                    }
+                    if (clsBackup) await restoreClassFromBackup(clsBackup, targetUid, targetName);
                 }
                 if (targetUid === currentUser.uid) {
                     myAttendanceByClass = cleanAttendance;
