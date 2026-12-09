@@ -533,18 +533,25 @@
             <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>INEB Centro Cajolá • Aula Virtual</span>
                 <div id="adminBackupControls" class="hidden flex-wrap items-center justify-center gap-2">
-                    <button type="button" onclick="openTeacherAccessModal()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-[11px] inline-flex items-center gap-1">
-                        Maestros <span id="pendingTeachersBadge" class="hidden bg-crimson-600 text-white rounded-full px-1.5 text-[10px]">0</span>
+                    <button type="button" onclick="openTeacherAccessModal()" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5">
+                        <i data-lucide="users" class="w-3.5 h-3.5"></i> MAESTROS <span id="pendingTeachersBadge" class="hidden bg-white text-crimson-700 rounded-full px-1.5 text-[10px] font-extrabold">0</span>
                     </button>
-                    <button type="button" onclick="exportFullBackupJson()" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-emerald-300 font-bold text-[11px]">
-                        Respaldar JSON
-                    </button>
-                    <button type="button" onclick="document.getElementById('restoreBackupFileInput').click()" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-amber-300 font-bold text-[11px]">
-                        Restaurar Todo (JSON)
-                    </button>
-                    <button type="button" onclick="openRestoreByTeacherModal()" class="px-2.5 py-1 rounded-lg bg-crimson-700 hover:bg-crimson-600 text-white font-bold text-[11px]">
-                        Restaurar por Maestro
-                    </button>
+                    <div class="relative">
+                        <button type="button" onclick="toggleSentItemMenu('adminBackup', event)" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5">
+                            <i data-lucide="database" class="w-3.5 h-3.5"></i> RESPALDO <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <div id="sentItemMenu_adminBackup" class="sent-item-menu hidden absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-40 text-xs font-semibold text-left">
+                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); exportFullBackupJson()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-700"></i> Respaldar JSON
+                            </button>
+                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); document.getElementById('restoreBackupFileInput').click()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-600"></i> Restaurar Todo (JSON)
+                            </button>
+                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); openRestoreByTeacherModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                <i data-lucide="user-cog" class="w-3.5 h-3.5 text-crimson-600"></i> Restaurar por Maestro o Sección
+                            </button>
+                        </div>
+                    </div>
                     <input type="file" id="restoreBackupFileInput" accept="application/json,.json" onchange="restoreFullBackupJson(event)" class="hidden">
                 </div>
                 <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
