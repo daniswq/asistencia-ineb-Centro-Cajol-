@@ -1726,6 +1726,21 @@
             scheduleSaveGradebook();
         };
 
+        // Un clic en Mis Cursos: activa y resalta el curso sin salir de la lista
+        window.activateCourseInMyCourses = (sheetKey) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            if (!myGradebooksByClass[cls.id].sheets[sheetKey]) return;
+            if (!loadedReadOnlyItem && activeSheetId === sheetKey) return;
+            loadedReadOnlyItem = null;
+            activeSheetId = sheetKey;
+            myGradebooksByClass[cls.id].activeSheetId = sheetKey;
+            applyActiveSheetUnit(cls.id);
+            renderGradesUI();
+            scheduleSaveGradebook();
+        };
+
         // Acciones del menú ⋮ de cada curso en Mis Cursos: activa ese curso y ejecuta la acción
         window.courseMenuAction = (sheetKey, action) => {
             document.querySelectorAll('.sent-item-menu').forEach(e => e.classList.add('hidden'));
@@ -2570,13 +2585,14 @@
                         const isCurrent = !loadedReadOnlyItem && activeSheetId === item.key;
                         const jsKey = escapeJsSingle(item.key);
                         return `
-                        <div ondblclick="selectCourseFromMyCourses('${jsKey}')" title="Doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
+                        <div onclick="activateCourseInMyCourses('${jsKey}')" ondblclick="selectCourseFromMyCourses('${jsKey}')" title="Clic para seleccionar, doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <span class="font-bold text-navy-900 break-words min-w-0">${escapeAttr(item.name)}</span>
-                                <span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded shrink-0" title="Última unidad: ${escapeAttr(item.lastUnit)}">${UNIT_ROMAN[item.lastUnit] || 'I'}</span>
                             </div>
-                            <div class="relative shrink-0" ondblclick="event.stopPropagation()">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-[11px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded min-w-[28px] text-center" title="Última unidad: ${escapeAttr(item.lastUnit)}">${UNIT_ROMAN[item.lastUnit] || 'I'}</span>
+                            <div class="relative shrink-0" onclick="event.stopPropagation()" ondblclick="event.stopPropagation()">
                                 <button type="button" onclick="toggleSentItemMenu('${escapeJsSingle('course_' + item.key)}', event)" class="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-navy-900" title="Opciones del curso">
                                     <i data-lucide="more-vertical" class="w-4 h-4"></i>
                                 </button>
@@ -2594,6 +2610,7 @@
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar
                                     </button>
                                 </div>
+                            </div>
                             </div>
                         </div>
                         `;
