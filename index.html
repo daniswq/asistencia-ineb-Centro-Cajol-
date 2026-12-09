@@ -1237,12 +1237,141 @@
             return true;
         }
 
+        // ===== Datos privados del docente (asistencia y notas) =====
+        // Se guardan separados para no superar el límite de 1 MB por documento de Firestore:
+        //   docentes/{uid}/asistencia/{clase}__{AAAA-MM}  -> { classId, month, days }
+        //   docentes/{uid}/notas/{clase}                  -> { classId, data }
+        const PRIVATE_ATT_COL = 'asistencia';
+        const PRIVATE_GB_COL = 'notas';
+        let privateSavedState = { uid: null, att: {}, gb: {} };
+
+        function privateDocId(raw) {
+            return String(raw || '').trim().replace(/[\/\\]+/g, '_') || '_';
+        }
+
+        function splitAttendanceForCloud(attByClass) {
+            const out = {};
+            Object.keys(attByClass || {}).forEach((classId) => {
+                const days = attByClass[classId] || {};
+                Object.keys(days).forEach((dateKey) => {
+                    const month = String(dateKey).slice(0, 7);
+                    const id = privateDocId(`${classId}__${month}`);
+                    if (!out[id]) out[id] = { classId, month, days: {} };
+                    out[id].days[dateKey] = days[dateKey];
+                });
+            });
+            return out;
+        }
+
+        function splitGradebooksForCloud(gbByClass) {
+            const out = {};
+            Object.keys(gbByClass || {}).forEach((classId) => {
+                if (gbByClass[classId] && typeof gbByClass[classId] === 'object') {
+                    out[privateDocId(classId)] = { classId, data: gbByClass[classId] };
+                }
+            });
+            return out;
+        }
+
+        // Lee la asistencia y notas de un docente: datos antiguos del documento principal + documentos separados
+        async function fetchTeacherPrivateData(uid, mainData) {
+            const legacyAtt = (mainData && mainData.attendanceByClass && typeof mainData.attendanceByClass === 'object') ? mainData.attendanceByClass : {};
+            const legacyGb = (mainData && mainData.gradebooksByClass && typeof mainData.gradebooksByClass === 'object') ? mainData.gradebooksByClass : {};
+            const [attSnap, gbSnap] = await Promise.all([
+                getDocs(collection(db, "docentes", uid, PRIVATE_ATT_COL)),
+                getDocs(collection(db, "docentes", uid, PRIVATE_GB_COL))
+            ]);
+            const attendanceByClass = {};
+            Object.keys(legacyAtt).forEach((k) => {
+                attendanceByClass[k] = { ...(legacyAtt[k] || {}) };
+            });
+            const gradebooksByClass = { ...legacyGb };
+            attSnap.forEach((d) => {
+                const v = d.data() || {};
+                if (!v.classId || !v.days || typeof v.days !== 'object') return;
+                if (!attendanceByClass[v.classId]) attendanceByClass[v.classId] = {};
+                Object.assign(attendanceByClass[v.classId], v.days);
+            });
+            gbSnap.forEach((d) => {
+                const v = d.data() || {};
+                if (!v.classId || !v.data || typeof v.data !== 'object') return;
+                gradebooksByClass[v.classId] = v.data;
+            });
+            const hasLegacy = Boolean(mainData && (mainData.attendanceByClass !== undefined || mainData.gradebooksByClass !== undefined));
+            return { attendanceByClass, gradebooksByClass, hasLegacy };
+        }
+
+        // Marca como "ya guardado en la nube" lo que se acaba de leer, para escribir después solo lo que cambie
+        function setPrivateSavedState(uid, attByClass, gbByClass) {
+            const toJson = (m) => {
+                const o = {};
+                Object.keys(m).forEach((id) => { o[id] = JSON.stringify(m[id]); });
+                return o;
+            };
+            privateSavedState = {
+                uid,
+                att: toJson(splitAttendanceForCloud(attByClass)),
+                gb: toJson(splitGradebooksForCloud(gbByClass))
+            };
+        }
+
+        // Escribe solo los documentos que cambiaron. Con track=true también borra los que ya no existen.
+        async function writeTeacherPrivateData(uid, attByClass, gbByClass, { track = true, parts = ['att', 'gb'] } = {}) {
+            const ops = [];
+            const nextJson = { att: {}, gb: {} };
+            const useTrack = track && privateSavedState.uid === uid;
+            const plan = [];
+            if (parts.includes('att')) plan.push(['att', PRIVATE_ATT_COL, splitAttendanceForCloud(attByClass)]);
+            if (parts.includes('gb')) plan.push(['gb', PRIVATE_GB_COL, splitGradebooksForCloud(gbByClass)]);
+            plan.forEach(([kind, col, docsMap]) => {
+                const prev = useTrack ? privateSavedState[kind] : {};
+                Object.keys(docsMap).forEach((id) => {
+                    const json = JSON.stringify(docsMap[id]);
+                    nextJson[kind][id] = json;
+                    if (prev[id] !== json) ops.push({ type: 'set', ref: doc(db, "docentes", uid, col, id), data: docsMap[id] });
+                });
+                if (useTrack) {
+                    Object.keys(prev).forEach((id) => {
+                        if (!(id in docsMap)) ops.push({ type: 'delete', ref: doc(db, "docentes", uid, col, id) });
+                    });
+                }
+            });
+            for (let i = 0; i < ops.length; i += 400) {
+                const batch = writeBatch(db);
+                ops.slice(i, i + 400).forEach((op) => {
+                    if (op.type === 'set') batch.set(op.ref, op.data);
+                    else batch.delete(op.ref);
+                });
+                await batch.commit();
+            }
+            if (track) {
+                if (privateSavedState.uid !== uid) privateSavedState = { uid, att: {}, gb: {} };
+                parts.forEach((kind) => { privateSavedState[kind] = nextJson[kind]; });
+            }
+            return ops.length;
+        }
+
+        // Pasa los datos antiguos (todo en un solo documento) al formato separado y libera el documento principal
+        async function migrateLegacyPrivateData(uid, attByClass, gbByClass) {
+            privateSavedState = { uid, att: {}, gb: {} };
+            await writeTeacherPrivateData(uid, attByClass, gbByClass, { track: true });
+            await updateDoc(doc(db, "docentes", uid), {
+                attendanceByClass: deleteField(),
+                gradebooksByClass: deleteField(),
+                privateDataV2: true
+            });
+        }
+
         window.exportFullBackupJson = async () => {
             if (!currentUser || !cloudDataLoaded) {
                 showToast('Espera a que carguen tus datos antes de respaldar.', 'error');
                 return;
             }
             try {
+                if (!(await ensureAllClassesLoaded())) {
+                    showToast('No se pudieron descargar todas las secciones. Revisa tu conexión e intenta de nuevo.', 'error');
+                    return;
+                }
                 const catalogBackup = [];
                 const allSentByClass = {};
                 for (const cls of catalogClasses) {
@@ -1270,16 +1399,20 @@
                 }
                 const docentesBackup = [];
                 const docentesSnap = await getDocs(collection(db, "docentes"));
-                docentesSnap.forEach((dSnap) => {
+                for (const dSnap of docentesSnap.docs) {
                     const dData = dSnap.data() || {};
+                    let priv = { attendanceByClass: dData.attendanceByClass || {}, gradebooksByClass: dData.gradebooksByClass || {} };
+                    try {
+                        priv = await fetchTeacherPrivateData(dSnap.id, dData);
+                    } catch (_) {}
                     docentesBackup.push({
                         uid: dSnap.id,
                         name: dData.name || '',
                         email: dData.email || '',
-                        attendanceByClass: dData.attendanceByClass || {},
-                        gradebooksByClass: dData.gradebooksByClass || {}
+                        attendanceByClass: priv.attendanceByClass || {},
+                        gradebooksByClass: priv.gradebooksByClass || {}
                     });
-                });
+                }
                 const payload = {
                     app: 'Aula Virtual INEB Centro Cajolá',
                     scope: 'general_backup_with_teachers',
@@ -1345,10 +1478,8 @@
                         }
                     }
                 }
-                cloudDataLoaded = true;
+                await writeTeacherPrivateData(currentUser.uid, myAttendanceByClass, myGradebooksByClass);
                 await loadSharedCatalogAndPrivateAttendance().catch(() => renderAllUI());
-                await window.saveCurrentGradebookToCloud(false);
-                await saveMyPrivateAttendanceToCloud();
                 showToast('Respaldo restaurado y guardado en Firestore.', 'success');
             } catch (err) {
                 showToast('No se pudo leer el respaldo: ' + err.message, 'error');
@@ -1497,10 +1628,7 @@
                 const cleanGradebooks = (extracted.gradebooksByClass && typeof extracted.gradebooksByClass === 'object')
                     ? extracted.gradebooksByClass
                     : {};
-                await setDoc(doc(db, "docentes", targetUid), {
-                    attendanceByClass: cleanAttendance,
-                    gradebooksByClass: cleanGradebooks
-                }, { merge: true });
+                await writeTeacherPrivateData(targetUid, cleanAttendance, cleanGradebooks, { track: false });
                 if (selectedGuideClassId && Array.isArray(loadedTeacherBackupData.aulasCatalogo)) {
                     const clsBackup = loadedTeacherBackupData.aulasCatalogo.find(c => c.id === selectedGuideClassId);
                     if (clsBackup) {
@@ -1598,6 +1726,7 @@
                     section: c.section || '',
                     guideUid: c.guideUid || '',
                     guideName: c.guideName || 'Docente Guía',
+                    _studentsLoaded: c._studentsLoaded !== false,
                     students: (c.students || []).map(s => ({
                         id: s.id,
                         studentCode: s.studentCode || '',
@@ -1610,7 +1739,9 @@
                         healthMedication: s.healthMedication || '',
                         emergencyPhone: s.emergencyPhone || '',
                         active: s.active !== false,
-                        photo: s.photo || 'logoineb.png',
+                        // Las fotos no se guardan en el celular (pesan mucho); se vuelven a descargar de la nube
+                        photo: 'logoineb.png',
+                        _photoOmitted: Boolean((s.photo && s.photo !== 'logoineb.png') || s._photoOmitted),
                         descriptor: Array.from(s.descriptor || [])
                     }))
                 }));
@@ -1622,7 +1753,9 @@
                     myGradebooksByClass: payload.myGradebooksByClass || {},
                     receivedGradebooksByClass: payload.receivedGradebooksByClass || {}
                 }));
-            } catch (_) {}
+            } catch (cacheErr) {
+                console.warn('No se pudo guardar la copia local:', cacheErr);
+            }
         }
 
         function loadLocalCache(uid) {
@@ -2013,37 +2146,9 @@
             if (!canWritePrivateCloudData()) return false;
             try {
                 const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
-                const teacherRef = doc(db, "docentes", currentUser.uid);
-                if (deleteOpts && deleteOpts.classId && deleteOpts.deletedSheetId) {
-                    const fieldPath = `gradebooksByClass.${deleteOpts.classId}.sheets.${deleteOpts.deletedSheetId}`;
-                    try {
-                        await updateDoc(teacherRef, {
-                            name: shownName,
-                            email: currentUser.email || '',
-                            [fieldPath]: deleteField(),
-                            [`gradebooksByClass.${deleteOpts.classId}.activeSheetId`]: myGradebooksByClass[deleteOpts.classId]?.activeSheetId || 'sheet_default'
-                        });
-                    } catch (_) {
-                        await setDoc(teacherRef, {
-                            name: shownName,
-                            email: currentUser.email || '',
-                            gradebooksByClass: {
-                                [deleteOpts.classId]: {
-                                    activeSheetId: myGradebooksByClass[deleteOpts.classId]?.activeSheetId || 'sheet_default',
-                                    sheets: {
-                                        [deleteOpts.deletedSheetId]: deleteField()
-                                    }
-                                }
-                            }
-                        }, { merge: true });
-                    }
-                } else {
-                    await setDoc(teacherRef, {
-                        name: shownName,
-                        email: currentUser.email || '',
-                        gradebooksByClass: myGradebooksByClass
-                    }, { merge: true });
-                }
+                // Cada sección se guarda en su propio documento (docentes/{uid}/notas/{clase});
+                // al borrar un curso, se reescribe la sección completa sin ese curso.
+                await writeTeacherPrivateData(currentUser.uid, myAttendanceByClass, myGradebooksByClass, { parts: ['gb'] });
                 saveLocalCache(currentUser.uid, {
                     teacherName: shownName,
                     catalogClasses,
@@ -4071,9 +4176,8 @@
                 await setDoc(doc(db, "docentes", userCredential.user.uid), {
                     name,
                     email,
-                    attendanceByClass: {},
-                    gradebooksByClass: {},
-                    classesMigrated: true
+                    classesMigrated: true,
+                    privateDataV2: true
                 }, { merge: true });
                 showToast('¡Cuenta creada!', 'success');
             } catch (error) {
@@ -4237,16 +4341,117 @@
             };
         }
 
+        // Une los alumnos del formato antiguo (arreglo en el documento del aula) con la subcolección "alumnos"
+        function buildClassStudentsList(legacyArr, alumnosSnap, debugErrors = []) {
+            const studentsMap = new Map();
+            (legacyArr || []).forEach((s, idx) => {
+                if (s && s.id) {
+                    const sid = String(s.id).trim();
+                    studentsMap.set(sid, mergeStudentSources(studentsMap.get(sid), { ...s, id: sid }, idx));
+                }
+            });
+            if (alumnosSnap) {
+                alumnosSnap.forEach((aDoc) => {
+                    try {
+                        const s = aDoc.data();
+                        const sid = String((s && s.id) || aDoc.id).trim();
+                        if (s && sid) {
+                            const prevEntry = studentsMap.get(sid);
+                            const merged = mergeStudentSources(prevEntry, { ...s, id: sid }, prevEntry ? prevEntry._order : 999999);
+                            studentsMap.set(sid, merged);
+                        }
+                    } catch (oneErr) {
+                        debugErrors.push(`Alumno ${aDoc.id}: ${oneErr.message}`);
+                    }
+                });
+            }
+            return Array.from(studentsMap.values())
+                .sort((a, b) => (a._order ?? 0) - (b._order ?? 0))
+                .map(({ _order, ...rest }) => rest);
+        }
+
+        // Descarga los alumnos (con fotos) de una sección solo cuando se necesita
+        const classStudentsLoading = {};
+        async function ensureClassStudentsLoaded(cls) {
+            if (!cls || cls._studentsLoaded !== false) return true;
+            if (classStudentsLoading[cls.id]) return classStudentsLoading[cls.id];
+            const docId = cls._docId || cls.id;
+            classStudentsLoading[cls.id] = getDocs(collection(db, "aulas_catalogo", docId, "alumnos"))
+                .then((snap) => {
+                    cls.students = buildClassStudentsList(cls._legacyStudents || [], snap);
+                    cls._studentsLoaded = true;
+                    return true;
+                })
+                .catch((err) => {
+                    showToast('No se pudieron cargar los alumnos de esta sección: ' + (err.code || err.message), 'error');
+                    return false;
+                })
+                .finally(() => { delete classStudentsLoading[cls.id]; });
+            return classStudentsLoading[cls.id];
+        }
+
+        async function ensureAllClassesLoaded() {
+            const results = await Promise.all(catalogClasses.map(c => ensureClassStudentsLoaded(c)));
+            return results.every(Boolean);
+        }
+
         async function loadSharedCatalogAndPrivateAttendance() {
             cloudDataLoaded = false;
             const loadedClasses = [];
             const receivedMap = {};
             const debugErrors = [];
-            let teacherDocError = null;
-            const teacherPromise = getDoc(doc(db, "docentes", currentUser.uid)).catch((docErr) => {
-                teacherDocError = docErr;
+            const uid = currentUser.uid;
+            let teacherSnap = null;
+            try {
+                teacherSnap = await getDoc(doc(db, "docentes", uid));
+            } catch (docErr) {
                 debugErrors.push(`docentes: ${docErr.code || docErr.message}`);
-                return null;
+                console.error("Errores Firestore:", debugErrors);
+                throw docErr;
+            }
+            let resolvedName = currentUser.displayName || currentUser.email;
+            let tData = null;
+            if (teacherSnap.exists()) {
+                tData = teacherSnap.data() || {};
+                if (tData.name) resolvedName = tData.name;
+                if (!tData.name || !tData.email) {
+                    setDoc(doc(db, "docentes", uid), {
+                        name: tData.name || currentUser.displayName || '',
+                        email: tData.email || currentUser.email || ''
+                    }, { merge: true }).catch(() => {});
+                }
+            } else {
+                await setDoc(doc(db, "docentes", uid), {
+                    name: currentUser.displayName || '',
+                    email: currentUser.email || '',
+                    classesMigrated: true,
+                    privateDataV2: true
+                }, { merge: true });
+            }
+            const priv = await fetchTeacherPrivateData(uid, tData);
+            if (priv.hasLegacy) {
+                try {
+                    await migrateLegacyPrivateData(uid, priv.attendanceByClass, priv.gradebooksByClass);
+                } catch (migErr) {
+                    debugErrors.push(`migración: ${migErr.code || migErr.message}`);
+                    setPrivateSavedState(uid, priv.attendanceByClass, priv.gradebooksByClass);
+                }
+            } else {
+                setPrivateSavedState(uid, priv.attendanceByClass, priv.gradebooksByClass);
+            }
+            const hasData = (obj) => obj && typeof obj === 'object' && Object.keys(obj).length > 0;
+            const wantedIds = new Set();
+            Object.keys(priv.attendanceByClass).forEach(k => { if (hasData(priv.attendanceByClass[k])) wantedIds.add(k); });
+            Object.keys(priv.gradebooksByClass).forEach(k => {
+                const gb = priv.gradebooksByClass[k];
+                if (gb && gb.sheets && Object.values(gb.sheets).some(sh => (sh && (sh.courseName || '').trim()))) wantedIds.add(k);
+            });
+            if (activeClassId) wantedIds.add(activeClassId);
+            catalogClasses.forEach(c => {
+                if (c._studentsLoaded !== false && c.students && c.students.length > 0) {
+                    wantedIds.add(c.id);
+                    if (c._docId) wantedIds.add(c._docId);
+                }
             });
             let catalogSnap = null;
             try {
@@ -4258,41 +4463,20 @@
                 await Promise.all(catalogSnap.docs.map(async (docSnap) => {
                     const data = docSnap.data() || {};
                     const classId = data.id || docSnap.id;
-                    const studentsMap = new Map();
-                    (data.students || []).forEach((s, idx) => {
-                        if (s && s.id) {
-                            const sid = String(s.id).trim();
-                            studentsMap.set(sid, mergeStudentSources(studentsMap.get(sid), { ...s, id: sid }, idx));
-                        }
-                    });
-                    const isGuideOfThisClass = Boolean(currentUser && data.guideUid === currentUser.uid);
+                    const isGuideOfThisClass = Boolean(data.guideUid === uid);
+                    const shouldLoad = isGuideOfThisClass || wantedIds.has(classId) || wantedIds.has(docSnap.id);
+                    const legacyStudents = Array.isArray(data.students) ? data.students : [];
                     const [alunosRes, cuadrosRes] = await Promise.all([
-                        getDocs(collection(db, "aulas_catalogo", docSnap.id, "alumnos")).catch((subErr) => {
-                            debugErrors.push(`Subcolección alumnos (${docSnap.id}): ${subErr.code || subErr.message}`);
-                            return null;
-                        }),
+                        shouldLoad
+                            ? getDocs(collection(db, "aulas_catalogo", docSnap.id, "alumnos")).catch((subErr) => {
+                                debugErrors.push(`Subcolección alumnos (${docSnap.id}): ${subErr.code || subErr.message}`);
+                                return null;
+                            })
+                            : Promise.resolve(null),
                         isGuideOfThisClass
                             ? getDocs(collection(db, "aulas_catalogo", docSnap.id, "cuadros_enviados")).catch(() => null)
                             : Promise.resolve(null)
                     ]);
-                    if (alunosRes) {
-                        alunosRes.forEach((aDoc) => {
-                            try {
-                                const s = aDoc.data();
-                                const sid = String((s && s.id) || aDoc.id).trim();
-                                if (s && sid) {
-                                    const prevEntry = studentsMap.get(sid);
-                                    const merged = mergeStudentSources(prevEntry, { ...s, id: sid }, prevEntry ? prevEntry._order : 999999);
-                                    studentsMap.set(sid, merged);
-                                }
-                            } catch (oneErr) {
-                                debugErrors.push(`Alumno ${aDoc.id}: ${oneErr.message}`);
-                            }
-                        });
-                    }
-                    const orderedStudents = Array.from(studentsMap.values())
-                        .sort((a, b) => (a._order ?? 0) - (b._order ?? 0))
-                        .map(({ _order, ...rest }) => rest);
                     const clsObj = {
                         id: classId,
                         _docId: docSnap.id,
@@ -4300,7 +4484,9 @@
                         section: data.section || '',
                         guideUid: data.guideUid || '',
                         guideName: data.guideName || 'Docente Guía',
-                        students: orderedStudents
+                        students: buildClassStudentsList(legacyStudents, alunosRes, debugErrors),
+                        _legacyStudents: legacyStudents,
+                        _studentsLoaded: Boolean(shouldLoad && alunosRes)
                     };
                     loadedClasses.push(clsObj);
                     const sentItems = [];
@@ -4315,38 +4501,15 @@
                     receivedMap[classId] = sentItems;
                 }));
             }
-            let resolvedName = currentUser.displayName || currentUser.email;
-            let resolvedAttendance = {};
-            let resolvedGradebooks = {};
-            const teacherSnap = await teacherPromise;
-            if (teacherDocError) {
-                cloudDataLoaded = false;
-                throw teacherDocError;
-            }
-            if (teacherSnap && teacherSnap.exists()) {
-                const tData = teacherSnap.data() || {};
-                if (tData.name) resolvedName = tData.name;
-                resolvedAttendance = (tData.attendanceByClass && typeof tData.attendanceByClass === 'object') ? tData.attendanceByClass : {};
-                resolvedGradebooks = (tData.gradebooksByClass && typeof tData.gradebooksByClass === 'object') ? tData.gradebooksByClass : {};
-                cloudDataLoaded = true;
-            } else if (currentUser) {
-                await setDoc(doc(db, "docentes", currentUser.uid), {
-                    name: currentUser.displayName || '',
-                    email: currentUser.email || '',
-                    attendanceByClass: {},
-                    gradebooksByClass: {},
-                    classesMigrated: true
-                }, { merge: true });
-                cloudDataLoaded = true;
-            }
             if (debugErrors.length > 0) {
                 console.error("Errores Firestore:", debugErrors);
             }
+            cloudDataLoaded = true;
             applyLoadedDataToState({
                 teacherName: resolvedName,
                 classes: loadedClasses,
-                attendanceByClass: resolvedAttendance,
-                gradebooksByClass: resolvedGradebooks,
+                attendanceByClass: priv.attendanceByClass,
+                gradebooksByClass: priv.gradebooksByClass,
                 receivedByClass: receivedMap
             });
             saveLocalCache(currentUser.uid, {
@@ -4371,7 +4534,7 @@
                 healthMedication: s.healthMedication || '',
                 emergencyPhone: s.emergencyPhone || '',
                 active: s.active !== false,
-                photo: s.photo,
+                ...(s._photoOmitted ? {} : { photo: s.photo }),
                 descriptor: Array.from(s.descriptor || []),
                 _order: orderIndex
             };
@@ -4400,7 +4563,12 @@
             const safeStudentDocId = sanitizeFirestoreDocId(student.id);
             if (!safeStudentDocId) return false;
             try {
-                await setDoc(doc(db, "aulas_catalogo", targetClassDocId, "alumnos", safeStudentDocId), serializeStudentDoc(student, orderIndex));
+                // Si la foto no está cargada en este celular, se conserva la que ya está en la nube
+                await setDoc(
+                    doc(db, "aulas_catalogo", targetClassDocId, "alumnos", safeStudentDocId),
+                    serializeStudentDoc(student, orderIndex),
+                    student._photoOmitted ? { merge: true } : {}
+                );
                 return true;
             } catch (err) {
                 showToast('Error al guardar alumno en Firestore: ' + (err.code || err.message), 'error');
@@ -4449,11 +4617,7 @@
             if (!canWritePrivateCloudData()) return false;
             try {
                 const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
-                await setDoc(doc(db, "docentes", currentUser.uid), {
-                    name: shownName,
-                    email: currentUser.email || '',
-                    attendanceByClass: myAttendanceByClass
-                }, { merge: true });
+                await writeTeacherPrivateData(currentUser.uid, myAttendanceByClass, myGradebooksByClass, { parts: ['att'] });
                 saveLocalCache(currentUser.uid, {
                     teacherName: shownName,
                     catalogClasses,
@@ -4559,6 +4723,9 @@
             delete myAttendanceByClass[cls.id];
             delete myGradebooksByClass[cls.id];
             delete receivedGradebooksByClass[cls.id];
+            if (cloudDataLoaded) {
+                writeTeacherPrivateData(currentUser.uid, myAttendanceByClass, myGradebooksByClass).catch(() => {});
+            }
             activeClassId = null;
             renderClassSelector();
             showToast('Aula eliminada.', 'success');
@@ -4777,7 +4944,28 @@
             e.target.value = '';
         };
 
-        async function processImageForRegistration(dataUrl) {
+        // Reduce la foto a un máximo de 640 px para que pese poco (las fotos de galería pesan varios MB)
+        function downscaleImageDataUrl(dataUrl, maxSide = 640, quality = 0.85) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const w = img.naturalWidth || img.width;
+                    const h = img.naturalHeight || img.height;
+                    const scale = Math.min(1, maxSide / Math.max(w, h));
+                    if (scale >= 1 && dataUrl.length < 200000) { resolve(dataUrl); return; }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(w * scale));
+                    canvas.height = Math.max(1, Math.round(h * scale));
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        async function processImageForRegistration(rawDataUrl) {
+            const dataUrl = await downscaleImageDataUrl(rawDataUrl);
             if (!modelsLoaded) { showToast('Espera a que cargue la IA.', 'error'); return; }
             const img = document.getElementById('regPreviewImg');
             img.src = dataUrl;
@@ -4823,6 +5011,7 @@
             const healthCondition = document.getElementById('regHealthCondition').value.trim();
             const healthMedication = document.getElementById('regHealthMedication').value.trim();
             if (!id || !name) { showToast('Ingresa clave y nombre del alumno.', 'error'); return; }
+            if (cls._studentsLoaded === false && !(await ensureClassStudentsLoaded(cls))) return;
             if (cls.students.some(s => s.id === id)) { showToast('Ya existe un alumno con esa clave en esta aula.', 'error'); return; }
             const newStudent = {
                 id,
@@ -5522,6 +5711,20 @@
         function renderAllUI() {
             const cls = getActiveClass();
             if (!cls) return;
+            if (cls._studentsLoaded === false && currentUser && navigator.onLine !== false) {
+                ensureClassStudentsLoaded(cls).then((ok) => {
+                    if (!ok) return;
+                    rebuildFaceMatcher();
+                    if (getActiveClass() === cls) renderAllUI();
+                    saveLocalCache(currentUser.uid, {
+                        teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || '',
+                        catalogClasses,
+                        myAttendanceByClass,
+                        myGradebooksByClass,
+                        receivedGradebooksByClass
+                    });
+                });
+            }
             ensureClassSheetsStructure(cls.id);
             activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
             applyActiveSheetUnit(cls.id);
