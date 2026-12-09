@@ -162,6 +162,20 @@
         <div class="w-12 h-12 border-4 border-crimson-600 border-t-transparent rounded-full animate-spin"></div>
         <p class="text-sm font-bold tracking-wide">Conectando con la Nube INEB...</p>
     </div>
+    <div id="pendingApprovalScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-t-8 border-amber-500 space-y-4 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center">
+                <i data-lucide="lock" class="w-7 h-7 text-amber-700"></i>
+            </div>
+            <h2 class="text-lg font-bold text-navy-900">Cuenta pendiente de aprobación</h2>
+            <p class="text-sm text-slate-600">Tu cuenta <strong id="pendingApprovalEmail" class="text-navy-900"></strong> fue creada, pero el administrador debe aprobarla antes de que puedas ver secciones, alumnos y notas.</p>
+            <p class="text-xs text-slate-500">Avisa al administrador del instituto. Cuando te apruebe, presiona "Volver a comprobar".</p>
+            <div class="flex flex-col sm:flex-row gap-2 justify-center pt-1">
+                <button type="button" onclick="location.reload()" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">Volver a comprobar</button>
+                <button type="button" onclick="logoutTeacher()" class="px-4 py-2 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold">Cerrar sesión</button>
+            </div>
+        </div>
+    </div>
     <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-t-8 border-crimson-600 space-y-6">
             <div class="text-center space-y-2">
@@ -519,6 +533,9 @@
             <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>INEB Centro Cajolá • Aula Virtual</span>
                 <div id="adminBackupControls" class="hidden flex-wrap items-center justify-center gap-2">
+                    <button type="button" onclick="openTeacherAccessModal()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-[11px] inline-flex items-center gap-1">
+                        Maestros <span id="pendingTeachersBadge" class="hidden bg-crimson-600 text-white rounded-full px-1.5 text-[10px]">0</span>
+                    </button>
                     <button type="button" onclick="exportFullBackupJson()" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-emerald-300 font-bold text-[11px]">
                         Respaldar JSON
                     </button>
@@ -533,6 +550,20 @@
                 <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
+    </div>
+    <div id="teacherAccessModal" onclick="if(event.target === this) closeTeacherAccessModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                    <h3 class="font-bold text-navy-900 text-base">Maestros y accesos</h3>
+                    <p class="text-[11px] text-slate-500">Solo las cuentas aprobadas pueden ver y modificar datos.</p>
+                </div>
+                <button type="button" onclick="closeTeacherAccessModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="teacherAccessList" class="space-y-1.5 overflow-y-auto text-xs"></div>
+        </div>
     </div>
     <div id="restoreByTeacherModal" onclick="if(event.target === this) closeRestoreByTeacherModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-4">
@@ -4313,6 +4344,7 @@
                 await setDoc(doc(db, "docentes", userCredential.user.uid), {
                     name,
                     email,
+                    aprobado: false,
                     classesMigrated: true,
                     privateDataV2: true
                 }, { merge: true });
@@ -4370,6 +4402,120 @@
             renderClassSelector();
         }
 
+        // ===== Control de acceso =====
+        // Cuentas nuevas quedan con aprobado:false hasta que el administrador las apruebe.
+        // Las cuentas creadas antes de este cambio (sin el campo) siguen con acceso.
+        async function checkTeacherAccess(user) {
+            if (user.uid === ADMIN_UID) return 'ok';
+            try {
+                const snap = await getDoc(doc(db, "docentes", user.uid));
+                if (!snap.exists()) {
+                    await setDoc(doc(db, "docentes", user.uid), {
+                        name: user.displayName || '',
+                        email: user.email || '',
+                        aprobado: false,
+                        classesMigrated: true,
+                        privateDataV2: true
+                    }, { merge: true }).catch(() => {});
+                    return 'pending';
+                }
+                return snap.data().aprobado === false ? 'pending' : 'ok';
+            } catch (err) {
+                // Sin conexión: solo deja entrar a quien ya tenía datos guardados en este celular
+                return loadLocalCache(user.uid) ? 'ok' : 'pending';
+            }
+        }
+
+        let teacherAccessRows = [];
+
+        async function fetchTeacherAccessRows() {
+            const snap = await getDocs(collection(db, "docentes"));
+            const rows = [];
+            snap.forEach((d) => {
+                const v = d.data() || {};
+                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado });
+            });
+            const rank = (r) => (r.aprobado === false ? 0 : 1);
+            rows.sort((a, b) => rank(a) - rank(b) || (a.name || a.email).localeCompare(b.name || b.email));
+            return rows;
+        }
+
+        async function refreshPendingTeachersBadge() {
+            try {
+                teacherAccessRows = await fetchTeacherAccessRows();
+                const pending = teacherAccessRows.filter(r => r.aprobado === false && r.uid !== ADMIN_UID).length;
+                const badge = document.getElementById('pendingTeachersBadge');
+                if (badge) {
+                    badge.textContent = pending;
+                    badge.classList.toggle('hidden', pending === 0);
+                }
+            } catch (_) {}
+        }
+
+        function renderTeacherAccessList() {
+            const box = document.getElementById('teacherAccessList');
+            if (!box) return;
+            if (teacherAccessRows.length === 0) {
+                box.innerHTML = '<p class="text-slate-500">No hay cuentas registradas.</p>';
+                return;
+            }
+            box.innerHTML = teacherAccessRows.map((r) => {
+                const isAdmin = r.uid === ADMIN_UID;
+                const pending = r.aprobado === false;
+                const jsUid = escapeJsSingle(r.uid);
+                const status = isAdmin
+                    ? '<span class="text-[10px] font-extrabold bg-navy-900 text-white px-1.5 py-0.5 rounded">Administrador</span>'
+                    : pending
+                        ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded">Sin acceso</span>'
+                        : '<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Aprobado</span>';
+                const action = isAdmin ? '' : pending
+                    ? `<button type="button" onclick="setTeacherApproval('${jsUid}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Aprobar</button>`
+                    : `<button type="button" onclick="setTeacherApproval('${jsUid}', false)" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold">Quitar acceso</button>`;
+                return `
+                <div class="flex items-center justify-between gap-2 border ${pending && !isAdmin ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-white'} rounded-lg px-3 py-2">
+                    <div class="min-w-0">
+                        <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
+                        <div class="text-slate-500 truncate">${escapeAttr(r.email || r.uid)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">${status}${action}</div>
+                </div>`;
+            }).join('');
+        }
+
+        window.openTeacherAccessModal = async () => {
+            if (!isAdminUser()) return;
+            document.getElementById('teacherAccessModal').classList.remove('hidden');
+            document.getElementById('teacherAccessList').innerHTML = '<p class="text-slate-500">Cargando cuentas...</p>';
+            lucide.createIcons();
+            try {
+                teacherAccessRows = await fetchTeacherAccessRows();
+                renderTeacherAccessList();
+                refreshPendingTeachersBadge();
+            } catch (err) {
+                document.getElementById('teacherAccessList').innerHTML = `<p class="text-crimson-600">No se pudieron cargar las cuentas: ${escapeAttr(err.code || err.message)}</p>`;
+            }
+        };
+
+        window.closeTeacherAccessModal = () => {
+            document.getElementById('teacherAccessModal').classList.add('hidden');
+        };
+
+        window.setTeacherApproval = async (uid, approve) => {
+            if (!isAdminUser() || uid === ADMIN_UID) return;
+            const row = teacherAccessRows.find(r => r.uid === uid);
+            const label = row ? (row.name || row.email) : uid;
+            if (!approve && !confirm(`¿Quitar el acceso a "${label}"? Ya no podrá ver ni modificar datos. Su asistencia y notas no se borran.`)) return;
+            try {
+                await updateDoc(doc(db, "docentes", uid), { aprobado: Boolean(approve) });
+                if (row) row.aprobado = Boolean(approve);
+                renderTeacherAccessList();
+                refreshPendingTeachersBadge();
+                showToast(approve ? `${label} aprobado.` : `Acceso quitado a ${label}.`, 'success');
+            } catch (err) {
+                showToast('No se pudo cambiar el acceso: ' + (err.code || err.message), 'error');
+            }
+        };
+
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUser = user;
@@ -4378,7 +4524,19 @@
                 const fallbackName = user.displayName || user.email;
                 document.getElementById('currentTeacherName').textContent = fallbackName;
                 document.getElementById('authScreen').classList.add('hidden');
+                const access = await checkTeacherAccess(user);
+                if (access === 'pending') {
+                    try { localStorage.removeItem(getCacheKey(user.uid)); } catch (_) {}
+                    document.getElementById('pendingApprovalEmail').textContent = user.email || '';
+                    document.getElementById('appContainer').classList.add('hidden');
+                    document.getElementById('pendingApprovalScreen').classList.remove('hidden');
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                    lucide.createIcons();
+                    return;
+                }
+                document.getElementById('pendingApprovalScreen').classList.add('hidden');
                 document.getElementById('appContainer').classList.remove('hidden');
+                if (user.uid === ADMIN_UID) refreshPendingTeachersBadge();
                 const cached = loadLocalCache(user.uid);
                 if (cached && cached.catalogClasses.length > 0) {
                     applyLoadedDataToState({
@@ -4418,6 +4576,7 @@
                 selectedGradeStudentId = null;
                 document.getElementById('loadingOverlay').classList.add('hidden');
                 document.getElementById('appContainer').classList.add('hidden');
+                document.getElementById('pendingApprovalScreen').classList.add('hidden');
                 document.getElementById('authScreen').classList.remove('hidden');
             }
         });
@@ -4561,6 +4720,7 @@
                 await setDoc(doc(db, "docentes", uid), {
                     name: currentUser.displayName || '',
                     email: currentUser.email || '',
+                    aprobado: uid === ADMIN_UID,
                     classesMigrated: true,
                     privateDataV2: true
                 }, { merge: true });

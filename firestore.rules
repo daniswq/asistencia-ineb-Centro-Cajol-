@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esAdmin() {
+      return request.auth != null && request.auth.uid == "rT0NToC3vnQ6MvuAT0HMdip3sd13";
+    }
+
+    // Aprobado = administrador, o maestro con registro que no tenga aprobado:false
+    function aprobado() {
+      return esAdmin() || (
+        request.auth != null &&
+        exists(/databases/$(database)/documents/docentes/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/docentes/$(request.auth.uid)).data.get('aprobado', true) == true
+      );
+    }
+
+    match /docentes/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || esAdmin());
+      // Una cuenta nueva se crea sin acceso, hasta que el administrador la apruebe
+      allow create: if esAdmin() || (
+        request.auth != null && request.auth.uid == userId &&
+        request.resource.data.get('aprobado', true) == false
+      );
+      // El maestro puede actualizar su registro, pero no aprobarse a sí mismo
+      allow update: if esAdmin() || (
+        request.auth != null && request.auth.uid == userId &&
+        request.resource.data.get('aprobado', null) == resource.data.get('aprobado', null)
+      );
+      allow delete: if esAdmin();
+
+      match /{subcoleccion}/{docId} {
+        allow read, write: if esAdmin() || (request.auth != null && request.auth.uid == userId && aprobado());
+      }
+    }
+
+    match /aulas_catalogo/{classId} {
+      allow read, write: if aprobado();
+
+      match /alumnos/{studentId} {
+        allow read, write: if aprobado();
+      }
+
+      match /cuadros_enviados/{payloadId} {
+        allow read, write: if aprobado();
+      }
+    }
+  }
+}
