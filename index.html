@@ -444,9 +444,9 @@
                                     <span>Mis Cursos</span>
                                     <span id="myCoursesCountBadge" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
-                                <button type="button" id="btnSubtabOptions" onclick="openGradesOptionsModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
-                                    <i data-lucide="layout-grid" class="w-4 h-4 text-amber-300 shrink-0"></i>
-                                    <span>Opciones</span>
+                                <button type="button" id="btnSubtabOptions" onclick="openNewCourseSheetModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                    <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-300 shrink-0"></i>
+                                    <span>Nuevo Cuadro</span>
                                 </button>
                                 <button type="button" id="btnSubtabReceived" onclick="toggleReceivedGradebooksPanel()" class="hidden px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="inbox" class="w-4 h-4 text-emerald-300 shrink-0"></i>
@@ -1726,6 +1726,29 @@
             scheduleSaveGradebook();
         };
 
+        // Acciones del menú ⋮ de cada curso en Mis Cursos: activa ese curso y ejecuta la acción
+        window.courseMenuAction = (sheetKey, action) => {
+            document.querySelectorAll('.sent-item-menu').forEach(e => e.classList.add('hidden'));
+            const cls = getActiveClass();
+            if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            if (!myGradebooksByClass[cls.id].sheets[sheetKey]) return;
+            if (action === 'borrar') {
+                window.deleteCourseFromMyCourses(sheetKey);
+                return;
+            }
+            const changed = loadedReadOnlyItem || activeSheetId !== sheetKey;
+            loadedReadOnlyItem = null;
+            activeSheetId = sheetKey;
+            myGradebooksByClass[cls.id].activeSheetId = sheetKey;
+            applyActiveSheetUnit(cls.id);
+            renderGradesUI();
+            if (changed) scheduleSaveGradebook();
+            if (action === 'actividades') window.openActivitiesConfigModal();
+            else if (action === 'enviar') window.sendGradebookToGuide();
+            else if (action === 'excel') window.exportGradesToExcel();
+        };
+
         // Borra exclusivamente en la sección Mis Cursos (sin tocar Cuadro cursos ni cuadros_enviados)
         async function removeCourseSheetCompletely(cls, sheetKey) {
             ensureClassSheetsStructure(cls.id);
@@ -2553,9 +2576,25 @@
                                 <span class="font-bold text-navy-900 break-words min-w-0">${escapeAttr(item.name)}</span>
                                 <span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded shrink-0" title="Última unidad: ${escapeAttr(item.lastUnit)}">${UNIT_ROMAN[item.lastUnit] || 'I'}</span>
                             </div>
-                            <button type="button" ondblclick="event.stopPropagation()" onclick="event.stopPropagation(); deleteCourseFromMyCourses('${jsKey}')" class="shrink-0 px-2 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold" title="Borrar curso de Mis Cursos">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                            </button>
+                            <div class="relative shrink-0" ondblclick="event.stopPropagation()">
+                                <button type="button" onclick="toggleSentItemMenu('${escapeJsSingle('course_' + item.key)}', event)" class="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-navy-900" title="Opciones del curso">
+                                    <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                </button>
+                                <div id="sentItemMenu_${escapeAttr('course_' + item.key)}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                    <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'actividades')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Actividades
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'enviar')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-emerald-700">
+                                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Enviar al Guía
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'excel')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel Cotejo
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'borrar')" class="w-full px-3 py-2 text-left hover:bg-red-50 flex items-center gap-2 text-crimson-600">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         `;
                     }).join('');
