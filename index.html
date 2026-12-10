@@ -3517,11 +3517,12 @@
             const sheet = workbook.addWorksheet('Hoja1');
             sheet.pageSetup = {
                 orientation: 'portrait',
-                paperSize: 9,
-                scale: 72,
-                fitToPage: false,
+                paperSize: 1,
+                fitToPage: true,
+                fitToWidth: 1,
+                fitToHeight: 1,
                 horizontalCentered: true,
-                margins: { left: 0.23622047244094491, right: 0.23622047244094491, top: 0.7480314960629921, bottom: 0.7480314960629921, header: 0.31496062992125984, footer: 0.31496062992125984 }
+                margins: { left: 0.23622047244094491, right: 0.23622047244094491, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
             };
             sheet.properties.defaultRowHeight = 15;
             const colWidths = [4.7109375, 29, 31.42578125, 6, 6.5703125, 5.85546875, 7, 5.85546875, 7, 6.7109375, 7.140625, 7.140625, 6.5703125, 7.28515625];
@@ -3697,10 +3698,11 @@
             showToast('Consolidado de notas generado en Excel.', 'success');
         };
 
-        // PDF del consolidado: hoja oficio (8.5 x 13), márgenes mínimos, centrado; sale igual en cualquier impresora.
+        // PDF del consolidado: hoja carta (8.5 x 11), márgenes mínimos, centrado; sale igual en cualquier impresora.
         function drawConsolidatedPdf(JsPDF, data, headerDataUrl) {
             const { roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
-            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
+            const PAGE_H = 792;
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, PAGE_H] });
             const M = 18;
             const W = 612 - M * 2;
             const MAROON = [121, 29, 71];
@@ -3715,7 +3717,7 @@
             const H_IMG = Math.round(W * 142 / 1169);
             const H_TITLE = 18, H_INFO = 14, H_BAR = 15, H_ROT = 120, H_COLHDR = 14, H_SIG = 48;
             const fixedH = H_IMG + H_TITLE + H_INFO * 2 + H_BAR + H_ROT + H_COLHDR + H_SIG;
-            const rowH = Math.max(9, Math.min(21, (936 - M * 2 - fixedH) / Math.max(1, rows.length)));
+            const rowH = Math.max(8, Math.min(21, (PAGE_H - M * 2 - fixedH) / Math.max(1, rows.length)));
             const fontRow = Math.min(10, rowH * 0.62);
             const fmt = (v) => (v === null || v === undefined) ? '' : String(Math.round(v));
             const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0] } = {}) => {
@@ -3819,7 +3821,7 @@
             const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
             const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl);
             pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad.pdf`.replace(/\s+/g, '_'));
-            showToast('Consolidado en PDF generado. Imprímelo en hoja oficio a tamaño real (100 %).', 'success');
+            showToast('Consolidado en PDF generado. Imprímelo en hoja carta a tamaño real (100 %).', 'success');
         };
 
         let unitFoldersByClass = {};
