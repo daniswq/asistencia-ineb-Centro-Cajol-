@@ -6685,9 +6685,9 @@
             const firstDayIdx = 3;
             const cA = 3 + dayCols.length, cI = cA + 1, cP = cA + 2;
             const xEnd = M + W;
-            const LIGHT = [235, 243, 250], HEADBLUE = [217, 225, 242], WEEKEND = [226, 239, 218];
+            const LIGHT = [235, 243, 250], HEADBLUE = [217, 225, 242], WEEKEND = [255, 249, 196];
             const GREEN = [30, 107, 58], REDTXT = [158, 27, 50], AMBER = [140, 98, 0], NAVYTOT = [15, 44, 89], MAROONTOT = [122, 28, 28];
-            const FILL_A = [217, 242, 226], FILL_I = [252, 226, 226], FILL_P = [253, 235, 200], REASON = [255, 242, 204], RETIRED = [255, 0, 0];
+            const FILL_A = [217, 242, 226], FILL_I = [252, 226, 226], FILL_P = [253, 235, 200], REASON = [255, 205, 210], RETIRED = [255, 0, 0];
             const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 8, color = [0, 0, 0] } = {}) => {
                 pdf.setFont('helvetica', bold ? 'bold' : 'normal');
                 pdf.setFontSize(size);
@@ -6939,7 +6939,7 @@
                 cell.value = firstTime;
                 cell.font = { name: 'Calibri', size: 8, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90 };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFE2EFDA' : 'FFD9E1F2' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFFFF9C4' : 'FFD9E1F2' } };
             });
 
             sheet.getCell(8, colA).value = 'A';
@@ -6962,7 +6962,7 @@
                 cell.value = dObj.day;
                 cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFE2EFDA' : 'FFD9E1F2' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isWeekend ? 'FFFFF9C4' : 'FFD9E1F2' } };
             });
 
             sheet.getCell(9, colA).value = 'TOT';
@@ -7029,7 +7029,7 @@
                     }
                     let mark = '';
                     let markColor = 'FF000000';
-                    let markBg = isWeekend ? 'FFE2EFDA' : null;
+                    let markBg = isWeekend ? 'FFFFF9C4' : null;
                     if (rec) {
                         if (rec.status === 'ASISTENTE') {
                             mark = 'A';
@@ -7087,7 +7087,7 @@
                     const reasonCell = sheet.getCell(startDataRow, firstDayCol + dIdx);
                     reasonCell.value = reasonText.toUpperCase();
                     reasonCell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF000000' } };
-                    reasonCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+                    reasonCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFCDD2' } };
                     reasonCell.alignment = { horizontal: 'center', vertical: 'middle', textRotation: 90, wrapText: true };
                 });
             }
