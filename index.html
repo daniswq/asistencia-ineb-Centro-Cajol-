@@ -440,6 +440,9 @@
                                     <button type="button" onclick="closeReportOptionsMenu(); exportToExcel()" class="w-full px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                         <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Exportar Excel
                                     </button>
+                                    <button type="button" onclick="closeReportOptionsMenu(); exportAttendanceToPdf()" class="w-full px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                        <i data-lucide="file-text" class="w-4 h-4"></i> Exportar PDF
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -494,9 +497,6 @@
                                 <strong id="loadedReadOnlyTitle"></strong>
                                 <span id="loadedReadOnlySender" class="text-slate-600 ml-1"></span>
                             </div>
-                            <button type="button" onclick="exitLoadedReadOnlyGradebook()" class="shrink-0 px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
-                                Volver a mi Cuadro Editable
-                            </button>
                         </div>
                         <div id="gradebookTopControls" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                             <div class="sm:col-span-6">
@@ -6625,6 +6625,218 @@
                 sel.value = today.slice(0, 7);
             }
         }
+
+        // PDF de asistencia mensual (mismo contenido que el Excel): hoja carta horizontal, márgenes mínimos.
+        window.exportAttendanceToPdf = async () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            let JsPDF;
+            try {
+                JsPDF = await loadJsPdf();
+            } catch (_) {
+                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                return;
+            }
+            const selMonthEl = document.getElementById('exportMonthSelector');
+            const selectedYM = (selMonthEl && selMonthEl.value) || getTodayStr().slice(0, 7);
+            const [yearStr, monthStr] = selectedYM.split('-');
+            const yearNum = parseInt(yearStr, 10);
+            const monthIdx = parseInt(monthStr, 10) - 1;
+            const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+            const monthLabelUpper = monthNames[monthIdx] || 'MES';
+            const classAttendance = getClassAttendance(cls.id);
+            const totalDaysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
+            const dayCols = Array.from({ length: totalDaysInMonth }, (_, i) => {
+                const day = i + 1;
+                const iso = `${yearStr}-${monthStr}-${String(day).padStart(2, '0')}`;
+                return { iso, day, dow: new Date(yearNum, monthIdx, day).getDay() };
+            });
+            // Mismas reglas que el Excel para marcar inasistencias en días sin marca
+            const todayKey = getTodayStr();
+            const recordedDays = Object.keys(classAttendance)
+                .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && Object.keys(classAttendance[k] || {}).some(id => id !== NO_CLASS_KEY));
+            const firstAttendanceDay = recordedDays.length > 0 ? recordedDays.sort()[0] : todayKey;
+            const dayHadAttendance = {};
+            const noClassReason = {};
+            dayCols.forEach((dObj) => {
+                const recs = classAttendance[dObj.iso] || {};
+                if (recs[NO_CLASS_KEY]) {
+                    dayHadAttendance[dObj.iso] = false;
+                    noClassReason[dObj.iso] = getNoClassReasonText(recs[NO_CLASS_KEY]);
+                    return;
+                }
+                const hasMarks = Object.keys(recs).some(k => k !== NO_CLASS_KEY && recs[k] && recs[k].status);
+                const isSchoolDay = dObj.dow >= 1 && dObj.dow <= 5;
+                dayHadAttendance[dObj.iso] = hasMarks || (isSchoolDay && dObj.iso >= firstAttendanceDay && dObj.iso <= todayKey);
+            });
+            const guideUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
+            const gradeUpper = String(cls.grade || '').toUpperCase();
+            const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
+
+            const PW = 792, PH = 612, M = 18, W = PW - M * 2;
+            const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: [PH, PW] });
+            const totW = 22;
+            const fixedW = 30 + 50 + totW * 3;
+            const dayW = Math.min(13.5, (W - fixedW - 150) / dayCols.length);
+            const nameW = W - fixedW - dayW * dayCols.length;
+            const colW = [30, 50, nameW, ...dayCols.map(() => dayW), totW, totW, totW];
+            const colX = [];
+            colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
+            const firstDayIdx = 3;
+            const cA = 3 + dayCols.length, cI = cA + 1, cP = cA + 2;
+            const xEnd = M + W;
+            const LIGHT = [235, 243, 250], HEADBLUE = [217, 225, 242], WEEKEND = [226, 239, 218];
+            const GREEN = [30, 107, 58], REDTXT = [158, 27, 50], AMBER = [140, 98, 0], NAVYTOT = [15, 44, 89], MAROONTOT = [122, 28, 28];
+            const FILL_A = [217, 242, 226], FILL_I = [252, 226, 226], FILL_P = [253, 235, 200], REASON = [255, 242, 204], RETIRED = [255, 0, 0];
+            const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 8, color = [0, 0, 0] } = {}) => {
+                pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+                pdf.setFontSize(size);
+                pdf.setTextColor(...color);
+                const lines = pdf.splitTextToSize(String(text), Math.max(4, w - 3));
+                const lh = size * 1.05;
+                const y0 = y + h / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
+                const tx = align === 'left' ? x + 2.5 : x + w / 2;
+                lines.forEach((ln, i) => pdf.text(ln, tx, y0 + i * lh, { align }));
+            };
+            const box = (x, y, w, h, fill) => {
+                if (fill) { pdf.setFillColor(...fill); pdf.rect(x, y, w, h, 'FD'); } else { pdf.rect(x, y, w, h); }
+            };
+            const H_IMG = 60, H_TITLE = 16, H_INFO = 14, H_SCHED = 30, H_DAYS = 14, H_SIG = 44;
+            const fixedFirst = H_IMG + H_TITLE + H_INFO + H_SCHED + H_DAYS;
+            const students = cls.students || [];
+            const rowH = Math.max(10, Math.min(16, (PH - M * 2 - fixedFirst - H_SIG - 1) / Math.max(1, students.length)));
+            const fontRow = Math.min(8, rowH * 0.58);
+            pdf.setLineWidth(0.5);
+            pdf.setDrawColor(0, 0, 0);
+            const drawTableHeader = (y) => {
+                box(colX[0], y, colX[3] - colX[0], H_SCHED, LIGHT);
+                txt('HORARIO DE ASISTENCIA', colX[0], y, colX[3] - colX[0], H_SCHED, { bold: true, size: 9 });
+                dayCols.forEach((dObj, i) => {
+                    const c = firstDayIdx + i;
+                    const weekend = dObj.dow === 0 || dObj.dow === 6;
+                    box(colX[c], y, colW[c], H_SCHED, weekend ? WEEKEND : HEADBLUE);
+                    const recs = classAttendance[dObj.iso] || {};
+                    const firstTime = Object.values(recs).find(rec => rec && rec.time && rec.time !== '--:--')?.time || '';
+                    if (firstTime) {
+                        pdf.setFont('helvetica', 'bold');
+                        pdf.setFontSize(5.5);
+                        pdf.setTextColor(0, 0, 0);
+                        pdf.text(String(firstTime), colX[c] + colW[c] / 2 + 2, y + H_SCHED - 3, { angle: 90 });
+                    }
+                });
+                [[cA, 'A', GREEN], [cI, 'I', MAROONTOT], [cP, 'P', NAVYTOT]].forEach(([c, t, fill]) => {
+                    box(colX[c], y, colW[c], H_SCHED, fill);
+                    txt(t, colX[c], y, colW[c], H_SCHED, { bold: true, size: 9, color: [255, 255, 255] });
+                });
+                y += H_SCHED;
+                ['CLAVE', 'CÓDIGO', 'NOMBRE DEL ESTUDIANTE'].forEach((t, i) => {
+                    box(colX[i], y, colW[i], H_DAYS, HEADBLUE);
+                    txt(t, colX[i], y, colW[i], H_DAYS, { bold: true, size: 7, align: i === 2 ? 'left' : 'center' });
+                });
+                dayCols.forEach((dObj, i) => {
+                    const c = firstDayIdx + i;
+                    const weekend = dObj.dow === 0 || dObj.dow === 6;
+                    box(colX[c], y, colW[c], H_DAYS, weekend ? WEEKEND : HEADBLUE);
+                    txt(String(dObj.day), colX[c], y, colW[c], H_DAYS, { bold: true, size: 7 });
+                });
+                [[cA, GREEN], [cI, MAROONTOT], [cP, NAVYTOT]].forEach(([c, fill]) => {
+                    box(colX[c], y, colW[c], H_DAYS, fill);
+                    txt('TOT', colX[c], y, colW[c], H_DAYS, { bold: true, size: 6.5, color: [255, 255, 255] });
+                });
+                return y + H_DAYS;
+            };
+            // Motivo de "sin clase": un solo recuadro vertical por día en cada hoja
+            const drawReasons = (yTop, yBottom) => {
+                if (yBottom <= yTop) return;
+                dayCols.forEach((dObj, i) => {
+                    const reason = noClassReason[dObj.iso];
+                    if (!reason) return;
+                    const c = firstDayIdx + i;
+                    box(colX[c], yTop, colW[c], yBottom - yTop, REASON);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.setFontSize(6.5);
+                    pdf.setTextColor(0, 0, 0);
+                    const lines = pdf.splitTextToSize(reason.toUpperCase(), (yBottom - yTop) - 6).slice(0, 2);
+                    const lh = 6.8;
+                    const x0 = colX[c] + colW[c] / 2 - ((lines.length - 1) * lh) / 2 + 2.3;
+                    lines.forEach((ln, k) => {
+                        const w = pdf.getTextWidth(ln);
+                        pdf.text(ln, x0 + k * lh, yTop + (yBottom - yTop) / 2 + w / 2, { angle: 90 });
+                    });
+                });
+            };
+            let y = M;
+            const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
+            if (headerDataUrl) {
+                try { pdf.addImage(headerDataUrl, 'PNG', M, y, W, H_IMG, 'encabezadoAsistencia', 'FAST'); } catch (_) {}
+            }
+            y += H_IMG;
+            box(M, y, W, H_TITLE, LIGHT);
+            txt(`CONTROL DE ASISTENCIA — ${monthLabelUpper} ${yearStr}`, M, y, W, H_TITLE, { bold: true, size: 10 });
+            y += H_TITLE;
+            box(M, y, colX[3] - M, H_INFO, LIGHT);
+            txt(`DOCENTE GUÍA: ${guideUpper}`, M, y, colX[3] - M, H_INFO, { bold: true, size: 8, align: 'left' });
+            box(colX[3], y, xEnd - colX[3], H_INFO, LIGHT);
+            txt(`GRADO: ${gradeUpper}  |  SECCIÓN: "${sectionClean}"`, colX[3], y, xEnd - colX[3], H_INFO, { bold: true, size: 8 });
+            y += H_INFO;
+            y = drawTableHeader(y);
+            let pageRowsTop = y;
+            students.forEach((st, idx) => {
+                const isLast = idx === students.length - 1;
+                if (y + rowH + (isLast ? H_SIG : 0) > PH - M) {
+                    drawReasons(pageRowsTop, y);
+                    pdf.addPage([PH, PW], 'landscape');
+                    pdf.setLineWidth(0.5);
+                    pdf.setDrawColor(0, 0, 0);
+                    y = drawTableHeader(M);
+                    pageRowsTop = y;
+                }
+                const retired = st.active === false;
+                const base = retired ? RETIRED : null;
+                let cntA = 0, cntI = 0, cntP = 0;
+                box(colX[0], y, colW[0], rowH, base);
+                txt(String(Number(st.id) || st.id), colX[0], y, colW[0], rowH, { bold: true, size: fontRow });
+                box(colX[1], y, colW[1], rowH, base);
+                txt((st.studentCode || '—').toUpperCase(), colX[1], y, colW[1], rowH, { size: fontRow });
+                box(colX[2], y, colW[2], rowH, base);
+                txt(String(st.name || '').toUpperCase() + (retired ? ' - RETIRADO' : ''), colX[2], y, colW[2], rowH, { size: fontRow, align: 'left' });
+                dayCols.forEach((dObj, i) => {
+                    const c = firstDayIdx + i;
+                    if (noClassReason[dObj.iso]) return;
+                    const weekend = dObj.dow === 0 || dObj.dow === 6;
+                    let rec = classAttendance[dObj.iso]?.[st.id];
+                    if (!rec && !retired && dayHadAttendance[dObj.iso]) rec = { status: 'INASISTENTE' };
+                    let mark = '', color = [0, 0, 0], fill = weekend ? WEEKEND : null;
+                    if (rec) {
+                        if (rec.status === 'ASISTENTE') { mark = 'A'; color = GREEN; fill = FILL_A; cntA++; }
+                        else if (rec.status === 'PERMISO') { mark = 'P'; color = AMBER; fill = FILL_P; cntP++; }
+                        else { mark = 'I'; color = REDTXT; fill = FILL_I; cntI++; }
+                    }
+                    if (retired) fill = RETIRED;
+                    box(colX[c], y, colW[c], rowH, fill);
+                    if (mark) txt(mark, colX[c], y, colW[c], rowH, { bold: true, size: fontRow, color: retired ? [0, 0, 0] : color });
+                });
+                [[cA, cntA, FILL_A, GREEN], [cI, cntI, FILL_I, REDTXT], [cP, cntP, FILL_P, AMBER]].forEach(([c, n, fill, color]) => {
+                    box(colX[c], y, colW[c], rowH, retired ? RETIRED : fill);
+                    txt(String(n), colX[c], y, colW[c], rowH, { bold: true, size: fontRow, color: retired ? [0, 0, 0] : color });
+                });
+                y += rowH;
+            });
+            drawReasons(pageRowsTop, y);
+            const sigY = y + H_SIG - 14;
+            pdf.setLineWidth(0.8);
+            const lx1 = colX[1], lx2 = colX[3] + dayW * 4;
+            pdf.line(lx1, sigY, lx2, sigY);
+            txt(`DOCENTE GUÍA: ${guideUpper}`, lx1, sigY + 1, lx2 - lx1, 11, { bold: true, size: 8 });
+            const rx1 = colX[3 + Math.max(0, dayCols.length - 14)];
+            pdf.line(rx1, sigY, xEnd, sigY);
+            txt('Comisión de Evaluación', rx1, sigY + 1, xEnd - rx1, 11, { size: 8 });
+            const safeGrade = gradeUpper.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
+            const safeSection = sectionClean.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
+            const fileName = `Asistencia_${safeGrade}_Sección_${safeSection}_${monthLabelUpper}_${yearStr}.pdf`;
+            pdf.save(fileName);
+            showToast(`PDF ${fileName} descargado. Imprímelo en hoja carta horizontal a tamaño real (100 %).`, 'success');
+        };
 
         window.exportToExcel = async () => {
             const cls = getActiveClass();
