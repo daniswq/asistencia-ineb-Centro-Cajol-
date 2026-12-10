@@ -2099,6 +2099,13 @@
         };
 
         window.openMyCoursesPanel = () => {
+            if (loadedReadOnlyItem) {
+                loadedReadOnlyItem = null;
+                readOnlyChangedCells = null;
+                readOnlyOpenedFromUnit = null;
+                const clsMc = getActiveClass();
+                if (clsMc) applyActiveSheetUnit(clsMc.id);
+            }
             showMyCoursesPanel = true;
             showReceivedPanel = false;
             syncGradesSubtabButtons();
