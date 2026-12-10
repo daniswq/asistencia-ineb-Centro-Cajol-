@@ -3380,7 +3380,7 @@
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         }
 
-        // PDF del cuadro de cotejo (mismo contenido que el Excel): hoja carta horizontal, márgenes mínimos.
+        // PDF del cuadro de cotejo (mismo contenido que el Excel): hoja carta vertical, márgenes mínimos.
         async function exportGradebookDataToPdf(cls, { courseName, teacherName, unitName, unitObj }) {
             let JsPDF;
             try {
@@ -3418,15 +3418,15 @@
                 ...Array.from({ length: 10 }, (_, i) => avg(active.map(r => r.vals[i]))),
                 avg(active.map(r => r.zona)), avg(active.map(r => r.exam)), avg(active.map(r => r.total))
             ] : null;
-            const PW = 792, PH = 612, M = 18, W = PW - M * 2;
-            const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: [PH, PW] });
-            const colW = [22, 0, 0, ...Array(10).fill(30), 36, 40, 40];
+            const PW = 612, PH = 792, M = 18, W = PW - M * 2;
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [PW, PH] });
+            const colW = [20, 0, 0, ...Array(10).fill(24), 30, 32, 32];
             const nameW = (W - colW.reduce((x, y) => x + y, 0)) / 2;
             colW[1] = nameW; colW[2] = nameW;
             const colX = [];
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
             const xEnd = M + W;
-            const H_IMG = 66, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_AVG = 14, H_SIG = 44;
+            const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_AVG = 14, H_SIG = 44;
             const LIGHT = [226, 232, 240], ROTFILL = [203, 213, 225], NAVY = [11, 31, 63], NAVY2 = [20, 40, 79], MAROON = [140, 29, 47];
             const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 199, 206];
             const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 8, color = [15, 23, 42] } = {}) => {
@@ -3448,7 +3448,7 @@
             const fixedFirst = H_IMG + H_INFO * 2 + H_ROT + H_MAX;
             const tail = (avgRow ? H_AVG : 0) + H_SIG;
             const rowH = Math.max(10, Math.min(16, (PH - M * 2 - fixedFirst - tail) / Math.max(1, rows.length)));
-            const fontRow = Math.min(8.5, rowH * 0.6);
+            const fontRow = Math.min(7.5, rowH * 0.6);
             const drawTableHeader = (y) => {
                 box(colX[0], y, colX[2] - colX[0], H_ROT, ROTFILL);
                 txt(`GRADO: ${gradeUpper}  SECCIÓN: "${sectionUpper}"`, colX[0], y, colX[2] - colX[0], H_ROT, { bold: true, size: 8 });
@@ -3483,14 +3483,14 @@
             }
             y += H_IMG;
             const info = [
-                [[0, 3, 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:'], [3, 13, `ÁREA: ${courseUpper}`], [13, 16, `UNIDAD: ${unitUpper}`]],
-                [[0, 6, `NOMBRE DEL DOCENTE: ${teacherUpper}`], [6, 13, `GRADO: ${cls.grade || ''}`], [13, 16, `SECCIÓN: "${sectionUpper}"`]]
+                [[0, 3, 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:'], [3, 12, `ÁREA: ${courseUpper}`], [12, 16, `UNIDAD: ${unitUpper}`]],
+                [[0, 6, `NOMBRE DEL DOCENTE: ${teacherUpper}`], [6, 12, `GRADO: ${cls.grade || ''}`], [12, 16, `SECCIÓN: "${sectionUpper}"`]]
             ];
             info.forEach((parts) => {
                 parts.forEach(([c1, c2, t]) => {
                     const x1 = colX[c1], x2 = c2 >= colX.length ? xEnd : colX[c2];
                     box(x1, y, x2 - x1, H_INFO, LIGHT);
-                    txt(t, x1, y, x2 - x1, H_INFO, { bold: true, size: 8, align: c1 >= 13 ? 'center' : 'left' });
+                    txt(t, x1, y, x2 - x1, H_INFO, { bold: true, size: 8, align: c1 >= 12 ? 'center' : 'left' });
                 });
                 y += H_INFO;
             });
@@ -3499,7 +3499,7 @@
                 const remaining = rows.length - idx;
                 const need = rowH + (remaining === 1 ? tail : 0);
                 if (y + need > PH - M) {
-                    pdf.addPage([PH, PW], 'landscape');
+                    pdf.addPage([PW, PH], 'portrait');
                     pdf.setLineWidth(0.5);
                     pdf.setDrawColor(51, 65, 85);
                     y = drawTableHeader(M);
@@ -3540,7 +3540,7 @@
             pdf.line(rightX1, sigY, xEnd, sigY);
             txt(`DOCENTE: ${teacherUpper}`, rightX1, sigY + 1, xEnd - rightX1, 11, { bold: true, size: 8 });
             pdf.save(`Cotejo_${cls.grade}_${cls.section}_${courseUpper}_${unitUpper}.pdf`.replace(/\s+/g, '_'));
-            showToast('Cotejo en PDF generado. Imprímelo en hoja carta horizontal a tamaño real (100 %).', 'success');
+            showToast('Cotejo en PDF generado. Imprímelo en hoja carta vertical a tamaño real (100 %).', 'success');
         }
 
         window.exportGradesToPdf = async () => {
