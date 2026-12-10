@@ -3529,7 +3529,7 @@
             sheet.columns = colWidths.map(w => ({ width: w }));
             const thin = { style: 'thin' };
             const allB = { top: thin, left: thin, bottom: thin, right: thin };
-            const MAROON = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF791D47' } };
+            const MAROON = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0046' } }; // barras en azul marino del instituto
             const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0046' } };
             const RED_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } };
             const GOLD = { argb: 'FFFFC000' };
@@ -3705,7 +3705,7 @@
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, PAGE_H] });
             const M = 18;
             const W = 612 - M * 2;
-            const MAROON = [121, 29, 71];
+            const MAROON = [13, 0, 70]; // barras en azul marino del instituto
             const NAVY = [13, 0, 70];
             const GOLD = [255, 192, 0];
             const colW = [22, 0, 0, ...CNB_AREAS.map(() => 28), 36];
