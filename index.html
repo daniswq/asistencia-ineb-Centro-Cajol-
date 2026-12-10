@@ -666,6 +666,10 @@
                     <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                     <span>Excel Cotejo</span>
                 </button>
+                <button type="button" onclick="closeGradesOptionsModal(); exportGradesToPdf();" class="w-full px-3.5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="file-text" class="w-4 h-4 text-white shrink-0"></i>
+                    <span>PDF Cotejo</span>
+                </button>
             </div>
         </div>
     </div>
@@ -2148,6 +2152,7 @@
             if (action === 'actividades') window.openActivitiesConfigModal();
             else if (action === 'enviar') window.sendGradebookToGuide();
             else if (action === 'excel') window.exportGradesToExcel();
+            else if (action === 'pdf') window.exportGradesToPdf();
         };
 
         // Borra exclusivamente en la sección Mis Cursos (sin tocar Cuadro cursos ni cuadros_enviados)
@@ -2759,6 +2764,19 @@
             });
         };
 
+        window.downloadSentGradebookPdf = async (payloadId) => {
+            const cls = getActiveClass();
+            if (!cls || !isCurrentUserGuide(cls)) return;
+            const item = getGuideOnlyReceivedList(cls).find(x => x.id === payloadId);
+            if (!item) return;
+            await exportGradebookDataToPdf(cls, {
+                courseName: item.courseName || 'ÁREA / CURSO',
+                teacherName: item.senderName || 'Docente',
+                unitName: activeGradeUnit,
+                unitObj: getActiveReadOnlyUnitObj(item)
+            });
+        };
+
         window.handleGradeCellKeydown = (e, rowIdx, colIdx) => {
             const key = e.key;
             if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(key)) return;
@@ -2998,6 +3016,9 @@
                                     </button>
                                     <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'excel')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
                                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel Cotejo
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'pdf')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-crimson-600">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF Cotejo
                                     </button>
                                     <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'borrar')" class="w-full px-3 py-2 text-left hover:bg-red-50 flex items-center gap-2 text-crimson-600">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar
@@ -3358,6 +3379,191 @@
             a.download = `Cotejo_${cls.grade}_${cls.section}_${courseUpper.replace(/\s+/g, '_')}_${unitUpper.replace(/\s+/g, '')}.xlsx`;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         }
+
+        // PDF del cuadro de cotejo (mismo contenido que el Excel): hoja carta horizontal, márgenes mínimos.
+        async function exportGradebookDataToPdf(cls, { courseName, teacherName, unitName, unitObj }) {
+            let JsPDF;
+            try {
+                JsPDF = await loadJsPdf();
+            } catch (_) {
+                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                return;
+            }
+            const courseUpper = String(courseName || 'ÁREA / CURSO').toUpperCase();
+            const teacherUpper = String(teacherName || 'DOCENTE').toUpperCase();
+            const unitUpper = String(unitName || 'PRIMERA UNIDAD').toUpperCase();
+            const gradeUpper = String(cls.grade || '').toUpperCase();
+            const sectionUpper = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
+            const acts = Array.isArray(unitObj.activities) && unitObj.activities.length === 10 ? unitObj.activities : DEFAULT_ACTIVITIES;
+            const zonaMax = acts.reduce((sum, a) => sum + (Number(a.max) || 0), 0);
+            const examMax = Number(unitObj.examMax) || 30;
+            const numOf = (v) => (v !== '' && v !== undefined && v !== null && !Number.isNaN(parseFloat(v))) ? parseFloat(v) : 0;
+            const rows = (cls.students || []).map((st) => {
+                const { apellidos, nombres } = splitFullNameGuatemala(st.name);
+                const sc = resolveStudentScoreEntry(unitObj, st) || { acts: [], exam: '' };
+                const vals = Array.from({ length: 10 }, (_, i) => numOf(sc.acts && sc.acts[i]));
+                const zona = vals.reduce((x, y) => x + y, 0);
+                const exam = numOf(sc.exam);
+                return {
+                    num: String(Number(st.id) || st.id),
+                    apellidos: apellidos.toUpperCase(),
+                    nombres: st.active === false ? `${nombres.toUpperCase()} - RETIRADO` : nombres.toUpperCase(),
+                    retired: st.active === false,
+                    vals, zona, exam, total: zona + exam
+                };
+            });
+            const active = rows.filter(r => !r.retired);
+            const avg = (arr) => arr.length ? Math.round((arr.reduce((x, y) => x + y, 0) / arr.length) * 10) / 10 : '';
+            const avgRow = active.length ? [
+                ...Array.from({ length: 10 }, (_, i) => avg(active.map(r => r.vals[i]))),
+                avg(active.map(r => r.zona)), avg(active.map(r => r.exam)), avg(active.map(r => r.total))
+            ] : null;
+            const PW = 792, PH = 612, M = 18, W = PW - M * 2;
+            const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: [PH, PW] });
+            const colW = [22, 0, 0, ...Array(10).fill(30), 36, 40, 40];
+            const nameW = (W - colW.reduce((x, y) => x + y, 0)) / 2;
+            colW[1] = nameW; colW[2] = nameW;
+            const colX = [];
+            colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
+            const xEnd = M + W;
+            const H_IMG = 66, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_AVG = 14, H_SIG = 44;
+            const LIGHT = [226, 232, 240], ROTFILL = [203, 213, 225], NAVY = [11, 31, 63], NAVY2 = [20, 40, 79], MAROON = [140, 29, 47];
+            const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 199, 206];
+            const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 8, color = [15, 23, 42] } = {}) => {
+                pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+                pdf.setFontSize(size);
+                pdf.setTextColor(...color);
+                const lines = pdf.splitTextToSize(String(text), w - 4);
+                const lh = size * 1.05;
+                const y0 = y + h / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
+                const tx = align === 'left' ? x + 2.5 : x + w / 2;
+                lines.forEach((ln, i) => pdf.text(ln, tx, y0 + i * lh, { align }));
+            };
+            const box = (x, y, w, h, fill) => {
+                if (fill) { pdf.setFillColor(...fill); pdf.rect(x, y, w, h, 'FD'); } else { pdf.rect(x, y, w, h); }
+            };
+            pdf.setLineWidth(0.5);
+            pdf.setDrawColor(51, 65, 85);
+            const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
+            const fixedFirst = H_IMG + H_INFO * 2 + H_ROT + H_MAX;
+            const tail = (avgRow ? H_AVG : 0) + H_SIG;
+            const rowH = Math.max(10, Math.min(16, (PH - M * 2 - fixedFirst - tail) / Math.max(1, rows.length)));
+            const fontRow = Math.min(8.5, rowH * 0.6);
+            const drawTableHeader = (y) => {
+                box(colX[0], y, colX[2] - colX[0], H_ROT, ROTFILL);
+                txt(`GRADO: ${gradeUpper}  SECCIÓN: "${sectionUpper}"`, colX[0], y, colX[2] - colX[0], H_ROT, { bold: true, size: 8 });
+                box(colX[2], y, colW[2], H_ROT, ROTFILL);
+                txt(`CURSO: ${courseUpper}`, colX[2], y, colW[2], H_ROT, { bold: true, size: 8 });
+                const rotTitles = [...acts.map((a, i) => a?.name || `Actividad ${i + 1}`), 'ZONA', 'EVALUACIÓN FINAL', 'TOTAL PUNTEO'];
+                rotTitles.forEach((t, i) => {
+                    const c = 3 + i;
+                    const fill = c === 15 ? MAROON : (c === 13 ? NAVY : ROTFILL);
+                    box(colX[c], y, colW[c], H_ROT, fill);
+                    const size = 6.8;
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.setFontSize(size);
+                    pdf.setTextColor(...((c === 13 || c === 15) ? [255, 255, 255] : [15, 23, 42]));
+                    const lines = pdf.splitTextToSize(String(t), H_ROT - 6).slice(0, 3);
+                    const lh = size * 1.1;
+                    const firstX = colX[c] + colW[c] / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
+                    lines.forEach((ln, k) => pdf.text(ln, firstX + k * lh, y + H_ROT - 3, { angle: 90 }));
+                });
+                y += H_ROT;
+                const maxVals = ['NO.', 'APELLIDOS', 'NOMBRE', ...acts.map(a => String(Number(a.max) || 0)), String(zonaMax), String(examMax), String(zonaMax + examMax)];
+                maxVals.forEach((t, c) => {
+                    const fill = c === 15 ? MAROON : (c === 13 ? NAVY2 : LIGHT);
+                    box(colX[c], y, colW[c], H_MAX, fill);
+                    txt(t, colX[c], y, colW[c], H_MAX, { bold: true, size: 8, color: (c === 13 || c === 15) ? [255, 255, 255] : [15, 23, 42] });
+                });
+                return y + H_MAX;
+            };
+            let y = M;
+            if (headerDataUrl) {
+                try { pdf.addImage(headerDataUrl, 'PNG', M, y, W, H_IMG, 'encabezadoCotejo', 'FAST'); } catch (_) {}
+            }
+            y += H_IMG;
+            const info = [
+                [[0, 3, 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:'], [3, 13, `ÁREA: ${courseUpper}`], [13, 16, `UNIDAD: ${unitUpper}`]],
+                [[0, 6, `NOMBRE DEL DOCENTE: ${teacherUpper}`], [6, 13, `GRADO: ${cls.grade || ''}`], [13, 16, `SECCIÓN: "${sectionUpper}"`]]
+            ];
+            info.forEach((parts) => {
+                parts.forEach(([c1, c2, t]) => {
+                    const x1 = colX[c1], x2 = c2 >= colX.length ? xEnd : colX[c2];
+                    box(x1, y, x2 - x1, H_INFO, LIGHT);
+                    txt(t, x1, y, x2 - x1, H_INFO, { bold: true, size: 8, align: c1 >= 13 ? 'center' : 'left' });
+                });
+                y += H_INFO;
+            });
+            y = drawTableHeader(y);
+            rows.forEach((r, idx) => {
+                const remaining = rows.length - idx;
+                const need = rowH + (remaining === 1 ? tail : 0);
+                if (y + need > PH - M) {
+                    pdf.addPage([PH, PW], 'landscape');
+                    pdf.setLineWidth(0.5);
+                    pdf.setDrawColor(51, 65, 85);
+                    y = drawTableHeader(M);
+                }
+                const base = r.retired ? RETIRED : null;
+                const cells = [r.num, r.apellidos, r.nombres, ...r.vals.map(String), String(r.zona), String(r.exam), String(r.total)];
+                cells.forEach((t, c) => {
+                    let fill = base;
+                    if (!r.retired && c === 13) fill = ZONA_FILL;
+                    if (!r.retired && c === 15) fill = r.total < 60 ? LOW_FILL : OK_FILL;
+                    box(colX[c], y, colW[c], rowH, fill);
+                    txt(t, colX[c], y, colW[c], rowH, {
+                        size: fontRow,
+                        bold: c === 0 || c >= 13,
+                        align: (c === 1 || c === 2) ? 'left' : 'center',
+                        color: (c === 15 && r.total < 60) ? [185, 28, 28] : [15, 23, 42]
+                    });
+                });
+                y += rowH;
+            });
+            if (avgRow) {
+                box(colX[0], y, colX[3] - colX[0], H_AVG, NAVY);
+                txt('PROMEDIO GENERAL', colX[0], y, colX[3] - colX[0], H_AVG, { bold: true, size: 8, align: 'left', color: [255, 255, 255] });
+                avgRow.forEach((v, i) => {
+                    const c = 3 + i;
+                    box(colX[c], y, colW[c], H_AVG, NAVY);
+                    txt(String(v), colX[c], y, colW[c], H_AVG, { bold: true, size: 8, color: [255, 255, 255] });
+                });
+                y += H_AVG;
+            }
+            const sigY = y + H_SIG - 14;
+            pdf.setDrawColor(0, 0, 0);
+            pdf.setLineWidth(0.8);
+            const leftX1 = colX[1], leftX2 = colX[6];
+            pdf.line(leftX1, sigY, leftX2, sigY);
+            txt('COMISIÓN DE EVALUACIÓN', leftX1, sigY + 1, leftX2 - leftX1, 11, { bold: true, size: 8 });
+            const rightX1 = colX[9];
+            pdf.line(rightX1, sigY, xEnd, sigY);
+            txt(`DOCENTE: ${teacherUpper}`, rightX1, sigY + 1, xEnd - rightX1, 11, { bold: true, size: 8 });
+            pdf.save(`Cotejo_${cls.grade}_${cls.section}_${courseUpper}_${unitUpper}.pdf`.replace(/\s+/g, '_'));
+            showToast('Cotejo en PDF generado. Imprímelo en hoja carta horizontal a tamaño real (100 %).', 'success');
+        }
+
+        window.exportGradesToPdf = async () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            if (loadedReadOnlyItem) {
+                await exportGradebookDataToPdf(cls, {
+                    courseName: loadedReadOnlyItem.courseName || 'ÁREA / CURSO',
+                    teacherName: loadedReadOnlyItem.senderName || 'Docente',
+                    unitName: activeGradeUnit,
+                    unitObj: getActiveReadOnlyUnitObj(loadedReadOnlyItem)
+                });
+                return;
+            }
+            const gb = getOrCreateClassGradebook(cls.id);
+            const teacherName = document.getElementById('currentTeacherName')?.textContent?.trim() || (currentUser && (currentUser.displayName || currentUser.email)) || 'Docente';
+            await exportGradebookDataToPdf(cls, {
+                courseName: gb.courseName || 'ÁREA / CURSO',
+                teacherName,
+                unitName: activeGradeUnit,
+                unitObj: gb.units[activeGradeUnit]
+            });
+        };
 
         window.exportGradesToExcel = async () => {
             const cls = getActiveClass();
@@ -3953,7 +4159,10 @@
                                     </button>
                                     <div id="sentItemMenu_${menuKey}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
                                         <button type="button" onclick="${closeMenus} downloadCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-700 flex items-center gap-2">
-                                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar
+                                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Descargar Excel
+                                        </button>
+                                        <button type="button" onclick="${closeMenus} downloadCuadroPdfFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Descargar PDF
                                         </button>
                                         ${isAuto ? '' : `<button type="button" onclick="${closeMenus} removeCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
                                             <i data-lucide="x" class="w-3.5 h-3.5"></i> Quitar de carpeta
@@ -4045,6 +4254,11 @@
         window.downloadCuadroFromUnitFolder = (unit, id) => {
             activeGradeUnit = unit;
             window.downloadSentGradebookExcel(id);
+        };
+
+        window.downloadCuadroPdfFromUnitFolder = (unit, id) => {
+            activeGradeUnit = unit;
+            window.downloadSentGradebookPdf(id);
         };
 
         // Datos de una tarjeta (mismas reglas que el Excel): notas por unidad de cada área y promedios.
