@@ -3532,7 +3532,7 @@
             const MAROON = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0046' } }; // barras en azul marino del instituto
             const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0046' } };
             const RED_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } };
-            const GOLD = { argb: 'FFFFC000' };
+            const GOLD = { argb: 'FFFFFFFF' }; // letras blancas en las barras azul marino
             const BLACK = { argb: 'FF000000' };
             const WHITE = { argb: 'FFFFFFFF' };
             const FG = 'Franklin Gothic Demi Cond';
@@ -3707,7 +3707,7 @@
             const W = 612 - M * 2;
             const MAROON = [13, 0, 70]; // barras en azul marino del instituto
             const NAVY = [13, 0, 70];
-            const GOLD = [255, 192, 0];
+            const GOLD = [255, 255, 255]; // letras blancas en las barras azul marino
             const colW = [22, 0, 0, ...CNB_AREAS.map(() => 28), 36];
             const nameW = (W - colW.reduce((x, y) => x + y, 0)) / 2;
             colW[1] = nameW; colW[2] = nameW;
