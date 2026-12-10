@@ -3214,12 +3214,20 @@
             const workbook = new ExcelJS.Workbook();
             const safeSheetName = `Cotejo_${unitUpper.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 31);
             const sheet = workbook.addWorksheet(safeSheetName);
-            sheet.pageSetup = { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+            sheet.pageSetup = {
+                orientation: 'portrait',
+                paperSize: 1,
+                fitToPage: true,
+                fitToWidth: 1,
+                fitToHeight: 1,
+                horizontalCentered: true,
+                margins: { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0, footer: 0 }
+            };
             const colWidths = [
-                5.5, 22, 22,
-                5.2, 5.2, 5.2, 5.2, 5.2,
-                5.2, 5.2, 5.2, 5.2, 5.2,
-                7.5, 8.5, 8.5
+                4.5, 22, 22,
+                4.6, 4.6, 4.6, 4.6, 4.6,
+                4.6, 4.6, 4.6, 4.6, 4.6,
+                5.8, 6.2, 6.2
             ];
             sheet.columns = colWidths.map(w => ({ width: w }));
             const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
@@ -3232,24 +3240,24 @@
             };
             sheet.mergeCells('A5:C5');
             sheet.getCell('A5').value = 'REGISTRO DE ACTIVIDADES CON PONDERACIÓN:';
-            sheet.mergeCells('D5:M5');
+            sheet.mergeCells('D5:L5');
             sheet.getCell('D5').value = `ÁREA: ${courseUpper}`;
-            sheet.mergeCells('N5:P5');
-            sheet.getCell('N5').value = `UNIDAD: ${unitUpper}`;
+            sheet.mergeCells('M5:P5');
+            sheet.getCell('M5').value = `UNIDAD: ${unitUpper}`;
             sheet.getRow(5).height = 20;
             sheet.mergeCells('A6:F6');
             sheet.getCell('A6').value = `NOMBRE DEL DOCENTE: ${teacherUpper}`;
-            sheet.mergeCells('G6:M6');
+            sheet.mergeCells('G6:L6');
             sheet.getCell('G6').value = `GRADO: ${cls.grade}`;
-            sheet.mergeCells('N6:P6');
-            sheet.getCell('N6').value = `SECCIÓN: "${sectionUpper}"`;
+            sheet.mergeCells('M6:P6');
+            sheet.getCell('M6').value = `SECCIÓN: "${sectionUpper}"`;
             sheet.getRow(6).height = 20;
             for (let r = 5; r <= 6; r++) {
                 for (let c = 1; c <= 16; c++) {
                     const cell = sheet.getCell(r, c);
                     cell.font = { bold: true, size: 9, color: { argb: HEAD_TXT_ARGB } };
                     cell.fill = headFill;
-                    cell.alignment = { vertical: 'middle', horizontal: c >= 14 ? 'center' : 'left' };
+                    cell.alignment = { vertical: 'middle', horizontal: c >= 13 ? 'center' : 'left' };
                     cell.border = thinBorder;
                 }
             }
@@ -3304,7 +3312,7 @@
                 const { apellidos, nombres } = splitFullNameGuatemala(s.name);
                 const stScores = resolveStudentScoreEntry(unitObj, s) || { acts: [], exam: '' };
                 const row = sheet.getRow(rIdx);
-                row.height = 18;
+                row.height = 15;
                 row.getCell(1).value = Number(s.id) || s.id;
                 row.getCell(2).value = apellidos.toUpperCase();
                 row.getCell(3).value = isRetired ? `${nombres.toUpperCase()} - RETIRADO` : nombres.toUpperCase();
@@ -3324,34 +3332,20 @@
                     cell.font = {
                         size: 9,
                         bold: c === 1 || c >= 14,
-                        color: { argb: (c === 16 && total < 60) ? 'FFB91C1C' : 'FF0F172A' }
+                        color: { argb: (!isRetired && c === 16 && total < 60) ? 'FFB91C1C' : 'FF0F172A' }
                     };
                     if (c === 14) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
                     else if (c === 16) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: total < 60 ? 'FFFEF2F2' : 'FFECFDF5' } };
                     cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
-                if (isRetired) paintRetiredRow(row, 16, 3);
+                if (isRetired) {
+                    for (let c = 1; c <= 16; c++) {
+                        row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } };
+                    }
+                    row.getCell(3).alignment = { ...(row.getCell(3).alignment || {}), shrinkToFit: true };
+                }
             });
-            if (activeStudents.length > 0) {
-                const endDataRow = startDataRow + cls.students.length - 1;
-                const avgRowNum = endDataRow + 1;
-                const avgRow = sheet.getRow(avgRowNum);
-                avgRow.height = 20;
-                sheet.mergeCells(`A${avgRowNum}:C${avgRowNum}`);
-                avgRow.getCell(1).value = 'PROMEDIO GENERAL';
-                for (let c = 4; c <= 16; c++) {
-                    const colLet = sheet.getColumn(c).letter;
-                    avgRow.getCell(c).value = { formula: `ROUND(AVERAGE(${buildActiveRangeRef(colLet, activeRowNums)}),1)` };
-                }
-                for (let c = 1; c <= 16; c++) {
-                    const cell = avgRow.getCell(c);
-                    cell.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
-                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                }
-            }
             const sigRow = startDataRow + cls.students.length + 4;
             sheet.mergeCells(`B${sigRow}:F${sigRow}`);
             sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
