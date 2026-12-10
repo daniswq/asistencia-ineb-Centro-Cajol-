@@ -3206,11 +3206,6 @@
             const acts = Array.isArray(unitObj.activities) && unitObj.activities.length === 10
                 ? unitObj.activities
                 : DEFAULT_ACTIVITIES;
-            // Encabezado de la tabla con el color del curso (igual que en la app y en el PDF)
-            const subj = getSubjectHeaderStyle(courseName);
-            const HEAD_ARGB = 'FF' + String(subj.bg || '#0B1F3F').replace('#', '').toUpperCase();
-            const HEAD_TXT_ARGB = 'FF' + String(subj.text || '#FFFFFF').replace('#', '').toUpperCase();
-            const headFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEAD_ARGB } };
             const workbook = new ExcelJS.Workbook();
             const safeSheetName = `Cotejo_${unitUpper.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 31);
             const sheet = workbook.addWorksheet(safeSheetName);
@@ -3255,8 +3250,8 @@
             for (let r = 5; r <= 6; r++) {
                 for (let c = 1; c <= 16; c++) {
                     const cell = sheet.getCell(r, c);
-                    cell.font = { bold: true, size: 9, color: { argb: HEAD_TXT_ARGB } };
-                    cell.fill = headFill;
+                    cell.font = { bold: true, size: 9, color: { argb: 'FF0F172A' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
                     cell.alignment = { vertical: 'middle', horizontal: c >= 13 ? 'center' : 'left' };
                     cell.border = thinBorder;
                 }
@@ -3278,8 +3273,12 @@
             sheet.getRow(7).height = 105;
             for (let c = 1; c <= 16; c++) {
                 const cell = sheet.getCell(7, c);
-                cell.font = { bold: true, size: 8.5, color: { argb: HEAD_TXT_ARGB } };
-                cell.fill = headFill;
+                cell.font = { bold: true, size: 8.5, color: { argb: (c === 14 || c === 16) ? 'FFFFFFFF' : 'FF0F172A' } };
+                cell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: c === 16 ? 'FF8C1D2F' : (c === 14 ? 'FF0B1F3F' : 'FFCBD5E1') }
+                };
                 if (c <= 3) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 cell.border = thinBorder;
             }
@@ -3297,8 +3296,12 @@
             sheet.getRow(8).height = 20;
             for (let c = 1; c <= 16; c++) {
                 const cell = sheet.getCell(8, c);
-                cell.font = { bold: true, size: 9, color: { argb: HEAD_TXT_ARGB } };
-                cell.fill = headFill;
+                cell.font = { bold: true, size: 9, color: { argb: (c === 14 || c === 16) ? 'FFFFFFFF' : 'FF0F172A' } };
+                cell.fill = {
+                    type: 'pattern',
+                    pattern: 'solid',
+                    fgColor: { argb: c === 16 ? 'FF8C1D2F' : (c === 14 ? 'FF14284F' : 'FFE2E8F0') }
+                };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = thinBorder;
             }
@@ -3403,14 +3406,6 @@
                     vals, zona, exam, total: zona + exam
                 };
             });
-            // Encabezado de la tabla con el color del curso (igual que en la app)
-            const subj = getSubjectHeaderStyle(courseName);
-            const hexToRgb = (hx) => {
-                const m = String(hx || '').replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
-                return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [11, 31, 63];
-            };
-            const HEAD = hexToRgb(subj.bg);
-            const HEAD_TXT = hexToRgb(subj.text);
             const PW = 612, PH = 792, M = 18, W = PW - M * 2;
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [PW, PH] });
             const colW = [20, 0, 0, ...Array(10).fill(24), 30, 32, 32];
@@ -3420,6 +3415,8 @@
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
             const xEnd = M + W;
             const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_SIG = 44;
+            const LIGHT = [226, 232, 240], ROTFILL = [203, 213, 225], NAVY = [11, 31, 63], NAVY2 = [20, 40, 79], MAROON = [140, 29, 47];
+            const DARK = [15, 23, 42], WHITE = [255, 255, 255];
             const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 0, 0];
             const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 8, color = [15, 23, 42] } = {}) => {
                 pdf.setFont('helvetica', bold ? 'bold' : 'normal');
@@ -3442,18 +3439,18 @@
             const rowH = Math.max(10, Math.min(16, (PH - M * 2 - fixedFirst - tail) / Math.max(1, rows.length)));
             const fontRow = Math.min(7.5, rowH * 0.6);
             const drawTableHeader = (y) => {
-                box(colX[0], y, colX[2] - colX[0], H_ROT, HEAD);
-                txt(`GRADO: ${gradeUpper}  SECCIÓN: "${sectionUpper}"`, colX[0], y, colX[2] - colX[0], H_ROT, { bold: true, size: 8, color: HEAD_TXT });
-                box(colX[2], y, colW[2], H_ROT, HEAD);
-                txt(`CURSO: ${courseUpper}`, colX[2], y, colW[2], H_ROT, { bold: true, size: 8, color: HEAD_TXT });
+                box(colX[0], y, colX[2] - colX[0], H_ROT, ROTFILL);
+                txt(`GRADO: ${gradeUpper}  SECCIÓN: "${sectionUpper}"`, colX[0], y, colX[2] - colX[0], H_ROT, { bold: true, size: 8 });
+                box(colX[2], y, colW[2], H_ROT, ROTFILL);
+                txt(`CURSO: ${courseUpper}`, colX[2], y, colW[2], H_ROT, { bold: true, size: 8 });
                 const rotTitles = [...acts.map((a, i) => a?.name || `Actividad ${i + 1}`), 'ZONA', 'EVALUACIÓN FINAL', 'TOTAL PUNTEO'];
                 rotTitles.forEach((t, i) => {
                     const c = 3 + i;
-                    box(colX[c], y, colW[c], H_ROT, HEAD);
+                    box(colX[c], y, colW[c], H_ROT, c === 15 ? MAROON : (c === 13 ? NAVY : ROTFILL));
                     const size = 6.8;
                     pdf.setFont('helvetica', 'bold');
                     pdf.setFontSize(size);
-                    pdf.setTextColor(...HEAD_TXT);
+                    pdf.setTextColor(...((c === 13 || c === 15) ? WHITE : DARK));
                     const lines = pdf.splitTextToSize(String(t), H_ROT - 6).slice(0, 3);
                     const lh = size * 1.1;
                     const firstX = colX[c] + colW[c] / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
@@ -3462,8 +3459,8 @@
                 y += H_ROT;
                 const maxVals = ['NO.', 'APELLIDOS', 'NOMBRE', ...acts.map(a => String(Number(a.max) || 0)), String(zonaMax), String(examMax), String(zonaMax + examMax)];
                 maxVals.forEach((t, c) => {
-                    box(colX[c], y, colW[c], H_MAX, HEAD);
-                    txt(t, colX[c], y, colW[c], H_MAX, { bold: true, size: 8, color: HEAD_TXT });
+                    box(colX[c], y, colW[c], H_MAX, c === 15 ? MAROON : (c === 13 ? NAVY2 : LIGHT));
+                    txt(t, colX[c], y, colW[c], H_MAX, { bold: true, size: 8, color: (c === 13 || c === 15) ? WHITE : DARK });
                 });
                 return y + H_MAX;
             };
@@ -3479,8 +3476,8 @@
             info.forEach((parts) => {
                 parts.forEach(([c1, c2, t]) => {
                     const x1 = colX[c1], x2 = c2 >= colX.length ? xEnd : colX[c2];
-                    box(x1, y, x2 - x1, H_INFO, HEAD);
-                    txt(t, x1, y, x2 - x1, H_INFO, { bold: true, size: 8, align: c1 >= 12 ? 'center' : 'left', color: HEAD_TXT });
+                    box(x1, y, x2 - x1, H_INFO, LIGHT);
+                    txt(t, x1, y, x2 - x1, H_INFO, { bold: true, size: 8, align: c1 >= 12 ? 'center' : 'left' });
                 });
                 y += H_INFO;
             });
