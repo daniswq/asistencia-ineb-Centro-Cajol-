@@ -3440,13 +3440,29 @@
             return foundKey ? courseSrc.units[foundKey] : null;
         }
 
-        window.exportConsolidatedGradesToExcel = async (unitArg) => {
+        // ===== Consolidado de notas (diseño de la plantilla "Consolidado de Notas IV unidad") =====
+        const UNIT_ROMAN_BLOQUE = { 'Primera Unidad': 'I', 'Segunda Unidad': 'II', 'Tercera Unidad': 'III', 'Cuarta Unidad': 'IV' };
+        const CONSOLIDADO_AREA_TITLES = [
+            'MATEMÁTICAS',
+            'CULTURA E IDIOMAS MAYAS GARIFUNAS O XINCAS',
+            'COMUNICACIÓN Y LENGUAJE  IDIOMA ESPAÑOL',
+            'COMUNICACIÓN Y LENGUAJE  IDIOMA EXTRANJERO',
+            'CIENCIAS NATURALES',
+            'CIENCIAS SOCIALES, FORMACION CIUDADANA E INTERCULTURALIDAD',
+            'EDUCACION ARTISTICA (EDUCACION MUSICAL- ARTES VISUALES-TEATRO-DANZA)',
+            'EMPRENDIMIENTO',
+            'TECNOLOGIA DEL APRENDIZAJE Y LA COMUNICACIÓN',
+            'EDUCACION FISICA'
+        ];
+
+        // Prepara los datos del consolidado de una unidad (o null si no hay cuadros).
+        async function prepareConsolidatedData(unitArg) {
             const targetUnit = unitArg ? normalizeUnitName(unitArg) : activeGradeUnit;
             const cls = getActiveClass();
-            if (!cls) return;
+            if (!cls) return null;
             if (!isCurrentUserGuide(cls)) {
                 showToast('Solo el maestro guía de esta sección puede generar el consolidado de notas.', 'error');
-                return;
+                return null;
             }
             await loadReceivedGradebooksForClass(cls).catch(() => {});
             let receivedList = getGuideOnlyReceivedList(cls);
@@ -3455,194 +3471,355 @@
                 showToast(unitArg
                     ? `La carpeta ${targetUnit} no tiene cuadros para generar el consolidado.`
                     : 'No hay cuadros en "Cuadro cursos" para generar el consolidado.', 'error');
-                return;
+                return null;
             }
-            const workbook = new ExcelJS.Workbook();
-            const unitUpper = String(targetUnit || 'PRIMERA UNIDAD').toUpperCase();
-            const safeSheetName = `Consolidado_${unitUpper.replace(/[^a-zA-Z0-9_-]/g, '_')}`.slice(0, 31);
-            const sheet = workbook.addWorksheet(safeSheetName);
-            sheet.pageSetup = {
-                orientation: 'landscape',
-                paperSize: 1,
-                fitToPage: true,
-                fitToWidth: 1,
-                fitToHeight: 1,
-                margins: { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0.1, footer: 0.1 }
-            };
-            const totalCols = 3 + CNB_AREAS.length + 1;
-            const lastColLetter = sheet.getColumn(totalCols).letter;
-            const colWidths = [
-                6, 22, 22,
-                ...CNB_AREAS.map(() => 8.5),
-                10.5
-            ];
-            sheet.columns = colWidths.map(w => ({ width: w }));
-            const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
-            addFullWidthHeaderBanner(workbook, sheet, headerAsset, colWidths, 96, true);
-            const thinBorder = {
-                top: { style: 'thin', color: { argb: 'FF334155' } },
-                left: { style: 'thin', color: { argb: 'FF334155' } },
-                bottom: { style: 'thin', color: { argb: 'FF334155' } },
-                right: { style: 'thin', color: { argb: 'FF334155' } }
-            };
-            const guideUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
-            const gradeUpper = String(cls.grade || '').toUpperCase();
-            const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
-            sheet.mergeCells(`A5:C5`);
-            sheet.getCell('A5').value = 'REGISTRO DE NOTAS POR UNIDAD:';
-            sheet.mergeCells(`D5:${lastColLetter}5`);
-            sheet.getCell('D5').value = `ÁREAS SEGÚN EL CNB — ${unitUpper}`;
-            sheet.getRow(5).height = 20;
-            sheet.mergeCells('A6:F6');
-            sheet.getCell('A6').value = `NOMBRE DEL DOCENTE: ${guideUpper}`;
-            sheet.mergeCells('G6:J6');
-            sheet.getCell('G6').value = `BLOQUE: ${unitUpper}`;
-            sheet.mergeCells('K6:L6');
-            sheet.getCell('K6').value = `GRADO: ${gradeUpper}`;
-            sheet.mergeCells(`M6:${lastColLetter}6`);
-            sheet.getCell('M6').value = `SECCIÓN: "${sectionClean}"`;
-            sheet.getRow(6).height = 20;
-            for (let r = 5; r <= 6; r++) {
-                for (let c = 1; c <= totalCols; c++) {
-                    const cell = sheet.getCell(r, c);
-                    cell.font = { bold: true, size: 8.5, color: { argb: 'FF0F172A' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-                    cell.alignment = { vertical: 'middle', horizontal: c <= 3 ? 'left' : 'center' };
-                    cell.border = thinBorder;
-                }
-            }
-            sheet.mergeCells('A7:B7');
-            sheet.getCell('A7').value = `GRADO: ${gradeUpper}\nSECCIÓN: "${sectionClean}"`;
-            sheet.getCell('C7').value = `CONSOLIDADO\n${unitUpper}`;
-            CNB_AREAS.forEach((areaName, idx) => {
-                const cell = sheet.getCell(7, 4 + idx);
-                cell.value = areaName;
-                cell.alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom', wrapText: true };
+            const sources = CNB_AREAS.map(areaName => {
+                const src = getReceivedCoursebookForArea(receivedList, areaName);
+                return src ? getUnitObjByName(src, targetUnit) : null;
             });
-            sheet.getCell(7, totalCols).value = 'PROMEDIO';
-            sheet.getCell(7, totalCols).alignment = { textRotation: 90, horizontal: 'center', vertical: 'bottom', wrapText: true };
-            sheet.getRow(7).height = 112;
-            for (let c = 1; c <= totalCols; c++) {
-                const cell = sheet.getCell(7, c);
-                cell.font = { bold: true, size: 8, color: { argb: c === totalCols ? 'FFFFFFFF' : 'FF0F172A' } };
-                cell.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: c === totalCols ? 'FF8C1D2F' : 'FFCBD5E1' }
-                };
-                if (c <= 3) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                cell.border = thinBorder;
-            }
-            sheet.getCell('A8').value = 'NO.';
-            sheet.getCell('B8').value = 'APELLIDOS';
-            sheet.getCell('C8').value = 'NOMBRES';
-            for (let i = 0; i < CNB_AREAS.length; i++) {
-                sheet.getCell(8, 4 + i).value = 100;
-            }
-            sheet.getCell(8, totalCols).value = 100;
-            sheet.getRow(8).height = 20;
-            for (let c = 1; c <= totalCols; c++) {
-                const cell = sheet.getCell(8, c);
-                cell.font = { bold: true, size: 8.5, color: { argb: c === totalCols ? 'FFFFFFFF' : 'FF0F172A' } };
-                cell.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: c === totalCols ? 'FF8C1D2F' : 'FFE2E8F0' }
-                };
-                cell.alignment = { horizontal: 'center', vertical: 'middle' };
-                cell.border = thinBorder;
-            }
-            const activeStudents = cls.students.filter(s => s.active !== false);
-            const startRow = 9;
-            const lastAreaColLet = sheet.getColumn(3 + CNB_AREAS.length).letter;
-            const activeRowNums = [];
-            cls.students.forEach((st, idx) => {
-                const rNum = startRow + idx;
-                const isRetired = st.active === false;
-                if (!isRetired) activeRowNums.push(rNum);
-                const row = sheet.getRow(rNum);
-                row.height = 18;
+            const rows = (cls.students || []).map((st) => {
                 const { apellidos, nombres } = splitFullNameGuatemala(st.name);
-                row.getCell(1).value = Number(st.id) || st.id;
-                row.getCell(2).value = apellidos.toUpperCase();
-                row.getCell(3).value = isRetired ? `${nombres.toUpperCase()} - RETIRADO` : nombres.toUpperCase();
-                let hasAnyGrade = false;
-                CNB_AREAS.forEach((areaName, aIdx) => {
-                    const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName);
-                    const targetUnitObj = matchingSrc ? getUnitObjByName(matchingSrc, targetUnit) : null;
-                    let scoreVal = '';
-                    if (targetUnitObj && hasStudentScoreInUnit(targetUnitObj, st)) {
-                        scoreVal = Number(computeStudentGradeTotals(targetUnitObj, st).total);
-                        hasAnyGrade = true;
-                    }
-                    row.getCell(4 + aIdx).value = scoreVal === '' ? '' : scoreVal;
+                const scores = sources.map((uObj) => {
+                    if (!uObj || !hasStudentScoreInUnit(uObj, st)) return null;
+                    const t = Number(computeStudentGradeTotals(uObj, st).total);
+                    return Number.isNaN(t) ? null : t;
                 });
-                row.getCell(totalCols).value = hasAnyGrade
-                    ? { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:${lastAreaColLet}${rNum}),0),"")` }
-                    : '';
-                for (let c = 1; c <= totalCols; c++) {
-                    const cell = row.getCell(c);
-                    const numVal = typeof cell.value === 'number' ? cell.value : null;
-                    const isLow = numVal !== null && numVal < 60;
-                    cell.font = {
-                        size: 8.5,
-                        bold: c === 1 || c === totalCols || isLow,
-                        color: { argb: isLow ? 'FFB91C1C' : 'FF0F172A' }
-                    };
-                    if (c === totalCols && hasAnyGrade) {
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
-                    }
-                    cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                }
-                if (isRetired) paintRetiredRow(row, totalCols, 3);
+                const nums = scores.filter(v => v !== null);
+                return {
+                    num: Number(st.id) || st.id,
+                    apellidos: apellidos.toUpperCase(),
+                    nombres: nombres.toUpperCase(),
+                    retired: st.active === false,
+                    scores,
+                    avg: nums.length ? nums.reduce((x, y) => x + y, 0) / nums.length : null
+                };
             });
-            if (activeStudents.length > 0) {
-                const endRow = startRow + cls.students.length - 1;
-                const avgRowNum = endRow + 1;
-                const avgRow = sheet.getRow(avgRowNum);
-                avgRow.height = 20;
-                sheet.mergeCells(`A${avgRowNum}:C${avgRowNum}`);
-                avgRow.getCell(1).value = 'PROMEDIO GENERAL';
-                for (let c = 4; c <= totalCols; c++) {
-                    const colLet = sheet.getColumn(c).letter;
-                    avgRow.getCell(c).value = { formula: `IFERROR(ROUND(AVERAGE(${buildActiveRangeRef(colLet, activeRowNums)}),0),"")` };
+            const gradeFull = reportCardGradeText(cls);
+            const gradeWord = gradeFull.split(/\s+/)[0] || '';
+            return {
+                cls,
+                targetUnit,
+                roman: UNIT_ROMAN_BLOQUE[targetUnit] || '',
+                year: new Date().getFullYear(),
+                teacherName: String(cls.guideName || 'Docente guía'),
+                gradeFull,
+                gradeWordCap: gradeWord ? gradeWord.charAt(0) + gradeWord.slice(1).toLowerCase() : '',
+                section: String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase(),
+                rows
+            };
+        }
+
+        window.exportConsolidatedGradesToExcel = async (unitArg) => {
+            const data = await prepareConsolidatedData(unitArg);
+            if (!data) return;
+            const { cls, roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
+            const workbook = new ExcelJS.Workbook();
+            const sheet = workbook.addWorksheet('Hoja1');
+            sheet.pageSetup = {
+                orientation: 'portrait',
+                paperSize: 9,
+                scale: 72,
+                fitToPage: false,
+                horizontalCentered: true,
+                margins: { left: 0.23622047244094491, right: 0.23622047244094491, top: 0.7480314960629921, bottom: 0.7480314960629921, header: 0.31496062992125984, footer: 0.31496062992125984 }
+            };
+            sheet.properties.defaultRowHeight = 15;
+            const colWidths = [4.7109375, 29, 31.42578125, 6, 6.5703125, 5.85546875, 7, 5.85546875, 7, 6.7109375, 7.140625, 7.140625, 6.5703125, 7.28515625];
+            sheet.columns = colWidths.map(w => ({ width: w }));
+            const thin = { style: 'thin' };
+            const allB = { top: thin, left: thin, bottom: thin, right: thin };
+            const MAROON = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF791D47' } };
+            const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0046' } };
+            const RED_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } };
+            const GOLD = { argb: 'FFFFC000' };
+            const BLACK = { argb: 'FF000000' };
+            const WHITE = { argb: 'FFFFFFFF' };
+            const FG = 'Franklin Gothic Demi Cond';
+            const borderRange = (r1, r2, c1, c2) => {
+                for (let r = r1; r <= r2; r++) {
+                    for (let c = c1; c <= c2; c++) {
+                        sheet.getCell(r, c).border = {
+                            top: r === r1 ? thin : undefined,
+                            bottom: r === r2 ? thin : undefined,
+                            left: c === c1 ? thin : undefined,
+                            right: c === c2 ? thin : undefined
+                        };
+                    }
                 }
-                for (let c = 1; c <= totalCols; c++) {
-                    const cell = avgRow.getCell(c);
-                    cell.font = { bold: true, size: 8.5, color: { argb: 'FFFFFFFF' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
-                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                }
+            };
+            // Fila 1: encabezado (imagen roja y azul marino) y título
+            sheet.getRow(1).height = 93;
+            sheet.mergeCells('A1:N1');
+            borderRange(1, 1, 1, 14);
+            const titleCell = sheet.getCell('A1');
+            titleCell.value = '                                                     CONSOLIDADO DE NOTAS';
+            titleCell.font = { name: FG, size: 16, bold: true, color: BLACK };
+            titleCell.alignment = { horizontal: 'center', vertical: 'bottom' };
+            const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
+            if (headerAsset) {
+                const imgId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
+                sheet.addImage(imgId, { tl: { col: 0, row: 0 }, ext: { width: 1012, height: 104 } });
             }
-            const sigRow = startRow + cls.students.length + 4;
-            sheet.mergeCells(`B${sigRow}:F${sigRow}`);
-            sheet.getCell(`B${sigRow}`).value = 'F. ______________________________________';
-            sheet.getCell(`B${sigRow}`).font = { bold: true, size: 9 };
-            sheet.getCell(`B${sigRow}`).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`B${sigRow + 1}:F${sigRow + 1}`);
-            sheet.getCell(`B${sigRow + 1}`).value = 'COMISIÓN DE EVALUACIÓN';
-            sheet.getCell(`B${sigRow + 1}`).font = { bold: true, size: 9 };
-            sheet.getCell(`B${sigRow + 1}`).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`K${sigRow}:${lastColLetter}${sigRow}`);
-            sheet.getCell(`K${sigRow}`).value = 'F. ______________________________________';
-            sheet.getCell(`K${sigRow}`).font = { bold: true, size: 9 };
-            sheet.getCell(`K${sigRow}`).alignment = { horizontal: 'center' };
-            sheet.mergeCells(`K${sigRow + 1}:${lastColLetter}${sigRow + 1}`);
-            sheet.getCell(`K${sigRow + 1}`).value = `DOCENTE GUÍA: ${guideUpper}`;
-            sheet.getCell(`K${sigRow + 1}`).font = { bold: true, size: 9 };
-            sheet.getCell(`K${sigRow + 1}`).alignment = { horizontal: 'center' };
+            // Filas 2-3: docente, bloque, grado y sección
+            sheet.getRow(2).height = 18;
+            sheet.getRow(3).height = 15.75;
+            sheet.mergeCells('A2:F3');
+            borderRange(2, 3, 1, 6);
+            const docCell = sheet.getCell('A2');
+            docCell.value = { richText: [
+                { text: 'NOMBRE DEL DOCENTE: ', font: { name: FG, size: 14, bold: true, color: BLACK } },
+                { text: `${teacherName}  `, font: { name: FG, size: 14, bold: true, color: BLACK } }
+            ] };
+            docCell.alignment = { horizontal: 'left', vertical: 'middle' };
+            sheet.mergeCells('G2:N2');
+            sheet.mergeCells('G3:N3');
+            borderRange(2, 2, 7, 14);
+            borderRange(3, 3, 7, 14);
+            const g2 = sheet.getCell('G2');
+            g2.value = { richText: [
+                { text: 'BLOQUE:     ', font: { name: FG, size: 11, bold: true, color: BLACK } },
+                { text: `${roman}-${year}`, font: { name: FG, size: 11, color: BLACK } }
+            ] };
+            g2.alignment = { horizontal: 'center', vertical: 'middle' };
+            const g3 = sheet.getCell('G3');
+            g3.value = { richText: [
+                { text: 'GRADO:     ', font: { name: FG, size: 11, bold: true, color: BLACK } },
+                { text: `${gradeWordCap}       `, font: { name: FG, size: 11, color: BLACK } },
+                { text: 'SECCIÓN: ', font: { name: FG, size: 11, bold: true, color: BLACK } },
+                { text: `"${section}"`, font: { name: FG, size: 11, color: BLACK } }
+            ] };
+            g3.alignment = { horizontal: 'center', vertical: 'middle' };
+            // Fila 4: barras
+            sheet.getRow(4).height = 21.75;
+            sheet.mergeCells('A4:C4');
+            sheet.mergeCells('D4:N4');
+            borderRange(4, 4, 1, 3);
+            borderRange(4, 4, 4, 14);
+            [['A4', 'REGISTRO DE NOTAS POR UNIDAD'], ['D4', 'AREAS SEGÚN EL CNB']].forEach(([ref, txt]) => {
+                const c = sheet.getCell(ref);
+                c.value = txt;
+                c.font = { name: 'Calibri', size: 11, bold: true, color: GOLD };
+                c.fill = MAROON;
+                c.alignment = { horizontal: 'center', vertical: 'middle' };
+            });
+            // Fila 5: títulos de las áreas (texto vertical)
+            sheet.getRow(5).height = 190.5;
+            const b5 = sheet.getCell('B5');
+            b5.value = { richText: [
+                { text: 'GRADO: ', font: { name: 'Arial', size: 11, bold: true, color: BLACK } },
+                { text: `${gradeFull}              `, font: { name: 'Arial', size: 11, color: BLACK } },
+                { text: 'SECCIÓN: ', font: { name: 'Arial', size: 11, bold: true, color: BLACK } },
+                { text: `"${section}"`, font: { name: 'Arial', size: 11, color: BLACK } }
+            ] };
+            b5.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            const c5 = sheet.getCell('C5');
+            c5.value = `CONSOLIDADO DE NOTAS     ${roman} BLOQUE.`;
+            c5.font = { name: 'Arial', size: 14, color: BLACK };
+            c5.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            CONSOLIDADO_AREA_TITLES.forEach((t, i) => {
+                const c = sheet.getCell(5, 4 + i);
+                c.value = t;
+                c.font = { name: 'Arial', size: 8, bold: true, color: BLACK };
+                c.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true, textRotation: 90 };
+            });
+            const n5 = sheet.getCell('N5');
+            n5.value = 'Promedios';
+            n5.font = { name: 'Arial', size: 9, bold: true, color: BLACK };
+            n5.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true, textRotation: 90 };
+            for (let c = 1; c <= 14; c++) sheet.getCell(5, c).border = allB;
+            // Fila 6: encabezados de columnas
+            const hdr = ['NO.', 'Apellidos', 'Nombres', ...CNB_AREAS.map(() => 100)];
+            hdr.forEach((v, i) => {
+                const c = sheet.getCell(6, i + 1);
+                c.value = v;
+                c.font = { name: 'Calibri', size: 11, bold: true, color: GOLD };
+                c.fill = MAROON;
+                c.border = allB;
+                c.alignment = { horizontal: i < 3 ? (i === 0 ? 'left' : 'center') : undefined };
+            });
+            const n6 = sheet.getCell('N6');
+            n6.value = { formula: 'AVERAGE(D6:M6)', result: 100 };
+            n6.numFmt = '0';
+            n6.font = { name: 'Calibri', size: 11, bold: true, color: GOLD };
+            n6.fill = NAVY;
+            n6.border = allB;
+            // Filas de alumnos
+            const startRow = 7;
+            rows.forEach((rw, idx) => {
+                const rNum = startRow + idx;
+                const row = sheet.getRow(rNum);
+                row.height = 15;
+                const fillRow = rw.retired ? RED_FILL : null;
+                const a = row.getCell(1);
+                a.value = rw.num;
+                a.font = { name: 'Arial', size: 11, color: BLACK };
+                a.alignment = { horizontal: 'center' };
+                row.getCell(2).value = rw.apellidos;
+                row.getCell(3).value = rw.nombres;
+                [2, 3].forEach(c => { row.getCell(c).font = { name: 'Calibri', size: 11, color: BLACK }; });
+                rw.scores.forEach((v, i) => {
+                    const c = row.getCell(4 + i);
+                    c.value = v === null ? null : v;
+                    c.font = { name: 'Calibri', size: 11, color: (!rw.retired && v !== null && v < 60) ? { argb: 'FFFF0000' } : BLACK };
+                });
+                const n = row.getCell(14);
+                n.value = { formula: `IFERROR(AVERAGE(D${rNum}:M${rNum}),"")`, result: rw.avg === null ? '' : rw.avg };
+                n.numFmt = '0';
+                n.font = { name: 'Calibri', size: 11, color: WHITE };
+                n.fill = rw.retired ? RED_FILL : NAVY;
+                for (let c = 1; c <= 14; c++) {
+                    const cell = row.getCell(c);
+                    cell.border = allB;
+                    if (fillRow && c < 14) cell.fill = fillRow;
+                }
+            });
+            // Firmas
+            const sigRow = startRow + rows.length + 5;
+            const dCell = sheet.getCell(`B${sigRow}`);
+            dCell.value = 'Docente ';
+            dCell.alignment = { horizontal: 'center' };
+            dCell.border = { top: thin };
+            sheet.mergeCells(`J${sigRow}:M${sigRow}`);
+            const cCell = sheet.getCell(`J${sigRow}`);
+            cCell.value = 'COMISIÓN DE EVALUACIÓN';
+            cCell.alignment = { horizontal: 'center' };
+            for (let c = 10; c <= 13; c++) sheet.getCell(sigRow, c).border = { top: thin };
+            sheet.pageSetup.printArea = `A1:N${sigRow}`;
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Consolidado_Notas_${cls.grade}_${cls.section}_${unitUpper.replace(/\s+/g, '')}.xlsx`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Consolidado_Notas_${cls.grade}_${cls.section}_${roman}_Unidad.xlsx`.replace(/\s+/g, '_');
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
             URL.revokeObjectURL(url);
             showToast('Consolidado de notas generado en Excel.', 'success');
+        };
+
+        // PDF del consolidado: hoja oficio (8.5 x 13), márgenes mínimos, centrado; sale igual en cualquier impresora.
+        function drawConsolidatedPdf(JsPDF, data, headerDataUrl) {
+            const { roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
+            const M = 18;
+            const W = 612 - M * 2;
+            const MAROON = [121, 29, 71];
+            const NAVY = [13, 0, 70];
+            const GOLD = [255, 192, 0];
+            const colW = [22, 0, 0, ...CNB_AREAS.map(() => 28), 36];
+            const nameW = (W - colW.reduce((x, y) => x + y, 0)) / 2;
+            colW[1] = nameW; colW[2] = nameW;
+            const colX = [];
+            colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
+            const xEnd = M + W;
+            const H_IMG = Math.round(W * 142 / 1169);
+            const H_TITLE = 18, H_INFO = 14, H_BAR = 15, H_ROT = 120, H_COLHDR = 14, H_SIG = 48;
+            const fixedH = H_IMG + H_TITLE + H_INFO * 2 + H_BAR + H_ROT + H_COLHDR + H_SIG;
+            const rowH = Math.max(9, Math.min(21, (936 - M * 2 - fixedH) / Math.max(1, rows.length)));
+            const fontRow = Math.min(10, rowH * 0.62);
+            const fmt = (v) => (v === null || v === undefined) ? '' : String(Math.round(v));
+            const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0] } = {}) => {
+                pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+                pdf.setFontSize(size);
+                pdf.setTextColor(...color);
+                const lines = pdf.splitTextToSize(String(text), w - 4);
+                const lh = size * 1.05;
+                const y0 = y + h / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
+                const tx = align === 'left' ? x + 2.5 : align === 'right' ? x + w - 2.5 : x + w / 2;
+                lines.forEach((ln, i) => pdf.text(ln, tx, y0 + i * lh, { align }));
+            };
+            const box = (x, y, w, h, fill) => {
+                if (fill) { pdf.setFillColor(...fill); pdf.rect(x, y, w, h, 'FD'); } else { pdf.rect(x, y, w, h); }
+            };
+            pdf.setLineWidth(0.6);
+            pdf.setDrawColor(0, 0, 0);
+            let y = M;
+            if (headerDataUrl) {
+                try { pdf.addImage(headerDataUrl, 'PNG', M, y, W, H_IMG, 'encabezadoConsolidado', 'FAST'); } catch (_) {}
+            }
+            y += H_IMG;
+            txt('CONSOLIDADO DE NOTAS', M, y, W, H_TITLE, { bold: true, size: 13 });
+            pdf.rect(M, M, W, H_IMG + H_TITLE);
+            y += H_TITLE;
+            const xG = colX[6];
+            box(M, y, xG - M, H_INFO * 2);
+            txt(`NOMBRE DEL DOCENTE: ${teacherName}`, M, y, xG - M, H_INFO * 2, { align: 'left', bold: true, size: 11 });
+            box(xG, y, xEnd - xG, H_INFO);
+            txt(`BLOQUE:   ${roman}-${year}`, xG, y, xEnd - xG, H_INFO, { bold: true, size: 9 });
+            box(xG, y + H_INFO, xEnd - xG, H_INFO);
+            txt(`GRADO:   ${gradeWordCap}      SECCIÓN: "${section}"`, xG, y + H_INFO, xEnd - xG, H_INFO, { bold: true, size: 9 });
+            y += H_INFO * 2;
+            const xD = colX[3];
+            box(M, y, xD - M, H_BAR, MAROON);
+            txt('REGISTRO DE NOTAS POR UNIDAD', M, y, xD - M, H_BAR, { bold: true, size: 9, color: GOLD });
+            box(xD, y, xEnd - xD, H_BAR, MAROON);
+            txt('AREAS SEGÚN EL CNB', xD, y, xEnd - xD, H_BAR, { bold: true, size: 9, color: GOLD });
+            y += H_BAR;
+            box(colX[0], y, colW[0], H_ROT);
+            box(colX[1], y, colW[1], H_ROT);
+            txt(`GRADO: ${gradeFull}   SECCIÓN: "${section}"`, colX[1], y, colW[1], H_ROT, { size: 9, bold: true });
+            box(colX[2], y, colW[2], H_ROT);
+            txt(`CONSOLIDADO DE NOTAS ${roman} BLOQUE.`, colX[2], y, colW[2], H_ROT, { size: 11 });
+            [...CONSOLIDADO_AREA_TITLES, 'Promedios'].forEach((t, i) => {
+                const c = 3 + i;
+                box(colX[c], y, colW[c], H_ROT);
+                const size = 6.3;
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(size);
+                pdf.setTextColor(0, 0, 0);
+                const lines = pdf.splitTextToSize(t, H_ROT - 6);
+                const lh = size * 1.1;
+                const firstX = colX[c] + colW[c] / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
+                lines.forEach((ln, k) => pdf.text(ln, firstX + k * lh, y + H_ROT - 3, { angle: 90 }));
+            });
+            y += H_ROT;
+            ['NO.', 'Apellidos', 'Nombres', ...CNB_AREAS.map(() => '100'), '100'].forEach((t, i) => {
+                box(colX[i], y, colW[i], H_COLHDR, i === colW.length - 1 ? NAVY : MAROON);
+                txt(t, colX[i], y, colW[i], H_COLHDR, { bold: true, size: 8.5, color: GOLD, align: i === 0 ? 'left' : 'center' });
+            });
+            y += H_COLHDR;
+            rows.forEach((rw) => {
+                const fill = rw.retired ? [255, 0, 0] : null;
+                box(colX[0], y, colW[0], rowH, fill);
+                txt(String(rw.num), colX[0], y, colW[0], rowH, { size: fontRow });
+                box(colX[1], y, colW[1], rowH, fill);
+                txt(rw.apellidos, colX[1], y, colW[1], rowH, { size: fontRow, align: 'left' });
+                box(colX[2], y, colW[2], rowH, fill);
+                txt(rw.nombres, colX[2], y, colW[2], rowH, { size: fontRow, align: 'left' });
+                rw.scores.forEach((v, i) => {
+                    const c = 3 + i;
+                    box(colX[c], y, colW[c], rowH, fill);
+                    txt(fmt(v), colX[c], y, colW[c], rowH, { size: fontRow, color: (!rw.retired && v !== null && v < 60) ? [255, 0, 0] : [0, 0, 0] });
+                });
+                const last = colW.length - 1;
+                box(colX[last], y, colW[last], rowH, rw.retired ? [255, 0, 0] : NAVY);
+                txt(fmt(rw.avg), colX[last], y, colW[last], rowH, { size: fontRow, bold: true, color: [255, 255, 255] });
+                y += rowH;
+            });
+            const sigY = y + H_SIG - 12;
+            pdf.setLineWidth(0.8);
+            pdf.line(colX[1] + 10, sigY, colX[1] + colW[1] - 10, sigY);
+            txt('Docente', colX[1], sigY + 2, colW[1], 12, { size: 9 });
+            const xJ = colX[8], xM = colX[13];
+            pdf.line(xJ, sigY, xM, sigY);
+            txt('COMISIÓN DE EVALUACIÓN', xJ, sigY + 2, xM - xJ, 12, { size: 9 });
+            return pdf;
+        }
+
+        window.exportConsolidatedGradesToPdf = async (unitArg) => {
+            let JsPDF;
+            try {
+                JsPDF = await loadJsPdf();
+            } catch (_) {
+                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                return;
+            }
+            const data = await prepareConsolidatedData(unitArg);
+            if (!data) return;
+            const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
+            const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl);
+            pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad.pdf`.replace(/\s+/g, '_'));
+            showToast('Consolidado en PDF generado. Imprímelo en hoja oficio a tamaño real (100 %).', 'success');
         };
 
         let unitFoldersByClass = {};
@@ -3802,10 +3979,14 @@
                     </summary>
                     <div class="px-3 pb-3 space-y-1.5">
                         ${rows}
-                        <div class="flex justify-end pt-1">
+                        <div class="flex flex-wrap justify-end gap-1.5 pt-1">
+                            <button type="button" onclick="exportConsolidatedGradesToPdf('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-300"></i>
+                                <span>Consolidado PDF</span>
+                            </button>
                             <button type="button" onclick="exportConsolidatedGradesToExcel('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
                                 <i data-lucide="table-2" class="w-3.5 h-3.5 text-amber-300"></i>
-                                <span>Generar Consolidado (${escapeAttr(unit)})</span>
+                                <span>Consolidado Excel</span>
                             </button>
                         </div>
                     </div>
