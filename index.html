@@ -2086,6 +2086,9 @@
                 return;
             }
             Object.keys(unitFoldersOpen).forEach(u => { unitFoldersOpen[u] = false; });
+            loadedReadOnlyItem = null;
+            readOnlyChangedCells = null;
+            readOnlyOpenedFromUnit = null;
             showReceivedPanel = true;
             showMyCoursesPanel = false;
             syncGradesSubtabButtons();
@@ -2486,6 +2489,13 @@
         window.handleGradebookSheetChange = () => {
             const cls = getActiveClass();
             if (!cls) return;
+            const selVal = document.getElementById('gradebookSheetSelector').value || '';
+            if (selVal.startsWith('ro:')) {
+                const roId = selVal.slice(3);
+                if (readOnlyOpenedFromUnit) window.openCuadroFromUnitFolder(readOnlyOpenedFromUnit, roId);
+                else window.loadSentGradebookReadOnly(roId);
+                return;
+            }
             loadedReadOnlyItem = null;
             showMyCoursesPanel = false;
             syncGradesSubtabButtons();
@@ -2721,6 +2731,7 @@
 
         window.exitLoadedReadOnlyGradebook = () => {
             loadedReadOnlyItem = null;
+            readOnlyOpenedFromUnit = null;
             readOnlyChangedCells = null;
             const cls = getActiveClass();
             if (cls) applyActiveSheetUnit(cls.id);
@@ -2967,7 +2978,20 @@
             const sheetSelector = document.getElementById('gradebookSheetSelector');
             const sheetsObj = myGradebooksByClass[cls.id].sheets;
             const sheetKeys = Object.keys(sheetsObj);
-            if (sheetSelector) {
+            if (sheetSelector && loadedReadOnlyItem) {
+                const received = getGuideOnlyReceivedList(cls);
+                let roList = received;
+                if (readOnlyOpenedFromUnit) {
+                    const inUnit = getUnitFolderItems(cls, received, readOnlyOpenedFromUnit);
+                    const auto = inUnit.filter(it => getSentUnitsOfItem(it).includes(readOnlyOpenedFromUnit));
+                    roList = [...auto, ...inUnit.filter(it => !auto.includes(it))];
+                }
+                if (!roList.some(it => it.id === loadedReadOnlyItem.id)) roList = [loadedReadOnlyItem, ...roList];
+                sheetSelector.innerHTML = roList.map(it =>
+                    `<option value="ro:${escapeAttr(it.id)}">${escapeAttr((it.courseName || '').trim())}${it.senderName ? ' — ' + escapeAttr(it.senderName) : ''}</option>`
+                ).join('');
+                sheetSelector.value = 'ro:' + loadedReadOnlyItem.id;
+            } else if (sheetSelector) {
                 const namedKeys = sheetKeys.filter(k => isNamedSheet(sheetsObj[k]));
                 sheetSelector.innerHTML = namedKeys.length === 0
                     ? '<option value="" disabled selected>Sin cursos creados</option>'
@@ -4228,8 +4252,8 @@
                 changedCount = Object.values(cells).reduce((n, arr) => n + (Array.isArray(arr) ? arr.length : 0), 0);
                 if (changedCount > 0) readOnlyChangedCells = { itemId: id, unit, cells };
             }
-            window.loadSentGradebookReadOnly(id);
             readOnlyOpenedFromUnit = unit;
+            window.loadSentGradebookReadOnly(id);
             if (changedCount > 0) {
                 showToast(`El punto verde marca ${changedCount === 1 ? 'la nota modificada' : `las ${changedCount} notas modificadas`} en este reenvío.`, 'success');
             }
