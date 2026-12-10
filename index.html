@@ -523,9 +523,13 @@
                             <div id="receivedGradebooksList" class="hidden"></div>
                             <div id="unitFoldersContainer" class="space-y-2"></div>
                             <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+                                <button type="button" onclick="exportReportCardsToPdf()" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                                    <span>Tarjetas PDF</span>
+                                </button>
                                 <button type="button" onclick="exportReportCardsToExcel()" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                     <i data-lucide="id-card" class="w-4 h-4"></i>
-                                    <span>Tarjetas Calificación</span>
+                                    <span>Tarjetas Excel</span>
                                 </button>
                             </div>
                         </div>
@@ -3860,6 +3864,194 @@
             window.downloadSentGradebookExcel(id);
         };
 
+        // Datos de una tarjeta (mismas reglas que el Excel): notas por unidad de cada área y promedios.
+        function buildReportCardData(receivedList, st) {
+            const avgOf = (vals) => {
+                const nums = vals.filter(v => typeof v === 'number' && !Number.isNaN(v));
+                return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
+            };
+            const rows = CNB_AREAS.map((areaName) => {
+                const src = getReceivedCoursebookForArea(receivedList, areaName);
+                const units = UNIT_KEYS.map((uLabel) => {
+                    if (!src) return null;
+                    const uObj = getUnitObjByName(src, uLabel);
+                    if (!uObj || !hasStudentScoreInUnit(uObj, st)) return null;
+                    const t = Number(computeStudentGradeTotals(uObj, st).total);
+                    return Number.isNaN(t) ? null : t;
+                });
+                return { area: areaName, units, final: avgOf(units) };
+            });
+            const unitTotals = [0, 1, 2, 3].map(i => avgOf(rows.map(r => r.units[i])));
+            return { rows, unitTotals, grand: avgOf(unitTotals) };
+        }
+
+        function reportCardGradeText(cls) {
+            const GRADE_WORDS = { '1': 'PRIMERO', '2': 'SEGUNDO', '3': 'TERCERO' };
+            return String(cls.grade || '').trim().toUpperCase()
+                .replace(/^([123])\s*(?:º|°|ERO|DO|RO)?\.?\s+/, (m, d) => `${GRADE_WORDS[d]} `)
+                .replace(/\bBASICO\b/, 'BÁSICO');
+        }
+
+        let jsPdfLoadingPromise = null;
+        function loadJsPdf() {
+            if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+            if (!jsPdfLoadingPromise) {
+                jsPdfLoadingPromise = new Promise((resolve, reject) => {
+                    const sc = document.createElement('script');
+                    sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+                    sc.onload = () => (window.jspdf && window.jspdf.jsPDF) ? resolve(window.jspdf.jsPDF) : reject(new Error('jsPDF'));
+                    sc.onerror = () => { jsPdfLoadingPromise = null; reject(new Error('No se pudo cargar el generador de PDF')); };
+                    document.head.appendChild(sc);
+                });
+            }
+            return jsPdfLoadingPromise;
+        }
+
+        async function loadImageAsDataUrl(path) {
+            try {
+                const resp = await fetch(path);
+                if (!resp.ok) return null;
+                const blob = await resp.blob();
+                return await new Promise((resolve) => {
+                    const fr = new FileReader();
+                    fr.onload = () => resolve(fr.result);
+                    fr.onerror = () => resolve(null);
+                    fr.readAsDataURL(blob);
+                });
+            } catch (_) {
+                return null;
+            }
+        }
+
+        // Dibuja las tarjetas en un PDF tamaño oficio (8.5 x 13 pulgadas), 3 por hoja, márgenes mínimos.
+        // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
+        function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText }) {
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
+            const M = 18;                       // 0.25 pulgadas
+            const W = 612 - M * 2;              // ancho útil
+            const NAVY = [13, 0, 70];
+            const colW = [20, 0, 54, 54, 54, 54, 54];
+            colW[1] = W - colW.reduce((a, b) => a + b, 0);
+            const colX = [];
+            colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
+            const H_IMG = 62, H_TITLE = 15, H_INFO = 14, H_HEAD = 26, H_ROW = 14, H_TOT = 17;
+            const CARD_H = H_IMG + H_TITLE + H_INFO * 2 + H_HEAD + H_ROW * CNB_AREAS.length + H_TOT;
+            const GAP = (936 - M * 2 - CARD_H * 3) / 2;
+            const fmt = (v) => (v === null || v === undefined) ? '' : String(Math.round(v));
+            const cellText = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0], font = 'helvetica' } = {}) => {
+                pdf.setFont(font, bold ? 'bold' : 'normal');
+                pdf.setFontSize(size);
+                pdf.setTextColor(...color);
+                const lines = pdf.splitTextToSize(String(text), w - 4);
+                const lineH = size * 1.05;
+                const startY = y + h / 2 - ((lines.length - 1) * lineH) / 2 + size * 0.35;
+                const tx = align === 'left' ? x + 2.5 : align === 'right' ? x + w - 2.5 : x + w / 2;
+                lines.forEach((ln, i) => pdf.text(ln, tx, startY + i * lineH, { align }));
+            };
+            const box = (x, y, w, h, fill) => {
+                if (fill) { pdf.setFillColor(...fill); pdf.rect(x, y, w, h, 'FD'); } else { pdf.rect(x, y, w, h); }
+            };
+            pdf.setLineWidth(0.6);
+            pdf.setDrawColor(0, 0, 0);
+            students.forEach((st, idx) => {
+                const pos = idx % 3;
+                if (idx > 0 && pos === 0) pdf.addPage([612, 936], 'portrait');
+                let y = M + pos * (CARD_H + GAP);
+                const xB = colX[0], xC = colX[1], xD = colX[2], xF = colX[4], xEnd = M + W;
+                if (headerDataUrl) {
+                    try { pdf.addImage(headerDataUrl, 'PNG', M, y, W, H_IMG, 'encabezadoTarjeta', 'FAST'); } catch (_) {}
+                }
+                y += H_IMG;
+                pdf.line(xC, y, xC, y + H_TITLE);
+                pdf.line(xEnd, y, xEnd, y + H_TITLE);
+                pdf.line(xC, y + H_TITLE, xEnd, y + H_TITLE);
+                cellText('TARJETA DE CALIFICACIONES  2026', xC, y, xF + colW[4] - xC, H_TITLE, { bold: true, size: 10 });
+                y += H_TITLE;
+                const info = [
+                    [`Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`, `Clave: ${st.id}`, `Grado: ${gradeText}`],
+                    [`Docente Guia: ${guideName}`, `Codigo: ${String(st.studentCode || '').toUpperCase()}`, `Sección: "${sectionText}"`]
+                ];
+                info.forEach((vals) => {
+                    box(xB, y, xD - xB, H_INFO);
+                    box(xD, y, xF - xD, H_INFO);
+                    box(xF, y, xEnd - xF, H_INFO);
+                    cellText(vals[0], xB, y, xD - xB, H_INFO, { align: 'left', bold: true, size: 9 });
+                    cellText(vals[1], xD, y, xF - xD, H_INFO, { bold: true, size: 9 });
+                    cellText(vals[2], xF, y, xEnd - xF, H_INFO, { bold: true, size: 9 });
+                    y += H_INFO;
+                });
+                const heads = ['', 'AREAS', 'Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad', 'Promedios Finales'];
+                heads.forEach((t, i) => {
+                    box(colX[i], y, colW[i], H_HEAD, NAVY);
+                    if (t) cellText(t, colX[i], y, colW[i], H_HEAD, { bold: true, size: i === 1 ? 9.5 : 8.5, color: [255, 255, 255] });
+                });
+                y += H_HEAD;
+                const data = cardsData[idx];
+                data.rows.forEach((r, aIdx) => {
+                    box(colX[0], y, colW[0], H_ROW);
+                    cellText(String(aIdx + 1), colX[0], y, colW[0], H_ROW, { align: 'right', size: 9 });
+                    box(colX[1], y, colW[1], H_ROW);
+                    cellText(r.area, colX[1], y, colW[1], H_ROW, { align: 'left', size: 9 });
+                    r.units.forEach((v, u) => {
+                        box(colX[2 + u], y, colW[2 + u], H_ROW);
+                        cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && v < 60) ? [255, 0, 0] : [0, 0, 0] });
+                    });
+                    box(colX[6], y, colW[6], H_ROW);
+                    cellText(fmt(r.final), colX[6], y, colW[6], H_ROW, { bold: true, size: 9.5 });
+                    y += H_ROW;
+                });
+                box(colX[0], y, colW[0], H_TOT, NAVY);
+                box(colX[1], y, colW[1], H_TOT, NAVY);
+                cellText('TOTAL DE PROMEDIOS.', colX[1], y, colW[1], H_TOT, { bold: true, size: 9.5, color: [255, 255, 255] });
+                data.unitTotals.forEach((v, u) => {
+                    box(colX[2 + u], y, colW[2 + u], H_TOT, NAVY);
+                    cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_TOT, { bold: true, size: 9.5, color: [255, 255, 255] });
+                });
+                box(colX[6], y, colW[6], H_TOT, NAVY);
+                cellText(fmt(data.grand), colX[6], y, colW[6], H_TOT, { size: 9.5, color: [255, 255, 255] });
+            });
+            return pdf;
+        }
+
+        window.exportReportCardsToPdf = async () => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            if (!isCurrentUserGuide(cls)) {
+                showToast('Solo el maestro guía de esta sección puede generar tarjetas desde Cuadro cursos.', 'error');
+                return;
+            }
+            showToast('Generando tarjetas en PDF...', 'success');
+            let JsPDF;
+            try {
+                JsPDF = await loadJsPdf();
+            } catch (err) {
+                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                return;
+            }
+            await loadReceivedGradebooksForClass(cls).catch(() => {});
+            const receivedList = getGuideOnlyReceivedList(cls);
+            if (receivedList.length === 0) {
+                showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
+                return;
+            }
+            const students = cls.students || [];
+            if (students.length === 0) {
+                showToast('Esta sección no tiene alumnos.', 'error');
+                return;
+            }
+            const headerDataUrl = (await loadImageAsDataUrl('encabezado-tarjeta.png')) || (await loadImageAsDataUrl('encabezado1.png'));
+            const pdf = drawReportCardsPdf(JsPDF, {
+                students,
+                cardsData: students.map(st => buildReportCardData(receivedList, st)),
+                headerDataUrl,
+                guideName: String(cls.guideName || 'DOCENTE GUÍA').toUpperCase(),
+                gradeText: reportCardGradeText(cls),
+                sectionText: String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase()
+            });
+            pdf.save(`Tarjetas_${cls.grade}_${cls.section}.pdf`.replace(/\s+/g, '_'));
+            showToast('Tarjetas en PDF generadas. Imprímelas en hoja oficio a tamaño real (100 %).', 'success');
+        };
+
         window.exportReportCardsToExcel = async () => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -3875,20 +4067,21 @@
             }
             const headerAsset = (await loadImageAssetWithRatio('encabezado-tarjeta.png')) || (await loadImageAssetWithRatio('encabezado1.png'));
             const workbook = new ExcelJS.Workbook();
-            // Diseño igual a la plantilla oficial "TARJETA 2DO B 2026": hoja oficio (Folio 8.5x13), escala 81 %,
-            // 3 tarjetas por página, encabezado con imagen, columnas B-H.
+            // Diseño de la plantilla oficial "TARJETA 2DO B 2026" con márgenes mínimos: hoja oficio (Folio 8.5x13),
+            // escala 85 %, centrado, 3 tarjetas grandes por página, encabezado con imagen, columnas B-H.
             const sheet = workbook.addWorksheet('Hoja1', {
                 views: [{ style: 'pageBreakPreview', zoomScale: 115, zoomScaleNormal: 78, topLeftCell: 'B1' }]
             });
             sheet.pageSetup = {
                 orientation: 'portrait',
                 paperSize: 14,
-                scale: 81,
+                scale: 85,
                 fitToPage: false,
-                margins: { left: 0, right: 0.11811023622047245, top: 0.5905511811023623, bottom: 0.3937007874015748, header: 0.31496062992125984, footer: 0.31496062992125984 }
+                horizontalCentered: true,
+                margins: { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0, footer: 0 }
             };
             sheet.properties.defaultRowHeight = 15;
-            const cardColWidths = [2.28515625, 3.85546875, 62.5703125, 12.5703125, 12.5703125, 12.5703125, 12.5703125, 12.5703125];
+            const cardColWidths = [2.28515625, 3.85546875, 62.5703125, 10.5, 10.5, 10.5, 10.5, 10.5];
             sheet.columns = cardColWidths.map(w => ({ width: w }));
             sheet.getColumn(1).hidden = true;
             const guideNameUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
@@ -3921,7 +4114,7 @@
                     sheet.getCell(r, 8).border = { right: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
                 }
                 if (imageId !== null) {
-                    sheet.addImage(imageId, { tl: { col: 0, row: r0 - 1 }, ext: { width: 904, height: 94 } });
+                    sheet.addImage(imageId, { tl: { col: 0, row: r0 - 1 }, ext: { width: 865, height: 94 } });
                 }
                 const titleRow = r0 + 3;
                 sheet.mergeCells(`C${titleRow}:F${titleRow}`);
@@ -4042,12 +4235,12 @@
                 grandCell.fill = NAVY_FILL;
                 grandCell.border = allBorders;
                 currentRow = totRow + 1;
-                // 3 tarjetas por página; entre tarjetas, 4 filas de separación como en la plantilla
+                // 3 tarjetas por página; entre tarjetas, 2 filas de separación (espacio para recortar)
                 const isLast = (idx + 1) >= allStudents.length;
                 if (!isLast && (idx + 1) % 3 === 0) {
                     sheet.getRow(totRow).addPageBreak();
                 } else if (!isLast) {
-                    [15, 15, 15, 13.5].forEach((h) => { sheet.getRow(currentRow).height = h; currentRow += 1; });
+                    [18, 18].forEach((h) => { sheet.getRow(currentRow).height = h; currentRow += 1; });
                 }
             });
             sheet.pageSetup.printArea = `A1:H${Math.max(1, currentRow - 1)}`;
