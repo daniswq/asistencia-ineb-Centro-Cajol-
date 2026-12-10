@@ -493,9 +493,11 @@
                         </div>
                         <div id="loadedReadOnlyBanner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                             <div class="text-navy-900">
-                                <span class="inline-block text-[10px] font-extrabold uppercase bg-amber-400 text-navy-950 px-2 py-0.5 rounded mr-1.5">Solo Lectura</span>
-                                <strong id="loadedReadOnlyTitle"></strong>
-                                <span id="loadedReadOnlySender" class="text-slate-600 ml-1"></span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="inline-block text-[10px] font-extrabold uppercase bg-amber-400 text-navy-950 px-2 py-0.5 rounded">Solo Lectura</span>
+                                    <strong id="loadedReadOnlyTitle"></strong>
+                                </div>
+                                <div id="loadedReadOnlySender" class="text-slate-600 mt-1"></div>
                             </div>
                         </div>
                         <div id="gradebookTopControls" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
@@ -3085,7 +3087,7 @@
                 roBanner.classList.toggle('hidden', !isReadOnlyMode);
                 if (isReadOnlyMode) {
                     document.getElementById('loadedReadOnlyTitle').textContent = loadedReadOnlyItem.courseName || 'Cuadro Enviado';
-                    document.getElementById('loadedReadOnlySender').textContent = `• Docente: ${loadedReadOnlyItem.senderName || 'Docente'} (Solo lectura)`;
+                    document.getElementById('loadedReadOnlySender').textContent = `Docente: ${loadedReadOnlyItem.senderName || 'Docente'}`;
                 }
             }
             const gb = getOrCreateClassGradebook(cls.id);
@@ -3155,7 +3157,6 @@
                             <input type="number" min="0" max="${escapeAttr(act.max)}" step="1" value="${escapeAttr(val)}" ${disabledAttr}
                                 data-grade-row="${rowIdx}" data-grade-col="${idx}"
                                 onclick="event.stopPropagation()"
-                                onfocus="this.select()"
                                 onkeydown="handleGradeCellKeydown(event, ${rowIdx}, ${idx})"
                                 onchange="updateStudentActivityScore('${jsSid}', ${idx}, this.value)"
                                 class="grade-grid-input w-11 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
@@ -3175,7 +3176,6 @@
                             <input type="number" min="0" max="${examMax}" step="1" value="${escapeAttr(examVal)}" ${examDisabledAttr}
                                 data-grade-row="${rowIdx}" data-grade-col="10"
                                 onclick="event.stopPropagation()"
-                                onfocus="this.select()"
                                 onkeydown="handleGradeCellKeydown(event, ${rowIdx}, 10)"
                                 onchange="updateStudentExamScore('${jsSid}', this.value)"
                                 class="grade-grid-input w-12 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
@@ -4038,7 +4038,14 @@
         let unitFoldersLoading = {};
         const unitFoldersOpen = {};
 
-        window.setUnitFolderOpen = (unit, isOpen) => { unitFoldersOpen[unit] = Boolean(isOpen); };
+        let readOnlyOpenedFromUnit = null;
+        window.setUnitFolderOpen = (unit, isOpen) => {
+            unitFoldersOpen[unit] = Boolean(isOpen);
+            if (!isOpen && loadedReadOnlyItem && readOnlyOpenedFromUnit === unit) {
+                readOnlyOpenedFromUnit = null;
+                window.exitLoadedReadOnlyGradebook();
+            }
+        };
 
         function emptyUnitFolders() {
             const o = {};
@@ -4222,6 +4229,7 @@
                 if (changedCount > 0) readOnlyChangedCells = { itemId: id, unit, cells };
             }
             window.loadSentGradebookReadOnly(id);
+            readOnlyOpenedFromUnit = unit;
             if (changedCount > 0) {
                 showToast(`El punto verde marca ${changedCount === 1 ? 'la nota modificada' : `las ${changedCount} notas modificadas`} en este reenvío.`, 'success');
             }
