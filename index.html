@@ -3873,165 +3873,184 @@
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
                 return;
             }
-            const headerAsset = await loadImageAssetWithRatio('encabezado1.png');
+            const headerAsset = (await loadImageAssetWithRatio('encabezado-tarjeta.png')) || (await loadImageAssetWithRatio('encabezado1.png'));
             const workbook = new ExcelJS.Workbook();
-            const sheet = workbook.addWorksheet('Tarjetas_Oficio');
+            // Diseño igual a la plantilla oficial "TARJETA 2DO B 2026": hoja oficio (Folio 8.5x13), escala 81 %,
+            // 3 tarjetas por página, encabezado con imagen, columnas B-H.
+            const sheet = workbook.addWorksheet('Hoja1', {
+                views: [{ style: 'pageBreakPreview', zoomScale: 115, zoomScaleNormal: 78, topLeftCell: 'B1' }]
+            });
             sheet.pageSetup = {
                 orientation: 'portrait',
-                paperSize: 5,
-                fitToPage: true,
-                fitToWidth: 1,
-                fitToHeight: 0,
-                margins: { left: 0.12, right: 0.12, top: 0.12, bottom: 0.12, header: 0.02, footer: 0.02 }
+                paperSize: 14,
+                scale: 81,
+                fitToPage: false,
+                margins: { left: 0, right: 0.11811023622047245, top: 0.5905511811023623, bottom: 0.3937007874015748, header: 0.31496062992125984, footer: 0.31496062992125984 }
             };
-            const cardColWidths = [3, 4.5, 42, 8.6, 8.6, 8.6, 8.6, 9.6];
+            sheet.properties.defaultRowHeight = 15;
+            const cardColWidths = [2.28515625, 3.85546875, 62.5703125, 12.5703125, 12.5703125, 12.5703125, 12.5703125, 12.5703125];
             sheet.columns = cardColWidths.map(w => ({ width: w }));
-            const cardFullPx = Math.round(cardColWidths.reduce((sum, w) => sum + (w * 7.2), 0));
+            sheet.getColumn(1).hidden = true;
             const guideNameUpper = String(cls.guideName || 'DOCENTE GUÍA').toUpperCase();
-            const gradeUpper = String(cls.grade || '').toUpperCase();
+            const GRADE_WORDS = { '1': 'PRIMERO', '2': 'SEGUNDO', '3': 'TERCERO' };
+            const gradeUpper = String(cls.grade || '').trim().toUpperCase()
+                .replace(/^([123])\s*(?:º|°|ERO|DO|RO)?\.?\s+/, (m, d) => `${GRADE_WORDS[d]} `)
+                .replace(/\bBASICO\b/, 'BÁSICO');
             const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
-            const thinBorder = {
-                top: { style: 'thin', color: { argb: 'FF64748B' } },
-                left: { style: 'thin', color: { argb: 'FF64748B' } },
-                bottom: { style: 'thin', color: { argb: 'FF64748B' } },
-                right: { style: 'thin', color: { argb: 'FF64748B' } }
+            const thin = { style: 'thin' };
+            const allBorders = { top: thin, left: thin, bottom: thin, right: thin };
+            const NAVY_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D0046' } };
+            const WHITE_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+            const BLACK = { argb: 'FF000000' };
+            const WHITE = { argb: 'FFFFFFFF' };
+            const RED = { argb: 'FFFF0000' };
+            const UNIT_HEADERS = ['Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad'];
+            const avgOf = (vals) => {
+                const nums = vals.filter(v => typeof v === 'number' && !Number.isNaN(v));
+                return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : '';
             };
+            const imageId = headerAsset ? workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension }) : null;
             const allStudents = cls.students;
             let currentRow = 1;
             allStudents.forEach((st, idx) => {
-                if (headerAsset) {
-                    const imageId = workbook.addImage({ buffer: headerAsset.buffer, extension: headerAsset.extension });
-                    const fittedHdr = fitImageSizeProportional(headerAsset.dims.width, headerAsset.dims.height, cardFullPx, 50);
-                    sheet.addImage(imageId, { tl: { col: 0, row: currentRow - 1 }, ext: { width: cardFullPx, height: fittedHdr.height } });
-                    sheet.getRow(currentRow).height = Math.max(16, Math.round(fittedHdr.height * 0.75));
-                } else {
-                    sheet.getRow(currentRow).height = 20;
+                const r0 = currentRow;
+                // Filas 1-4: encabezado (imagen) y título
+                [18, 15.75, 21.75, 18].forEach((h, i) => { sheet.getRow(r0 + i).height = h; });
+                for (let r = r0; r <= r0 + 3; r++) {
+                    sheet.getCell(r, 3).border = { left: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
+                    sheet.getCell(r, 8).border = { right: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
                 }
-                currentRow += 1;
-                const titleRow = currentRow;
-                sheet.mergeCells(`A${titleRow}:H${titleRow}`);
-                const titleCell = sheet.getCell(`A${titleRow}`);
-                titleCell.value = 'TARJETA DE CALIFICACIONES 2026';
-                titleCell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
-                titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-                titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-                sheet.getRow(titleRow).height = 14.5;
-                currentRow += 1;
-                const info1Row = currentRow;
-                sheet.mergeCells(`A${info1Row}:C${info1Row}`);
-                sheet.getCell(`A${info1Row}`).value = `Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`;
-                sheet.mergeCells(`D${info1Row}:E${info1Row}`);
-                sheet.getCell(`D${info1Row}`).value = `Clave: ${st.id}`;
-                sheet.mergeCells(`F${info1Row}:H${info1Row}`);
-                sheet.getCell(`F${info1Row}`).value = `Grado: ${gradeUpper}`;
-                sheet.getRow(info1Row).height = 13;
-                currentRow += 1;
-                const info2Row = currentRow;
-                sheet.mergeCells(`A${info2Row}:C${info2Row}`);
-                sheet.getCell(`A${info2Row}`).value = `Guía: ${guideNameUpper}`;
-                sheet.mergeCells(`D${info2Row}:E${info2Row}`);
-                sheet.getCell(`D${info2Row}`).value = `Cód: ${(st.studentCode || '—').toUpperCase()}`;
-                sheet.mergeCells(`F${info2Row}:H${info2Row}`);
-                sheet.getCell(`F${info2Row}`).value = `Sección: "${sectionClean}"`;
-                sheet.getRow(info2Row).height = 13;
-                for (let r = info1Row; r <= info2Row; r++) {
-                    for (let c = 1; c <= 8; c++) {
-                        const cell = sheet.getCell(r, c);
-                        cell.font = { bold: true, size: 7.5, color: { argb: 'FF0A1E40' } };
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.active === false ? RETIRED_FILL_ARGB : 'FFF1F5F9' } };
-                        cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
-                        cell.border = thinBorder;
+                if (imageId !== null) {
+                    sheet.addImage(imageId, { tl: { col: 0, row: r0 - 1 }, ext: { width: 904, height: 94 } });
+                }
+                const titleRow = r0 + 3;
+                sheet.mergeCells(`C${titleRow}:F${titleRow}`);
+                const titleCell = sheet.getCell(`C${titleRow}`);
+                titleCell.value = '                                               TARJETA DE CALIFICACIONES  2026';
+                titleCell.font = { name: 'Calibri', size: 12, bold: true, color: BLACK };
+                titleCell.alignment = { horizontal: 'center' };
+                titleCell.border = { left: thin, bottom: thin };
+                sheet.getCell(`G${titleRow}`).border = { bottom: thin };
+                // Filas 5-6: datos del estudiante
+                const info1Row = r0 + 4;
+                const info2Row = r0 + 5;
+                const infoValues = [
+                    [`Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`, `Clave: ${st.id}`, `Grado: ${gradeUpper}`],
+                    [`Docente Guia: ${guideNameUpper}`, `Codigo: ${String(st.studentCode || '').toUpperCase()}`, `Sección: "${sectionClean}"`]
+                ];
+                [info1Row, info2Row].forEach((rNum, i) => {
+                    sheet.getRow(rNum).height = 15.75;
+                    sheet.mergeCells(`B${rNum}:C${rNum}`);
+                    sheet.mergeCells(`D${rNum}:E${rNum}`);
+                    sheet.mergeCells(`F${rNum}:H${rNum}`);
+                    [['B', 'left'], ['D', 'center'], ['F', 'center']].forEach(([col, hAlign], k) => {
+                        const cell = sheet.getCell(`${col}${rNum}`);
+                        cell.value = infoValues[i][k];
+                        cell.font = { name: 'Calibri', size: 12, bold: true, color: BLACK };
+                        cell.alignment = { horizontal: hAlign };
+                    });
+                    for (let c = 2; c <= 8; c++) sheet.getCell(rNum, c).border = allBorders;
+                });
+                // Fila 7: encabezado de la tabla
+                const hdrRow = r0 + 6;
+                sheet.getRow(hdrRow).height = 30;
+                for (let c = 2; c <= 8; c++) {
+                    const cell = sheet.getCell(hdrRow, c);
+                    cell.fill = NAVY_FILL;
+                    cell.border = allBorders;
+                    if (c === 3) {
+                        cell.value = 'AREAS';
+                        cell.font = { name: 'Calibri', size: 12, bold: true, color: WHITE };
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    } else if (c >= 4) {
+                        cell.value = c === 8 ? 'Promedios Finales' : UNIT_HEADERS[c - 4];
+                        cell.font = { name: 'Calibri', size: 11, bold: true, color: WHITE };
+                        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                     }
                 }
-                currentRow += 1;
-                const areaHdrRow = currentRow;
-                sheet.mergeCells(`A${areaHdrRow}:C${areaHdrRow}`);
-                sheet.getCell(`A${areaHdrRow}`).value = 'AREAS';
-                sheet.getCell(`D${areaHdrRow}`).value = 'I Unid.';
-                sheet.getCell(`E${areaHdrRow}`).value = 'II Unid.';
-                sheet.getCell(`F${areaHdrRow}`).value = 'III Unid.';
-                sheet.getCell(`G${areaHdrRow}`).value = 'IV Unid.';
-                sheet.getCell(`H${areaHdrRow}`).value = 'Prom.';
-                sheet.getRow(areaHdrRow).height = 14;
-                for (let c = 1; c <= 8; c++) {
-                    const cell = sheet.getCell(areaHdrRow, c);
-                    cell.font = { bold: true, size: 7.5, color: { argb: 'FFFFFFFF' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                }
-                currentRow += 1;
-                const areasStartRow = currentRow;
+                // Filas 8-17: áreas
+                const areasStartRow = r0 + 7;
+                const unitColumnValues = [[], [], [], []];
+                const finalValues = [];
                 CNB_AREAS.forEach((areaName, aIdx) => {
-                    const rNum = currentRow;
+                    const rNum = areasStartRow + aIdx;
                     const row = sheet.getRow(rNum);
-                    row.height = 14.5;
-                    sheet.mergeCells(`A${rNum}:B${rNum}`);
-                    row.getCell(1).value = aIdx + 1;
-                    row.getCell(3).value = areaName;
+                    row.height = 15.75;
                     const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName);
                     const unitVals = UNIT_KEYS.map((uLabel) => {
                         if (!matchingSrc) return '';
                         const targetUnitObj = getUnitObjByName(matchingSrc, uLabel);
                         if (!targetUnitObj || !hasStudentScoreInUnit(targetUnitObj, st)) return '';
-                        const calc = computeStudentGradeTotals(targetUnitObj, st);
-                        return Number(calc.total);
+                        return Number(computeStudentGradeTotals(targetUnitObj, st).total);
                     });
+                    const numCell = row.getCell(2);
+                    numCell.value = aIdx + 1;
+                    numCell.font = { name: 'Calibri', size: 12, color: BLACK };
+                    numCell.border = allBorders;
+                    const nameCell = row.getCell(3);
+                    nameCell.value = areaName;
+                    nameCell.font = { name: 'Calibri', size: 12, color: BLACK };
+                    nameCell.alignment = { horizontal: 'left', vertical: 'middle' };
+                    nameCell.border = allBorders;
                     unitVals.forEach((uv, uIdx) => {
-                        row.getCell(4 + uIdx).value = uv === '' ? '' : Number(uv);
+                        const cell = row.getCell(4 + uIdx);
+                        const isNum = typeof uv === 'number' && !Number.isNaN(uv);
+                        cell.value = isNum ? uv : null;
+                        if (isNum) unitColumnValues[uIdx].push(uv);
+                        cell.font = { name: 'Calibri', size: 12, color: isNum && uv < 60 ? RED : BLACK };
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        cell.fill = WHITE_FILL;
+                        cell.border = allBorders;
                     });
-                    const hasAnyUnitValue = unitVals.some(v => v !== '' && !Number.isNaN(Number(v)));
-                    row.getCell(8).value = hasAnyUnitValue
-                        ? { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),0),"")` }
-                        : '';
-                    for (let c = 1; c <= 8; c++) {
-                        const cell = row.getCell(c);
-                        const numVal = typeof cell.value === 'number' ? cell.value : null;
-                        const isLow = numVal !== null && numVal < 60;
-                        cell.font = {
-                            size: 7.5,
-                            bold: c <= 2 || c === 8 || isLow,
-                            color: { argb: isLow ? 'FFB91C1C' : 'FF0F172A' }
-                        };
-                        if (c === 8 && hasAnyUnitValue) {
-                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-                        }
-                        cell.alignment = {
-                            horizontal: c === 3 ? 'left' : 'center',
-                            vertical: 'middle',
-                            wrapText: c === 3
-                        };
-                        cell.border = thinBorder;
-                    }
-                    currentRow += 1;
+                    const rowAvg = avgOf(unitVals);
+                    if (rowAvg !== '') finalValues.push(rowAvg);
+                    const finalCell = row.getCell(8);
+                    finalCell.value = { formula: `IFERROR(AVERAGE(D${rNum}:G${rNum}),"")`, result: rowAvg };
+                    finalCell.numFmt = '0';
+                    finalCell.font = { name: 'Calibri Light', size: 12, bold: true, color: BLACK };
+                    finalCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    finalCell.border = allBorders;
                 });
-                const totRowNum = currentRow;
-                sheet.mergeCells(`A${totRowNum}:C${totRowNum}`);
-                sheet.getCell(`A${totRowNum}`).value = 'TOTAL PROMEDIOS';
-                sheet.getRow(totRowNum).height = 14.5;
-                ['D', 'E', 'F', 'G'].forEach((colLet) => {
-                    const cell = sheet.getCell(`${colLet}${totRowNum}`);
-                    cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${areasStartRow}:${colLet}${totRowNum - 1}),0),"")` };
+                // Fila 18: total de promedios
+                const totRow = areasStartRow + CNB_AREAS.length;
+                const areasEndRow = totRow - 1;
+                sheet.getRow(totRow).height = 19.5;
+                sheet.getCell(totRow, 2).fill = NAVY_FILL;
+                const totLabel = sheet.getCell(totRow, 3);
+                totLabel.value = 'TOTAL DE PROMEDIOS.';
+                totLabel.font = { name: 'Calibri', size: 12, bold: true, color: WHITE };
+                totLabel.alignment = { horizontal: 'center', vertical: 'middle' };
+                totLabel.fill = NAVY_FILL;
+                totLabel.border = { left: thin, right: thin, bottom: thin };
+                const unitTotals = [];
+                ['D', 'E', 'F', 'G'].forEach((colLet, uIdx) => {
+                    const res = avgOf(unitColumnValues[uIdx]);
+                    if (res !== '') unitTotals.push(res);
+                    const cell = sheet.getCell(`${colLet}${totRow}`);
+                    cell.value = { formula: `IFERROR(AVERAGE(${colLet}${areasStartRow}:${colLet}${areasEndRow}),"")`, result: res };
+                    cell.numFmt = '0';
+                    cell.font = { name: 'Calibri Light', size: 12, bold: true, color: WHITE };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.fill = NAVY_FILL;
+                    cell.border = allBorders;
                 });
-                sheet.getCell(`H${totRowNum}`).value = { formula: `IFERROR(ROUND(AVERAGE(H${areasStartRow}:H${totRowNum - 1}),0),"")` };
-                for (let c = 1; c <= 8; c++) {
-                    const cell = sheet.getCell(totRowNum, c);
-                    cell.font = { bold: true, size: 8, color: { argb: 'FFFFFFFF' } };
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1E40' } };
-                    cell.alignment = { horizontal: c <= 3 ? 'left' : 'center', vertical: 'middle' };
-                    cell.border = thinBorder;
-                }
-                currentRow += 1;
-                const isEndOfThree = ((idx + 1) % 3 === 0) && ((idx + 1) < allStudents.length);
-                if (isEndOfThree) {
-                    sheet.getRow(currentRow).height = 2;
-                    sheet.getRow(currentRow).addPageBreak();
-                    currentRow += 1;
-                } else if ((idx + 1) < allStudents.length) {
-                    sheet.getRow(currentRow).height = 3.5;
-                    currentRow += 1;
+                const grandCell = sheet.getCell(`H${totRow}`);
+                grandCell.value = { formula: `IFERROR(AVERAGE(D${totRow}:G${totRow}),"")`, result: avgOf(unitTotals) };
+                grandCell.numFmt = '0';
+                grandCell.font = { name: 'Calibri Light', size: 12, color: WHITE };
+                grandCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                grandCell.fill = NAVY_FILL;
+                grandCell.border = allBorders;
+                currentRow = totRow + 1;
+                // 3 tarjetas por página; entre tarjetas, 4 filas de separación como en la plantilla
+                const isLast = (idx + 1) >= allStudents.length;
+                if (!isLast && (idx + 1) % 3 === 0) {
+                    sheet.getRow(totRow).addPageBreak();
+                } else if (!isLast) {
+                    [15, 15, 15, 13.5].forEach((h) => { sheet.getRow(currentRow).height = h; currentRow += 1; });
                 }
             });
+            sheet.pageSetup.printArea = `A1:H${Math.max(1, currentRow - 1)}`;
             const outBuffer = await workbook.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([outBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a');
