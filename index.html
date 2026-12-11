@@ -16,6 +16,14 @@
     <script>
         tailwind.config = {
             theme: {
+                // Los diseños amplios solo se activan en PC (mouse); tablets y teléfonos usan el diseño de teléfono
+                screens: {
+                    sm:   { raw: '(min-width: 640px) and (hover: hover) and (pointer: fine)' },
+                    md:   { raw: '(min-width: 768px) and (hover: hover) and (pointer: fine)' },
+                    lg:   { raw: '(min-width: 1024px) and (hover: hover) and (pointer: fine)' },
+                    xl:   { raw: '(min-width: 1280px) and (hover: hover) and (pointer: fine)' },
+                    '2xl': { raw: '(min-width: 1536px) and (hover: hover) and (pointer: fine)' }
+                },
                 extend: {
                     colors: {
                         navy:    { 700: '#1B3361', 800: '#14284F', 900: '#0B1F3F', 950: '#071429' },
@@ -44,7 +52,7 @@
         }
         body.bg-slate-50 { background: var(--paper); }
         /* PC: textos y espacios un poco más grandes, proporcionales en todo el diseño */
-        @media (min-width: 1280px) {
+        @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
             html { font-size: 17.6px; }
             html body .text-\[9px\] { font-size: 10px; }
             html body .text-\[10px\] { font-size: 11px; }
@@ -374,7 +382,7 @@
                             <p id="voiceTranscriptText" class="text-xs italic text-slate-600">Esperando tu voz...</p>
                             <p id="voiceResultSummary" class="text-xs font-semibold text-emerald-700"></p>
                         </div>
-                        <div class="video-wrapper aspect-[4/3] sm:aspect-video max-h-[58vh] flex items-center justify-center border-2 border-navy-900">
+                        <div class="video-wrapper aspect-[4/3] sm:aspect-video max-h-[58vh] xl:max-w-2xl xl:mx-auto flex items-center justify-center border-2 border-navy-900">
                             <video id="attendanceVideo" autoplay muted playsinline></video>
                             <canvas id="attendanceCanvas"></canvas>
                             <div id="videoPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-navy-950/95 text-slate-200">
@@ -5087,7 +5095,20 @@
                 transcriptEl.textContent = `"${voiceLatestHeard || 'Escuchando...'}"`;
             };
             speechRecognition.onerror = (event) => {
-                showToast('Error de micrófono: ' + event.error, 'error');
+                const code = event.error || '';
+                if (code === 'aborted') return;
+                const msgs = {
+                    'not-allowed': 'El navegador bloqueó el micrófono. Toca el candado junto a la dirección y permite el micrófono.',
+                    'service-not-allowed': 'Este navegador no permite el dictado por voz. Usa Google Chrome o Microsoft Edge.',
+                    'audio-capture': 'No se encontró un micrófono. Conecta o activa el micrófono de la PC.',
+                    'network': 'El dictado por voz necesita internet y un navegador compatible (Google Chrome o Microsoft Edge).',
+                    'no-speech': 'No se escuchó nada. Acércate al micrófono e intenta de nuevo.',
+                    'language-not-supported': 'El idioma español no está disponible en este navegador. Usa Google Chrome o Microsoft Edge.'
+                };
+                const msg = msgs[code] || ('Error de micrófono: ' + code);
+                statusLabel.textContent = msg;
+                transcriptEl.textContent = '';
+                showToast(msg, 'error');
                 window.stopVoiceAttendance();
             };
             speechRecognition.onend = async () => {
@@ -5109,6 +5130,7 @@
             } catch (_) {
                 isListeningVoice = false;
                 btnText.textContent = 'Voz';
+                statusLabel.textContent = 'No se pudo iniciar el micrófono.';
                 showToast('No se pudo iniciar el micrófono.', 'error');
             }
         }
