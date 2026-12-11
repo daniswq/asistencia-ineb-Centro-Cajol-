@@ -14,17 +14,60 @@ service cloud.firestore {
       );
     }
 
+    // Texto opcional: si viene, debe ser texto de como máximo "max" caracteres
+    function textoOk(data, campo, max) {
+      return !(campo in data) || (data[campo] is string && data[campo].size() <= max);
+    }
+
+    // El usuario es el maestro guía de la sección
+    function esGuiaDe(classId) {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/aulas_catalogo/$(classId)).data.get('guideUid', '') == request.auth.uid;
+    }
+
+    function docenteValido() {
+      let d = request.resource.data;
+      return textoOk(d, 'name', 150) && textoOk(d, 'email', 200);
+    }
+
+    function claseValida() {
+      let d = request.resource.data;
+      return textoOk(d, 'grade', 60) && textoOk(d, 'section', 60) && textoOk(d, 'guideName', 150) &&
+        textoOk(d, 'id', 100) && textoOk(d, 'guideUid', 128);
+    }
+
+    function alumnoValido() {
+      let d = request.resource.data;
+      return textoOk(d, 'name', 150) &&
+        (!('id' in d) || (d.id is string && d.id.matches('^[^<>"\'`]{1,40}$'))) &&
+        textoOk(d, 'studentCode', 60) &&
+        textoOk(d, 'guardianName', 150) && textoOk(d, 'guardianPhone', 40) &&
+        textoOk(d, 'guardian2Name', 150) && textoOk(d, 'guardian2Phone', 40) &&
+        textoOk(d, 'healthCondition', 500) && textoOk(d, 'healthMedication', 500) &&
+        textoOk(d, 'emergencyPhone', 40) &&
+        (!('active' in d) || d.active is bool);
+    }
+
+    function cuadroValido() {
+      let d = request.resource.data;
+      return d.get('senderUid', '') == request.auth.uid &&
+        textoOk(d, 'courseName', 150) && textoOk(d, 'senderName', 150) &&
+        textoOk(d, 'grade', 60) && textoOk(d, 'section', 60);
+    }
+
     match /docentes/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || esAdmin());
       // Una cuenta nueva se crea sin acceso, hasta que el administrador la apruebe
       allow create: if esAdmin() || (
         request.auth != null && request.auth.uid == userId &&
-        request.resource.data.get('aprobado', true) == false
+        request.resource.data.get('aprobado', true) == false &&
+        docenteValido()
       );
       // El maestro puede actualizar su registro, pero no aprobarse a sí mismo
       allow update: if esAdmin() || (
         request.auth != null && request.auth.uid == userId &&
-        request.resource.data.get('aprobado', null) == resource.data.get('aprobado', null)
+        request.resource.data.get('aprobado', null) == resource.data.get('aprobado', null) &&
+        docenteValido()
       );
       allow delete: if esAdmin();
 
@@ -34,14 +77,44 @@ service cloud.firestore {
     }
 
     match /aulas_catalogo/{classId} {
-      allow read, write: if aprobado();
+      // Todos los maestros aprobados ven las secciones (para pasar asistencia y notas)
+      allow read: if aprobado();
+      // Solo el guía de la sección (o el administrador) la crea, cambia o borra; nadie puede cambiar el guía
+      allow create: if esAdmin() || (
+        aprobado() && request.resource.data.get('guideUid', '') == request.auth.uid && claseValida()
+      );
+      allow update: if esAdmin() || (
+        aprobado() &&
+        resource.data.get('guideUid', '') == request.auth.uid &&
+        request.resource.data.get('guideUid', '') == request.auth.uid &&
+        claseValida()
+      );
+      allow delete: if esAdmin() || (aprobado() && resource.data.get('guideUid', '') == request.auth.uid);
 
       match /alumnos/{studentId} {
-        allow read, write: if aprobado();
+        allow read: if aprobado();
+        allow create, update: if esAdmin() || (aprobado() && esGuiaDe(classId) && alumnoValido());
+        allow delete: if esAdmin() || (aprobado() && esGuiaDe(classId));
       }
 
+      // Cuadros de notas que cada maestro envía al guía (id = "<uid del maestro>_<cuadro>")
       match /cuadros_enviados/{payloadId} {
-        allow read, write: if aprobado();
+        allow read: if esAdmin() || (aprobado() && (
+          esGuiaDe(classId) ||
+          resource == null ||
+          resource.data.get('senderUid', '') == request.auth.uid
+        ));
+        allow create: if esAdmin() || (
+          aprobado() && payloadId.matches(request.auth.uid + '_.*') && cuadroValido()
+        );
+        allow update: if esAdmin() || (
+          aprobado() && payloadId.matches(request.auth.uid + '_.*') &&
+          resource.data.get('senderUid', request.auth.uid) == request.auth.uid &&
+          cuadroValido()
+        );
+        allow delete: if esAdmin() || (aprobado() && (
+          esGuiaDe(classId) || resource.data.get('senderUid', '') == request.auth.uid
+        ));
       }
     }
   }

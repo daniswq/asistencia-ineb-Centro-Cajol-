@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <!-- Seguridad: solo se permite cargar código y conectarse a los servicios que usa la app -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://*.googleapis.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://raw.githubusercontent.com; worker-src 'self' blob:; frame-src https://ineb-cajola-asistencia.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Aula Virtual</title>
     <meta name="theme-color" content="#0B1F3F">
@@ -35,9 +37,9 @@
         }
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="https://unpkg.com/lucide@1.90.0/dist/umd/lucide.min.js" integrity="sha384-agdaJZ40RWF2ceW4PY7v+bgPTdlqyTrv+CpliBC/sSaIHVZcGNMl8rn+DUm9m/nF" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
     <style>
         :root {
             --navy: #0B1F3F; --navy-deep: #071429; --burgundy: #8C1D2F; --brass: #B08D4C;
@@ -218,6 +220,9 @@
                         </button>
                     </div>
                 </div>
+                <div class="text-right -mt-2">
+                    <button type="button" id="btnForgotPassword" onclick="handleForgotPassword()" class="text-xs font-bold text-navy-800 hover:text-crimson-600 hover:underline">¿Olvidaste tu contraseña?</button>
+                </div>
                 <button type="submit" id="btnLoginSubmit" class="w-full py-3 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-sm shadow-md transition-all">
                     Ingresar a mis Aulas
                 </button>
@@ -234,7 +239,7 @@
                 <div>
                     <label class="block text-xs font-bold text-navy-900 mb-1">Crear Contraseña (Mín. 6 caracteres)</label>
                     <div class="relative">
-                        <input type="password" id="regTeacherPassword" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
+                        <input type="password" id="regTeacherPassword" required minlength="8" placeholder="Mínimo 8 caracteres" class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
                         <button type="button" onclick="togglePasswordVisibility('regTeacherPassword', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-navy-900" title="Mostrar contraseña" aria-label="Mostrar contraseña">
                             <i data-lucide="eye" class="w-4 h-4"></i>
                         </button>
@@ -1094,7 +1099,7 @@
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
-        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
         import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
         const firebaseConfig = {
@@ -1109,9 +1114,10 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        auth.languageCode = 'es';
         const db = getFirestore(app);
         const ADMIN_UID = 'rT0NToC3vnQ6MvuAT0HMdip3sd13';
-        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
         const MODEL_URL_FALLBACK = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
 
         let currentUser = null;
@@ -1189,10 +1195,15 @@
                 .replace(/>/g, '&gt;');
         }
 
+        // Para valores dentro de onclick="fn('...')": primero se escapa para JavaScript y luego para HTML,
+        // así una comilla doble u otro carácter no puede salirse del atributo (protección XSS).
         function escapeJsSingle(val) {
-            return String(val ?? '')
+            const js = String(val ?? '')
                 .replace(/\\/g, '\\\\')
-                .replace(/'/g, "\\'");
+                .replace(/'/g, "\\'")
+                .replace(/\r?\n|\r/g, ' ')
+                .replace(/\u2028|\u2029/g, ' ');
+            return escapeAttr(js);
         }
 
         async function loadImageAssetWithRatio(srcPath) {
@@ -4446,7 +4457,9 @@
             if (!jsPdfLoadingPromise) {
                 jsPdfLoadingPromise = new Promise((resolve, reject) => {
                     const sc = document.createElement('script');
-                    sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+                    sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
+                    sc.integrity = 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';
+                    sc.crossOrigin = 'anonymous';
                     sc.onload = () => (window.jspdf && window.jspdf.jsPDF) ? resolve(window.jspdf.jsPDF) : reject(new Error('jsPDF'));
                     sc.onerror = () => { jsPdfLoadingPromise = null; reject(new Error('No se pudo cargar el generador de PDF')); };
                     document.head.appendChild(sc);
@@ -5243,6 +5256,7 @@
             const btn = document.getElementById('btnRegSubmit');
             btn.disabled = true; btn.textContent = 'Creando cuenta en Firebase...';
             try {
+                try { localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now())); } catch (_) {}
                 const userCredential = await createUserWithEmailAndPassword(auth, email, password);
                 await updateProfile(userCredential.user, { displayName: name });
                 await setDoc(doc(db, "docentes", userCredential.user.uid), {
@@ -5268,15 +5282,74 @@
             const btn = document.getElementById('btnLoginSubmit');
             btn.disabled = true; btn.textContent = 'Verificando credenciales...';
             try {
+                try { localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now())); } catch (_) {}
                 await signInWithEmailAndPassword(auth, email, password);
                 showToast('Sesión iniciada correctamente.', 'success');
-            } catch (_) {
-                showToast('Correo o contraseña incorrectos.', 'error');
+            } catch (err) {
+                if (err && err.code === 'auth/too-many-requests') {
+                    showToast('Demasiados intentos fallidos. Por seguridad la cuenta quedó en espera; intenta en unos minutos o usa "¿Olvidaste tu contraseña?".', 'error');
+                } else if (err && err.code === 'auth/network-request-failed') {
+                    showToast('Sin conexión a internet. Revisa tu red e intenta de nuevo.', 'error');
+                } else {
+                    showToast('Correo o contraseña incorrectos.', 'error');
+                }
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Ingresar a mis Aulas';
             }
         };
+
+        // Recuperar contraseña: Firebase envía un enlace de un solo uso que caduca.
+        // El mensaje es el mismo exista o no el correo, para no revelar qué correos están registrados.
+        window.handleForgotPassword = async () => {
+            const emailInput = document.getElementById('loginEmail');
+            const email = (emailInput.value || '').trim();
+            if (!email || !emailInput.checkValidity()) {
+                showToast('Escribe tu correo en "Correo Electrónico" y vuelve a tocar "¿Olvidaste tu contraseña?".', 'error');
+                emailInput.focus();
+                return;
+            }
+            const btn = document.getElementById('btnForgotPassword');
+            btn.disabled = true;
+            try {
+                await sendPasswordResetEmail(auth, email);
+                showToast('Si el correo está registrado, te llegará un enlace para crear una nueva contraseña. Revisa también "Spam".', 'success');
+            } catch (err) {
+                if (err && err.code === 'auth/too-many-requests') showToast('Demasiadas solicitudes. Espera unos minutos e intenta de nuevo.', 'error');
+                else if (err && err.code === 'auth/network-request-failed') showToast('Sin conexión a internet. Revisa tu red e intenta de nuevo.', 'error');
+                else showToast('Si el correo está registrado, te llegará un enlace para crear una nueva contraseña. Revisa también "Spam".', 'success');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // Cierre de sesión automático tras 12 horas sin usar la app (protege teléfonos y PC compartidos)
+        const IDLE_LOGOUT_MS = 12 * 60 * 60 * 1000;
+        const LAST_ACTIVITY_KEY = 'ineb_last_activity_ms';
+        let lastActivityWrite = 0;
+        function markUserActivity() {
+            const now = Date.now();
+            if (now - lastActivityWrite < 60 * 1000) return;
+            lastActivityWrite = now;
+            try { localStorage.setItem(LAST_ACTIVITY_KEY, String(now)); } catch (_) {}
+        }
+        function isSessionIdleExpired() {
+            let last = 0;
+            try { last = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0); } catch (_) {}
+            return last > 0 && (Date.now() - last) > IDLE_LOGOUT_MS;
+        }
+        async function enforceIdleLogout() {
+            if (!currentUser || !isSessionIdleExpired()) return false;
+            try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (_) {}
+            await window.logoutTeacher();
+            showToast('Tu sesión se cerró por 12 horas sin uso. Vuelve a ingresar.', 'info');
+            return true;
+        }
+        ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev =>
+            document.addEventListener(ev, () => { if (currentUser) markUserActivity(); }, { passive: true, capture: true })
+        );
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') enforceIdleLogout(); });
+        setInterval(() => { enforceIdleLogout(); }, 5 * 60 * 1000);
 
         window.logoutTeacher = async () => {
             cloudDataLoaded = false;
@@ -5289,6 +5362,7 @@
                 try { localStorage.removeItem(getCacheKey(currentUser.uid)); } catch (_) {}
             }
             await idbStudentsClearAll().catch(() => {});
+            try { localStorage.removeItem(LAST_ACTIVITY_KEY); } catch (_) {}
             await signOut(auth);
         };
 
@@ -5467,6 +5541,9 @@
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUser = user;
+                if (await enforceIdleLogout()) return;
+                lastActivityWrite = 0;
+                markUserActivity();
                 cloudDataLoaded = false;
                 updateAdminBackupVisibility(user);
                 const fallbackName = user.displayName || user.email;

@@ -4,7 +4,7 @@
 // - Herramientas externas (estilos, íconos, Firebase, reconocimiento facial): se descargan una vez
 //   y se usan desde el celular.
 const APP_CACHE = 'ineb-cajola-app-v2';
-const CDN_CACHE = 'ineb-cajola-cdn-v1';
+const CDN_CACHE = 'ineb-cajola-cdn-v2';
 const KEEP = [APP_CACHE, CDN_CACHE];
 
 const CDN_RULES = [
