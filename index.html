@@ -2172,6 +2172,16 @@
         };
 
         // Un clic en Mis Cursos: activa y resalta el curso sin salir de la lista
+        // Mis Cursos: un toque selecciona, doble toque/doble clic abre (Android, iOS y PC)
+        let lastMyCourseTap = { key: '', time: 0 };
+        window.tapMyCourseItem = (sheetKey) => {
+            const now = Date.now();
+            const isDouble = lastMyCourseTap.key === sheetKey && (now - lastMyCourseTap.time) < 450;
+            lastMyCourseTap = isDouble ? { key: '', time: 0 } : { key: sheetKey, time: now };
+            if (isDouble) window.selectCourseFromMyCourses(sheetKey);
+            else window.activateCourseInMyCourses(sheetKey);
+        };
+
         window.activateCourseInMyCourses = (sheetKey) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -3120,7 +3130,7 @@
                         const isCurrent = !loadedReadOnlyItem && activeSheetId === item.key;
                         const jsKey = escapeJsSingle(item.key);
                         return `
-                        <div onclick="activateCourseInMyCourses('${jsKey}')" ondblclick="selectCourseFromMyCourses('${jsKey}')" title="Clic para seleccionar, doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
+                        <div onclick="tapMyCourseItem('${jsKey}')" title="Clic para seleccionar, doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <span class="font-bold text-navy-900 break-words min-w-0">${escapeAttr(item.name)}</span>
