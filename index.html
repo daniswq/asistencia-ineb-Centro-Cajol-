@@ -508,7 +508,7 @@
                                     <span id="gradebookSheetPickerLabel" class="truncate"></span>
                                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 shrink-0"></i>
                                 </button>
-                                <div id="gradebookSheetPickerList" class="hidden absolute left-0 right-0 mt-1 z-40 bg-white border border-slate-300 rounded-xl shadow-lg max-h-56 overflow-y-auto overscroll-contain py-1"></div>
+                                <div id="gradebookSheetPickerList" class="hidden absolute left-0 right-0 mt-1 z-40 bg-navy-900 border border-navy-700 rounded-xl shadow-lg max-h-56 overflow-y-auto overscroll-contain py-1"></div>
                             </div>
                             <div id="gradebookUnitSelectWrap" class="sm:col-span-3">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Unidad *</label>
@@ -2514,10 +2514,14 @@
             if (!list.classList.contains('hidden')) { list.classList.add('hidden'); return; }
             list.innerHTML = Array.from(sel.options).map((o, i) => {
                 const isSel = i === sel.selectedIndex;
-                return `<button type="button" ${o.disabled ? 'disabled' : ''} onclick="pickSheetOption(${i})" class="w-full text-left px-3 py-2 text-xs font-semibold leading-snug ${isSel ? 'bg-sky-100 text-navy-900 font-extrabold' : 'text-slate-700 hover:bg-slate-100'} disabled:text-slate-400">${escapeAttr(o.textContent)}</button>`;
+                const txt = o.textContent || '';
+                const cut = txt.indexOf(' — ');
+                const course = cut >= 0 ? txt.slice(0, cut) : txt;
+                const teacher = cut >= 0 ? txt.slice(cut + 3) : '';
+                return `<button type="button" ${o.disabled ? 'disabled' : ''} onclick="pickSheetOption(${i})" class="sheet-picker-item w-full text-left px-3 py-2 text-xs leading-snug text-white border-b border-white/10 last:border-b-0 ${isSel ? 'is-current bg-navy-700 border-l-4 border-l-amber-400' : 'hover:bg-navy-800'} disabled:text-white/50"><span class="font-extrabold">${escapeAttr(course)}</span>${teacher ? `<span class="text-white/75 font-normal"> — ${escapeAttr(teacher)}</span>` : ''}</button>`;
             }).join('');
             list.classList.remove('hidden');
-            list.querySelector('.bg-sky-100')?.scrollIntoView({ block: 'nearest' });
+            list.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
         };
 
         window.pickSheetOption = (i) => {
