@@ -636,7 +636,14 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <div id="teacherAccessList" class="space-y-1.5 overflow-y-auto text-xs"></div>
+            <div class="overflow-y-auto space-y-3 min-h-0">
+                <div id="teacherAccessList" class="space-y-1.5 text-xs"></div>
+                <div class="border-t border-slate-100 pt-2.5 space-y-1.5">
+                    <h4 class="font-bold text-navy-900 text-sm">Secciones y maestro guía</h4>
+                    <p class="text-[11px] text-slate-500">Cada sección pertenece a la cuenta que la creó. Si un maestro cambió de correo o creó otra cuenta, asígnale aquí su sección.</p>
+                    <div id="sectionGuidesList" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
         </div>
     </div>
     <div id="restoreByTeacherModal" onclick="if(event.target === this) closeRestoreByTeacherModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
@@ -5512,9 +5519,63 @@
             try {
                 teacherAccessRows = await fetchTeacherAccessRows();
                 renderTeacherAccessList();
+                renderSectionGuidesList();
                 refreshPendingTeachersBadge();
             } catch (err) {
                 document.getElementById('teacherAccessList').innerHTML = `<p class="text-crimson-600">No se pudieron cargar las cuentas: ${escapeAttr(err.code || err.message)}</p>`;
+            }
+        };
+
+        // Administrador: ver de qué cuenta es cada sección y pasarla a otra cuenta aprobada
+        function renderSectionGuidesList() {
+            const box = document.getElementById('sectionGuidesList');
+            if (!box) return;
+            if (!isAdminUser()) { box.innerHTML = ''; return; }
+            if (catalogClasses.length === 0) {
+                box.innerHTML = '<p class="text-slate-500">No hay secciones creadas.</p>';
+                return;
+            }
+            const approved = teacherAccessRows.filter(t => t.aprobado !== false);
+            box.innerHTML = catalogClasses.map((c, idx) => {
+                const owner = teacherAccessRows.find(t => t.uid === c.guideUid);
+                const ownerTxt = owner
+                    ? `${escapeAttr(owner.name || 'Sin nombre')} <span class="text-slate-500">(${escapeAttr(owner.email || 'sin correo')})</span>`
+                    : '<span class="text-crimson-600 font-bold">Cuenta no encontrada</span>';
+                const opts = approved.map(t => `<option value="${escapeAttr(t.uid)}" ${t.uid === c.guideUid ? 'selected' : ''}>${escapeAttr(t.name || 'Sin nombre')} — ${escapeAttr(t.email || 'sin correo')}</option>`).join('');
+                return `
+                <div class="border border-slate-200 bg-white rounded-lg px-3 py-2 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-navy-900">${escapeAttr(c.grade)} - ${escapeAttr(c.section)}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-700">Guía actual: ${ownerTxt}</p>
+                    <div class="flex items-center gap-1.5">
+                        <select id="sectionGuideSel_${idx}" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-semibold text-navy-900">${opts}</select>
+                        <button type="button" onclick="assignSectionGuide(${idx})" class="px-2.5 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold shrink-0">Asignar</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        window.assignSectionGuide = async (idx) => {
+            if (!isAdminUser()) return;
+            const cls = catalogClasses[idx];
+            const sel = document.getElementById(`sectionGuideSel_${idx}`);
+            if (!cls || !sel || !sel.value) return;
+            const newUid = sel.value;
+            if (newUid === cls.guideUid) { showToast('Esa cuenta ya es la guía de esta sección.', 'info'); return; }
+            const teacher = teacherAccessRows.find(t => t.uid === newUid);
+            if (!teacher) return;
+            const newName = (teacher.name || teacher.email || 'Docente Guía').trim();
+            if (!confirm(`¿Pasar la sección "${cls.grade} - ${cls.section}" a ${newName} (${teacher.email || 'sin correo'})?\n\nDesde ese momento solo esa cuenta podrá agregar, editar o eliminar sus alumnos.`)) return;
+            try {
+                await setDoc(doc(db, "aulas_catalogo", cls._docId || cls.id), { guideUid: newUid, guideName: newName }, { merge: true });
+                cls.guideUid = newUid;
+                cls.guideName = newName;
+                renderSectionGuidesList();
+                renderAllUI();
+                showToast(`Sección "${cls.grade} - ${cls.section}" asignada a ${newName}.`, 'success');
+            } catch (err) {
+                showToast('No se pudo cambiar el maestro guía: ' + (err.code || err.message), 'error');
             }
         };
 
