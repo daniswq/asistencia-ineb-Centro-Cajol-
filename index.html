@@ -516,7 +516,7 @@
                             </div>
                         </div>
                         <div id="gradebookTopControls" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                            <div class="sm:col-span-6 relative">
+                            <div class="sm:col-span-6 xl:col-span-4 relative">
                                 <label class="block text-[11px] font-bold text-navy-900 mb-1">Cuadro / Curso en este Grado</label>
                                 <select id="gradebookSheetSelector" onchange="handleGradebookSheetChange()" class="hidden" tabindex="-1" aria-hidden="true"></select>
                                 <button type="button" id="gradebookSheetPickerBtn" onclick="toggleSheetPicker(event)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-navy-900 text-xs sm:text-sm font-bold flex items-center justify-between gap-2 text-left">
@@ -538,6 +538,30 @@
                                 <span>Zona: <strong id="gradebookMaxZonaBadge" class="text-navy-900">70</strong></span>
                                 <span>Final: <strong id="gradebookMaxExamBadge" class="text-navy-900">30</strong></span>
                                 <span>Tot: <strong id="gradebookMaxTotalBadge" class="text-crimson-600">100</strong></span>
+                            </div>
+                            <!-- Botón OPCIONES: solo PC, mismas opciones del menú de Mis Cursos -->
+                            <div id="pcCourseOptionsWrap" class="hidden xl:col-span-2 relative" onclick="event.stopPropagation()">
+                                <button type="button" id="pcCourseOptionsBtn" onclick="toggleSentItemMenu('pcCourseOptions', event)" class="w-full px-2.5 py-2 rounded-xl text-[11px] font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 shadow-sm" title="Opciones del curso">
+                                    <i data-lucide="more-vertical" class="w-4 h-4 shrink-0"></i>
+                                    <span>Opciones</span>
+                                </button>
+                                <div id="sentItemMenu_pcCourseOptions" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                    <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('actividades')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Actividades
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('enviar')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-emerald-700">
+                                        <i data-lucide="send" class="w-3.5 h-3.5"></i> Enviar al Guía
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('excel')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel Cotejo
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('pdf')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-crimson-600">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF Cotejo
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('borrar')" class="w-full px-3 py-2 text-left hover:bg-red-50 flex items-center gap-2 text-crimson-600">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Borrar
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
@@ -2163,6 +2187,11 @@
         };
 
         // Acciones del menú ⋮ de cada curso en Mis Cursos: activa ese curso y ejecuta la acción
+        window.pcCourseOptionsAction = (action) => {
+            if (loadedReadOnlyItem || !activeSheetId) return;
+            window.courseMenuAction(activeSheetId, action);
+        };
+
         window.courseMenuAction = (sheetKey, action) => {
             document.querySelectorAll('.sent-item-menu').forEach(e => e.classList.add('hidden'));
             const cls = getActiveClass();
@@ -3195,6 +3224,14 @@
             document.getElementById('gradebookMaxTotalBadge').textContent = zonaMax + examMax;
             const activeCourseTitle = isReadOnlyMode ? (loadedReadOnlyItem.courseName || '') : (gb.courseName || '');
             const subjStyle = getSubjectHeaderStyle(activeCourseTitle);
+            const pcOptWrap = document.getElementById('pcCourseOptionsWrap');
+            if (pcOptWrap) {
+                const showPcOpt = !isReadOnlyMode && Boolean((gb.courseName || '').trim());
+                pcOptWrap.classList.toggle('hidden', !showPcOpt);
+                pcOptWrap.classList.toggle('xl:block', showPcOpt);
+                const pcOptBtn = document.getElementById('pcCourseOptionsBtn');
+                if (pcOptBtn) { pcOptBtn.style.backgroundColor = subjStyle.bg; pcOptBtn.style.color = subjStyle.text; }
+            }
             const bannerEl = document.getElementById('gradesSubjectBanner');
             const headEl = document.getElementById('gradesTableHead');
             if (bannerEl) {
