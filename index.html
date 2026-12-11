@@ -43,6 +43,13 @@
             -webkit-font-smoothing: antialiased;
         }
         body.bg-slate-50 { background: var(--paper); }
+        /* PC: textos y espacios un poco más grandes, proporcionales en todo el diseño */
+        @media (min-width: 1280px) {
+            html { font-size: 17.6px; }
+            html body .text-\[9px\] { font-size: 10px; }
+            html body .text-\[10px\] { font-size: 11px; }
+            html body .text-\[11px\] { font-size: 12px; }
+        }
         body h1, body h2, body h3 { font-family: 'Source Serif 4', Georgia, serif; }
         body h1.font-extrabold, body h2.font-bold, body h3.font-bold { font-weight: 600; letter-spacing: .005em; }
         body .rounded-3xl { border-radius: 18px; }
