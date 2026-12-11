@@ -4220,6 +4220,32 @@
             return items.filter(it => getSentUnitsOfItem(it).includes(unit) || manual.includes(it.id));
         }
 
+        // Cuadros en carpetas: un toque selecciona, doble toque/doble clic abre (Android, iOS y PC)
+        let selectedFolderItemKey = '';
+        let lastFolderTap = { key: '', time: 0 };
+        const FOLDER_ITEM_SELECTED = 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200';
+        function folderItemStateClass(unit, id, isNew) {
+            if (selectedFolderItemKey === unit + '|' + id) return FOLDER_ITEM_SELECTED;
+            return isNew ? 'bg-red-50/40 border border-red-300' : 'bg-white border border-slate-200 hover:border-slate-400';
+        }
+        window.tapUnitFolderItem = (unit, id) => {
+            const key = unit + '|' + id;
+            const now = Date.now();
+            const isDouble = lastFolderTap.key === key && (now - lastFolderTap.time) < 450;
+            lastFolderTap = isDouble ? { key: '', time: 0 } : { key, time: now };
+            if (selectedFolderItemKey !== key) {
+                selectedFolderItemKey = key;
+                document.querySelectorAll('[data-folder-item]').forEach(el => {
+                    const sel = el.dataset.folderItem === key;
+                    const isNewEl = el.dataset.folderNew === '1';
+                    el.classList.remove(...FOLDER_ITEM_SELECTED.split(' '), 'bg-white', 'border', 'border-slate-200', 'hover:border-slate-400', 'bg-red-50/40', 'border-red-300');
+                    const cls = sel ? FOLDER_ITEM_SELECTED : (isNewEl ? 'bg-red-50/40 border border-red-300' : 'bg-white border border-slate-200 hover:border-slate-400');
+                    el.classList.add(...cls.split(' '));
+                });
+            }
+            if (isDouble) window.openCuadroFromUnitFolder(unit, id);
+        };
+
         function renderUnitFolders(cls, items, visible) {
             const box = document.getElementById('unitFoldersContainer');
             if (!box || !visible || !cls) return;
@@ -4259,7 +4285,7 @@
                         const jsMenuKey = escapeJsSingle(`${idx}_${id}`);
                         const closeMenus = "document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden'));";
                         return `
-                        <div class="flex items-center justify-between gap-2 bg-white border ${isNew ? 'border-red-300 bg-red-50/40' : 'border-slate-200'} rounded-lg px-3 py-2 text-xs">
+                        <div data-folder-item="${escapeAttr(unit + '|' + id)}" data-folder-new="${isNew ? '1' : ''}" onclick="tapUnitFolderItem('${jsUnit}', '${jsId}')" title="Clic para seleccionar, doble clic para abrir el cuadro" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${folderItemStateClass(unit, id, isNew)}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                 <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
@@ -4267,8 +4293,7 @@
                                 ${isNew ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="openCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">Abrir</button>
-                                <div class="relative">
+                                <div class="relative" onclick="event.stopPropagation()">
                                     <button type="button" onclick="toggleSentItemMenu('${jsMenuKey}', event)" class="px-1.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-navy-900" title="Más acciones">
                                         <i data-lucide="more-vertical" class="w-3.5 h-3.5"></i>
                                     </button>
