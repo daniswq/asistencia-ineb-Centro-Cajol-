@@ -38,6 +38,35 @@
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@1.90.0/dist/umd/lucide.min.js" integrity="sha384-agdaJZ40RWF2ceW4PY7v+bgPTdlqyTrv+CpliBC/sSaIHVZcGNMl8rn+DUm9m/nF" crossorigin="anonymous"></script>
+    <script>
+        // Rendimiento: lucide.createIcons() vuelve a dibujar TODOS los íconos de la página en cada llamada.
+        // Aquí solo se convierten los íconos nuevos (<i data-lucide>); los SVG ya dibujados se dejan igual.
+        (function () {
+            if (!window.lucide || typeof window.lucide.createIcons !== 'function') return;
+            const originalCreateIcons = window.lucide.createIcons.bind(window.lucide);
+            window.lucide.createIcons = function (opts) {
+                if (opts) return originalCreateIcons(opts);
+                const pending = document.querySelectorAll('[data-lucide]:not(svg)');
+                if (pending.length === 0) return;
+                pending.forEach(el => {
+                    el.setAttribute('data-lucide-new', el.getAttribute('data-lucide'));
+                    el.removeAttribute('data-lucide');
+                });
+                try {
+                    originalCreateIcons({ nameAttr: 'data-lucide-new' });
+                } finally {
+                    document.querySelectorAll('[data-lucide-new]').forEach(el => {
+                        if (el.tagName.toLowerCase() === 'svg') {
+                            el.removeAttribute('data-lucide-new');
+                        } else {
+                            el.setAttribute('data-lucide', el.getAttribute('data-lucide-new'));
+                            el.removeAttribute('data-lucide-new');
+                        }
+                    });
+                }
+            };
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
     <style>
@@ -2888,7 +2917,7 @@
                     },
                     { merge: true }
                 );
-                await loadReceivedGradebooksForClass(cls);
+                await loadReceivedGradebooksForClass(cls, true);
                 renderGradesUI();
                 showToast(`Cuadro "${courseTitle}" (${activeGradeUnit}) enviado al maestro guía en modo solo lectura.`, 'success');
             } catch (err) {
@@ -2897,23 +2926,39 @@
             }
         };
 
-        async function loadReceivedGradebooksForClass(cls) {
-            if (!cls) return;
+        // Devuelve true si la lista de cuadros recibidos cambió. Si ya hay una consulta en curso para
+        // la misma sección, se reutiliza en lugar de repetirla.
+        const receivedLoadsInFlight = {};
+        function loadReceivedGradebooksForClass(cls, force = false) {
+            if (!cls) return Promise.resolve(false);
             const targetDocId = cls._docId || cls.id;
-            if (!targetDocId) return;
-            try {
-                const snap = await getDocs(collection(db, "aulas_catalogo", targetDocId, "cuadros_enviados"));
-                const items = [];
-                snap.forEach((d) => {
-                    const raw = d.data();
-                    if (raw && (raw.courseName || '').trim()) {
-                        items.push(raw);
+            if (!targetDocId) return Promise.resolve(false);
+            if (!force && receivedLoadsInFlight[cls.id]) return receivedLoadsInFlight[cls.id];
+            const run = (async () => {
+                const before = receivedGradebooksByClass[cls.id];
+                try {
+                    const snap = await getDocs(collection(db, "aulas_catalogo", targetDocId, "cuadros_enviados"));
+                    const items = [];
+                    snap.forEach((d) => {
+                        const raw = d.data();
+                        if (raw && (raw.courseName || '').trim()) {
+                            items.push(raw);
+                        }
+                    });
+                    receivedGradebooksByClass[cls.id] = items;
+                    try {
+                        return !Array.isArray(before) || JSON.stringify(before) !== JSON.stringify(items);
+                    } catch (_) {
+                        return true;
                     }
-                });
-                receivedGradebooksByClass[cls.id] = items;
-            } catch (_) {
-                receivedGradebooksByClass[cls.id] = receivedGradebooksByClass[cls.id] || [];
-            }
+                } catch (_) {
+                    receivedGradebooksByClass[cls.id] = receivedGradebooksByClass[cls.id] || [];
+                    return false;
+                }
+            })();
+            receivedLoadsInFlight[cls.id] = run;
+            run.finally(() => { if (receivedLoadsInFlight[cls.id] === run) delete receivedLoadsInFlight[cls.id]; });
+            return run;
         }
 
         // Unidades a las que pertenece un cuadro recibido.
@@ -2989,7 +3034,7 @@
                 if (loadedReadOnlyItem && loadedReadOnlyItem.id === payloadId) {
                     loadedReadOnlyItem = null;
                 }
-                await loadReceivedGradebooksForClass(cls);
+                await loadReceivedGradebooksForClass(cls, true);
                 renderGradesUI();
                 showToast('Cuadro eliminado de Cuadro cursos.', 'success');
             } catch (err) {
@@ -3207,6 +3252,8 @@
         function renderGradesUI() {
             const cls = getActiveClass();
             if (!cls) return;
+            // Si la pestaña Punteos no está a la vista, no se dibuja ahora: se dibuja al abrirla
+            if (document.getElementById('view-grades')?.classList.contains('hidden')) return;
             syncGradesSubtabButtons();
             ensureClassSheetsStructure(cls.id);
             const sheetSelector = document.getElementById('gradebookSheetSelector');
@@ -6829,11 +6876,14 @@
                 ensureClassSheetsStructure(cls.id);
                 activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
                 applyActiveSheetUnit(cls.id);
-                if (isCurrentUserGuide(cls)) {
-                    await loadReceivedGradebooksForClass(cls);
-                }
             }
+            // Se muestra de inmediato con lo que ya hay; los cuadros recibidos se actualizan después
             renderAllUI();
+            if (cls && isCurrentUserGuide(cls)) {
+                loadReceivedGradebooksForClass(cls).then((changed) => {
+                    if (changed && getActiveClass() === cls) renderGradesUI();
+                });
+            }
         };
 
         function getActiveClass() {
@@ -8097,49 +8147,24 @@
             });
             if (tabName === 'grades') {
                 const cls = getActiveClass();
+                renderGradesUI();
                 if (cls && isCurrentUserGuide(cls)) {
-                    loadReceivedGradebooksForClass(cls).then(() => renderGradesUI());
-                } else {
-                    renderGradesUI();
+                    loadReceivedGradebooksForClass(cls).then((changed) => {
+                        if (changed && getActiveClass() === cls) renderGradesUI();
+                    });
                 }
+            }
+            if (tabName === 'register' && registerListDirty) {
+                const cls = getActiveClass();
+                if (cls) renderRegisteredStudentsList(cls, isCurrentUserGuide(cls));
             }
             lucide.createIcons();
         };
 
-        function renderAllUI() {
-            const cls = getActiveClass();
-            if (!cls) return;
-            if (cls._studentsLoaded === false && currentUser && navigator.onLine !== false) {
-                ensureClassStudentsLoaded(cls).then((ok) => {
-                    if (!ok) return;
-                    rebuildFaceMatcher();
-                    if (getActiveClass() === cls) renderAllUI();
-                    saveLocalCache(currentUser.uid, {
-                        teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || '',
-                        catalogClasses,
-                        myAttendanceByClass,
-                        myGradebooksByClass,
-                        receivedGradebooksByClass
-                    });
-                });
-            }
-            ensureClassSheetsStructure(cls.id);
-            activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
-            applyActiveSheetUnit(cls.id);
-            const isGuide = isCurrentUserGuide(cls);
-            const activeStudents = cls.students.filter(s => s.active !== false);
-            document.getElementById('classGuideInfo').textContent = `${cls.guideName || 'Docente Guía'}${isGuide ? ' (Tú)' : ''}`;
-            const editGuideBtn = document.getElementById('btnEditGuideName');
-            if (editGuideBtn) editGuideBtn.classList.toggle('hidden', !isGuide);
-            document.getElementById('scannerClassTitle').textContent = `${cls.grade} - ${cls.section}`;
-            document.getElementById('regClassLabel').textContent = `${cls.grade} - ${cls.section}`;
-            document.getElementById('reportClassTitle').textContent = `${cls.grade} - ${cls.section}`;
-            document.getElementById('badgeStudentCount').textContent = activeStudents.length;
-            document.getElementById('guideEditorCard').classList.toggle('hidden', !isGuide);
-            document.getElementById('readOnlyGuideNotice').classList.toggle('hidden', isGuide);
-            if (!isGuide) document.getElementById('otherGuideName').textContent = cls.guideName || 'otro docente';
-            const btnDeleteClass = document.getElementById('btnDeleteClass');
-            if (btnDeleteClass) btnDeleteClass.classList.toggle('hidden', !isGuide);
+        // Lista de alumnos (pestaña Alumnos). Se dibuja solo si la pestaña está a la vista.
+        let registerListDirty = true;
+        function renderRegisteredStudentsList(cls, isGuide) {
+            registerListDirty = false;
             const listEl = document.getElementById('registeredStudentsList');
             listEl.innerHTML = cls.students.length === 0
                 ? `<div class="text-center py-10 text-slate-400 text-xs">${isGuide ? 'Aún no hay alumnos registrados en este grado.' : 'El maestro guía aún no ha registrado alumnos en este grado.'}</div>`
@@ -8181,6 +8206,47 @@
                     </div>
                 `;
                 }).join('');
+        }
+
+        function renderAllUI() {
+            const cls = getActiveClass();
+            if (!cls) return;
+            if (cls._studentsLoaded === false && currentUser && navigator.onLine !== false) {
+                ensureClassStudentsLoaded(cls).then((ok) => {
+                    if (!ok) return;
+                    rebuildFaceMatcher();
+                    if (getActiveClass() === cls) renderAllUI();
+                    saveLocalCache(currentUser.uid, {
+                        teacherName: document.getElementById('currentTeacherName')?.textContent?.trim() || '',
+                        catalogClasses,
+                        myAttendanceByClass,
+                        myGradebooksByClass,
+                        receivedGradebooksByClass
+                    });
+                });
+            }
+            ensureClassSheetsStructure(cls.id);
+            activeSheetId = myGradebooksByClass[cls.id].activeSheetId;
+            applyActiveSheetUnit(cls.id);
+            const isGuide = isCurrentUserGuide(cls);
+            const activeStudents = cls.students.filter(s => s.active !== false);
+            document.getElementById('classGuideInfo').textContent = `${cls.guideName || 'Docente Guía'}${isGuide ? ' (Tú)' : ''}`;
+            const editGuideBtn = document.getElementById('btnEditGuideName');
+            if (editGuideBtn) editGuideBtn.classList.toggle('hidden', !isGuide);
+            document.getElementById('scannerClassTitle').textContent = `${cls.grade} - ${cls.section}`;
+            document.getElementById('regClassLabel').textContent = `${cls.grade} - ${cls.section}`;
+            document.getElementById('reportClassTitle').textContent = `${cls.grade} - ${cls.section}`;
+            document.getElementById('badgeStudentCount').textContent = activeStudents.length;
+            document.getElementById('guideEditorCard').classList.toggle('hidden', !isGuide);
+            document.getElementById('readOnlyGuideNotice').classList.toggle('hidden', isGuide);
+            if (!isGuide) document.getElementById('otherGuideName').textContent = cls.guideName || 'otro docente';
+            const btnDeleteClass = document.getElementById('btnDeleteClass');
+            if (btnDeleteClass) btnDeleteClass.classList.toggle('hidden', !isGuide);
+            if (document.getElementById('view-register')?.classList.contains('hidden')) {
+                registerListDirty = true;
+            } else {
+                renderRegisteredStudentsList(cls, isGuide);
+            }
             rebuildFaceMatcher();
             updateCameraButtonState();
             renderStatsAndReport();
