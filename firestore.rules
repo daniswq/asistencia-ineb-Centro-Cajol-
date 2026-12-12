@@ -33,6 +33,25 @@ service cloud.firestore {
       );
     }
 
+    // Comisión de Evaluación: el administrador o un maestro aprobado marcado por el administrador
+    function esEvaluacion() {
+      return esAdmin() || (
+        aprobado() &&
+        get(/databases/$(database)/documents/docentes/$(request.auth.uid)).data.get('comisionEvaluacion', false) == true
+      );
+    }
+
+    function recuperacionValida() {
+      let d = request.resource.data;
+      return d.get('studentName', '') is string && d.get('studentName', '').size() > 0 && d.get('studentName', '').size() <= 150 &&
+        d.get('courseName', '') is string && d.get('courseName', '').size() > 0 && d.get('courseName', '').size() <= 150 &&
+        textoOk(d, 'classId', 100) && textoOk(d, 'grade', 60) && textoOk(d, 'section', 60) &&
+        textoOk(d, 'studentId', 60) && textoOk(d, 'base', 40) && textoOk(d, 'teacherName', 150) &&
+        textoOk(d, 'fecha', 10) && textoOk(d, 'resultado', 40) && textoOk(d, 'observaciones', 500) &&
+        (!('notaRecuperacion' in d) || d.notaRecuperacion == null || d.notaRecuperacion is number) &&
+        (!('notaOriginal' in d) || d.notaOriginal == null || d.notaOriginal is number);
+    }
+
     function incidenteValido() {
       let d = request.resource.data;
       return d.get('studentName', '') is string && d.get('studentName', '').size() > 0 && d.get('studentName', '').size() <= 150 &&
@@ -82,6 +101,7 @@ service cloud.firestore {
         request.auth != null && request.auth.uid == userId &&
         request.resource.data.get('aprobado', true) == false &&
         request.resource.data.get('comisionEmergencia', false) == false &&
+        request.resource.data.get('comisionEvaluacion', false) == false &&
         docenteValido()
       );
       // El maestro puede actualizar su registro, pero no aprobarse a sí mismo
@@ -89,6 +109,7 @@ service cloud.firestore {
         request.auth != null && request.auth.uid == userId &&
         request.resource.data.get('aprobado', null) == resource.data.get('aprobado', null) &&
         request.resource.data.get('comisionEmergencia', false) == resource.data.get('comisionEmergencia', false) &&
+        request.resource.data.get('comisionEvaluacion', false) == resource.data.get('comisionEvaluacion', false) &&
         docenteValido()
       );
       allow delete: if esAdmin();
@@ -108,6 +129,17 @@ service cloud.firestore {
         request.resource.data.get('reportadoPorUid', '') == resource.data.get('reportadoPorUid', '') &&
         incidenteValido();
       allow delete: if esComision();
+    }
+
+    // Comisión de Evaluación: recuperaciones y configuración (lista de cursos)
+    match /recuperaciones/{recId} {
+      allow read, delete: if esEvaluacion();
+      allow create, update: if esEvaluacion() && recuperacionValida();
+    }
+    match /evaluacion_config/{cfgId} {
+      allow read: if esEvaluacion();
+      allow write: if esEvaluacion() &&
+        (!('cursos' in request.resource.data) || (request.resource.data.cursos is list && request.resource.data.cursos.size() <= 40));
     }
 
     match /aulas_catalogo/{classId} {
@@ -133,7 +165,7 @@ service cloud.firestore {
 
       // Cuadros de notas que cada maestro envía al guía (id = "<uid del maestro>_<cuadro>")
       match /cuadros_enviados/{payloadId} {
-        allow read: if esAdmin() || (aprobado() && (
+        allow read: if esAdmin() || esEvaluacion() || (aprobado() && (
           esGuiaDe(classId) ||
           resource == null ||
           resource.data.get('senderUid', '') == request.auth.uid

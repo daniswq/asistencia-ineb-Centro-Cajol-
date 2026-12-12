@@ -150,6 +150,8 @@
         body #lastDetectedBanner { border-left-color: var(--brass); backdrop-filter: blur(6px); }
         .em-tab { background: #F1F5F9; color: #0B1F3F; }
         .em-tab.is-active { background: #8C1D2F; color: #fff; }
+        .ev-tab { background: #F1F5F9; color: #0B1F3F; }
+        .ev-tab.is-active { background: #0B1F3F; color: #fff; }
         body #registeredStudentsList > div { transition: border-color .15s, box-shadow .15s; }
         body #registeredStudentsList > div:hover { border-color: #C3CBDA; box-shadow: 0 2px 10px -6px rgba(11,31,63,.3); }
         body #registeredStudentsList img { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
@@ -328,6 +330,9 @@
                         </button>
                         <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
                             <i data-lucide="siren" class="w-3.5 h-3.5 shrink-0"></i> Emergencia
+                        </button>
+                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-navy-800 hover:bg-navy-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 border border-brass-400/60 transition-all" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
+                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5 shrink-0 text-brass-400"></i> <span>Evaluación</span>
                         </button>
                     </div>
                 </div>
@@ -784,6 +789,35 @@
             </div>
         </div>
     </div>
+    <div id="evaluationModal" onclick="if(event.target === this) closeEvaluationModule()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl border-t-4 border-navy-900 max-h-[94vh] flex flex-col">
+            <div class="flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 text-navy-900 shrink-0"></i>
+                    <div class="min-w-0">
+                        <h3 class="font-bold text-navy-900 text-base leading-tight">Comisión de Evaluación</h3>
+                        <p id="evStatusLine" class="text-[11px] text-slate-500 truncate">Cuadros enviados por los maestros a los guías de cada sección.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="loadEvaluationData(true)" class="p-1.5 rounded-lg text-slate-500 hover:text-navy-900 hover:bg-slate-100" title="Actualizar datos" aria-label="Actualizar datos">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeEvaluationModule()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-4 gap-1 px-3 pt-2">
+                <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega</button>
+                <button type="button" id="evTabRiesgo" onclick="setEvaluationTab('riesgo')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">En riesgo</button>
+                <button type="button" id="evTabStats" onclick="setEvaluationTab('stats')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Estadísticas</button>
+                <button type="button" id="evTabRecup" onclick="setEvaluationTab('recup')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Recuperación</button>
+            </div>
+            <div id="evBody" class="overflow-y-auto px-3 sm:px-4 py-3 min-h-0 flex-1 text-xs"></div>
+        </div>
+    </div>
+
     <div id="restoreByTeacherModal" onclick="if(event.target === this) closeRestoreByTeacherModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -5635,6 +5669,761 @@
             }
         };
 
+        // ===================== Comisión de Evaluación =====================
+        const EV_MIN_PASS = 60;
+        let currentTeacherIsEvaluacion = false;
+        let evTab = 'entrega';
+        let evUnit = 'Primera Unidad';
+        let evSectionFilter = '';
+        let evMinLost = 1;
+        let evRecBase = 'promedio';
+        let evRecCourseFilter = '';
+        let evData = null;          // { sections: [{ cls, items }], loadedAt }
+        let evLoading = null;
+        let evConfigCursos = [];     // lista oficial de cursos (si está vacía se usan los cursos recibidos)
+        let evRecRecords = {};       // recuperaciones guardadas, por id
+        let evRiskView = [];
+        let evRecView = [];          // grupos { cls, courseName, teacherName, rows:[{student, nota, id}] }
+
+        function isEvaluationCommission() {
+            return isAdminUser() || currentTeacherIsEvaluacion;
+        }
+
+        function updateEvaluationButtonVisibility() {
+            const btn = document.getElementById('btnEvaluationModule');
+            if (btn) btn.classList.toggle('hidden', !isEvaluationCommission());
+        }
+
+        function evCourseKey(name) {
+            return normalizeText(name || '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
+        function evShortUnit(u) {
+            return { 'Primera Unidad': 'I Unidad', 'Segunda Unidad': 'II Unidad', 'Tercera Unidad': 'III Unidad', 'Cuarta Unidad': 'IV Unidad' }[u] || u;
+        }
+
+        function evSectionLabel(cls) {
+            return `${cls.grade} - ${cls.section}`;
+        }
+
+        function evUnitObj(item, unit) {
+            const units = (item && item.units) || {};
+            const key = Object.keys(units).find(k => normalizeUnitName(k) === unit);
+            const uObj = (key && units[key]) || {};
+            return { scores: uObj.scores && typeof uObj.scores === 'object' ? uObj.scores : {} };
+        }
+
+        // Nota de un alumno en un cuadro y unidad: { total, hasAnyScore } o null si el cuadro no tiene esa unidad
+        function evStudentUnitGrade(item, unit, student) {
+            if (!getSentUnitsOfItem(item).includes(unit)) return null;
+            return computeStudentGradeTotals(evUnitObj(item, unit), student);
+        }
+
+        // Promedio de las unidades que el cuadro trae
+        function evStudentAverage(item, student) {
+            const units = getSentUnitsOfItem(item);
+            if (units.length === 0) return null;
+            let sum = 0;
+            let any = false;
+            units.forEach(u => {
+                const g = computeStudentGradeTotals(evUnitObj(item, u), student);
+                sum += g.total;
+                if (g.hasAnyScore) any = true;
+            });
+            return { total: Math.round((sum / units.length) * 100) / 100, hasAnyScore: any, units: units.length };
+        }
+
+        function evFormatGrade(n) {
+            if (n === null || n === undefined || !Number.isFinite(Number(n))) return '';
+            const v = Math.round(Number(n) * 100) / 100;
+            return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '');
+        }
+
+        // Cursos esperados: la lista guardada por la comisión o, si no hay, todos los cursos recibidos
+        function evExpectedCourses() {
+            if (evConfigCursos.length > 0) return evConfigCursos.map(n => ({ key: evCourseKey(n), name: n }));
+            const seen = new Map();
+            (evData ? evData.sections : []).forEach(sec => sec.items.forEach(it => {
+                const k = evCourseKey(it.courseName);
+                if (k && !seen.has(k)) seen.set(k, (it.courseName || '').trim());
+            }));
+            return Array.from(seen, ([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        }
+
+        function evFindItem(sec, courseKey) {
+            return sec.items.find(it => evCourseKey(it.courseName) === courseKey) || null;
+        }
+
+        window.openEvaluationModule = () => {
+            if (!isEvaluationCommission()) return;
+            document.getElementById('evaluationModal').classList.remove('hidden');
+            setEvaluationTab(evTab);
+            loadEvaluationData(false);
+        };
+
+        window.closeEvaluationModule = () => {
+            document.getElementById('evaluationModal').classList.add('hidden');
+        };
+
+        window.setEvaluationTab = (tab) => {
+            evTab = tab;
+            const tabs = { entrega: 'evTabEntrega', riesgo: 'evTabRiesgo', stats: 'evTabStats', recup: 'evTabRecup' };
+            Object.keys(tabs).forEach(k => document.getElementById(tabs[k]).classList.toggle('is-active', k === tab));
+            renderEvaluationBody();
+        };
+
+        window.loadEvaluationData = async (force) => {
+            if (!currentUser || !isEvaluationCommission()) return;
+            if (evData && !force) { renderEvaluationBody(); return; }
+            if (evLoading) return evLoading;
+            const status = document.getElementById('evStatusLine');
+            const body = document.getElementById('evBody');
+            if (body && !evData) body.innerHTML = '<p class="text-slate-500 py-6 text-center">Cargando cuadros de todas las secciones...</p>';
+            if (status) status.textContent = 'Cargando...';
+            evLoading = (async () => {
+                try {
+                    const classes = catalogClasses.slice();
+                    await Promise.all(classes.map(c => c._studentsLoaded === false ? ensureClassStudentsLoaded(c).catch(() => false) : null));
+                    const sections = await Promise.all(classes.map(async (cls) => {
+                        const snap = await getDocs(collection(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados"));
+                        const items = [];
+                        snap.forEach(d => {
+                            const raw = d.data();
+                            if (raw && (raw.courseName || '').trim()) items.push({ ...raw, id: raw.id || d.id });
+                        });
+                        items.sort((a, b) => (a.courseName || '').localeCompare(b.courseName || '', 'es'));
+                        return { cls, items };
+                    }));
+                    sections.sort((a, b) => evSectionLabel(a.cls).localeCompare(evSectionLabel(b.cls), 'es', { numeric: true }));
+                    const [cfgSnap, recSnap] = await Promise.all([
+                        getDoc(doc(db, "evaluacion_config", "general")).catch(() => null),
+                        getDocs(collection(db, "recuperaciones")).catch(() => null)
+                    ]);
+                    evConfigCursos = (cfgSnap && cfgSnap.exists() && Array.isArray(cfgSnap.data().cursos))
+                        ? cfgSnap.data().cursos.filter(x => typeof x === 'string' && x.trim()) : [];
+                    evRecRecords = {};
+                    if (recSnap) recSnap.forEach(d => { evRecRecords[d.id] = { ...d.data(), id: d.id }; });
+                    evData = { sections, loadedAt: new Date() };
+                    const total = sections.reduce((n, s) => n + s.items.length, 0);
+                    if (status) status.textContent = `${sections.length} secciones • ${total} cuadros recibidos • actualizado ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`;
+                } catch (err) {
+                    if (status) status.textContent = 'No se pudieron cargar los datos: ' + (err.code || err.message);
+                    if (body && !evData) body.innerHTML = `<p class="text-crimson-700 py-6 text-center">No se pudieron cargar los cuadros (${escapeAttr(err.code || err.message)}). Revisa tu conexión y que las reglas estén publicadas.</p>`;
+                } finally {
+                    evLoading = null;
+                }
+                renderEvaluationBody();
+            })();
+            return evLoading;
+        };
+
+        function evUnitSelectHtml(onchange) {
+            return `<label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Unidad</span>
+                <select onchange="${onchange}" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">
+                    ${UNIT_KEYS.map(u => `<option value="${u}" ${u === evUnit ? 'selected' : ''}>${u}</option>`).join('')}
+                </select></label>`;
+        }
+
+        function evSectionSelectHtml() {
+            const secs = evData ? evData.sections : [];
+            return `<label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Sección</span>
+                <select onchange="evSetSection(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">
+                    <option value="">Todas</option>
+                    ${secs.map(s => `<option value="${escapeAttr(s.cls.id)}" ${s.cls.id === evSectionFilter ? 'selected' : ''}>${escapeAttr(evSectionLabel(s.cls))}</option>`).join('')}
+                </select></label>`;
+        }
+
+        window.evSetUnit = (u) => { evUnit = u; renderEvaluationBody(); };
+        window.evSetSection = (v) => { evSectionFilter = v; renderEvaluationBody(); };
+        window.evSetMinLost = (v) => { evMinLost = Number(v) || 1; renderEvaluationBody(); };
+        window.evSetRecBase = (v) => { evRecBase = v; renderEvaluationBody(); };
+        window.evSetRecCourse = (v) => { evRecCourseFilter = v; renderEvaluationBody(); };
+
+        function evFilteredSections() {
+            const secs = evData ? evData.sections : [];
+            return evSectionFilter ? secs.filter(s => s.cls.id === evSectionFilter) : secs;
+        }
+
+        function renderEvaluationBody() {
+            const body = document.getElementById('evBody');
+            if (!body || document.getElementById('evaluationModal').classList.contains('hidden')) return;
+            if (!evData) {
+                if (!evLoading) body.innerHTML = '<p class="text-slate-500 py-6 text-center">Sin datos todavía.</p>';
+                return;
+            }
+            if (evTab === 'entrega') body.innerHTML = evRenderEntrega();
+            else if (evTab === 'riesgo') body.innerHTML = evRenderRiesgo();
+            else if (evTab === 'stats') body.innerHTML = evRenderStats();
+            else body.innerHTML = evRenderRecup();
+            lucide.createIcons();
+        }
+
+        // ---------- 1. Entrega de cuadros ----------
+        function evDeliveryMatrix() {
+            const courses = evExpectedCourses();
+            const rows = evFilteredSections().map(sec => {
+                const cells = courses.map(c => {
+                    const it = evFindItem(sec, c.key);
+                    if (!it) return { state: 'falta', item: null };
+                    return { state: getSentUnitsOfItem(it).includes(evUnit) ? 'ok' : 'sinUnidad', item: it };
+                });
+                const expectedKeys = new Set(courses.map(c => c.key));
+                const others = sec.items.filter(it => !expectedKeys.has(evCourseKey(it.courseName)));
+                return { sec, cells, others };
+            });
+            return { courses, rows };
+        }
+
+        function evRenderEntrega() {
+            const { courses, rows } = evDeliveryMatrix();
+            const missing = [];
+            rows.forEach(r => r.cells.forEach((c, i) => { if (c.state !== 'ok') missing.push({ sec: r.sec, course: courses[i].name, state: c.state, item: c.item }); }));
+            const totalCells = rows.length * courses.length;
+            const okCount = totalCells - missing.length;
+            const listSource = evConfigCursos.length > 0 ? 'Lista de cursos guardada por la comisión' : 'Sin lista guardada: se usan los cursos que ya se recibieron en alguna sección';
+            const head = courses.map(c => `<th class="px-1.5 py-1.5 font-bold text-[10px] text-white align-bottom min-w-[64px] max-w-[90px]" title="${escapeAttr(c.name)}"><div class="line-clamp-3 leading-tight">${escapeAttr(c.name)}</div></th>`).join('');
+            const body = rows.map(r => `
+                <tr class="border-b border-slate-200">
+                    <td class="sticky left-0 bg-white px-2 py-1.5 font-bold text-navy-900 whitespace-nowrap border-r border-slate-200">${escapeAttr(evSectionLabel(r.sec.cls))}</td>
+                    ${r.cells.map((c, i) => {
+                        const t = c.item ? `${courses[i].name} — ${c.item.senderName || ''}` : `${courses[i].name}: no ha enviado cuadro`;
+                        if (c.state === 'ok') return `<td class="text-center bg-emerald-50" title="${escapeAttr(t)}"><span class="inline-block w-6 h-6 leading-6 rounded-full bg-emerald-600 text-white font-extrabold">✓</span></td>`;
+                        if (c.state === 'sinUnidad') return `<td class="text-center bg-amber-50" title="${escapeAttr(t + ' (sin ' + evUnit + ')')}"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-navy-950 font-extrabold text-[10px]">Sin ${escapeAttr(evShortUnit(evUnit).split(' ')[0])}</span></td>`;
+                        return `<td class="text-center bg-red-50" title="${escapeAttr(t)}"><span class="inline-block w-6 h-6 leading-6 rounded-full bg-crimson-600 text-white font-extrabold">✗</span></td>`;
+                    }).join('')}
+                </tr>
+                ${r.others.length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 1}" class="px-2 py-1 text-[10px] text-slate-500">Otros cursos recibidos en ${escapeAttr(evSectionLabel(r.sec.cls))}: ${r.others.map(o => escapeAttr(o.courseName)).join(', ')}</td></tr>` : ''}
+            `).join('');
+            return `
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    ${evUnitSelectHtml('evSetUnit(this.value)')}
+                    ${evSectionSelectHtml()}
+                    <span class="flex-1"></span>
+                    <button type="button" onclick="evShareMissingWhatsApp()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold inline-flex items-center gap-1"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Faltantes por WhatsApp</button>
+                    <button type="button" onclick="evDownloadDeliveryPdf()" class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</button>
+                </div>
+                <div class="flex flex-wrap gap-2 mb-2">
+                    <span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">✓ Enviados: ${okCount}</span>
+                    <span class="px-2 py-1 rounded-lg bg-red-50 text-crimson-700 font-bold">✗ Pendientes: ${missing.length}</span>
+                    <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600">${escapeAttr(listSource)}</span>
+                </div>
+                ${courses.length === 0 ? '<p class="text-slate-500 py-4 text-center">Todavía no se ha recibido ningún cuadro. Puedes escribir la lista de cursos abajo.</p>' : `
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full border-collapse">
+                        <thead style="background-color:#0B1F3F"><tr><th class="sticky left-0 px-2 py-1.5 text-left text-white text-[10px] font-bold" style="background-color:#0B1F3F">Sección</th>${head}</tr></thead>
+                        <tbody>${body}</tbody>
+                    </table>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-1">✓ cuadro enviado con ${escapeAttr(evUnit)} • "Sin" = envió el cuadro pero todavía sin esta unidad • ✗ no ha enviado el cuadro. Toca una celda para ver el curso y el maestro.</p>`}
+                <details class="mt-3 border border-slate-200 rounded-xl p-2.5" ${courses.length === 0 ? 'open' : ''}>
+                    <summary class="font-bold text-navy-900 cursor-pointer">Lista de cursos que debe tener cada sección</summary>
+                    <p class="text-[11px] text-slate-500 mt-1">Escribe un curso por línea, con el mismo nombre que usan los maestros. Así la tabla marca en rojo los que falten aunque nadie los haya enviado todavía.</p>
+                    <textarea id="evCursosText" rows="7" class="mt-1.5 w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs">${escapeAttr((evConfigCursos.length ? evConfigCursos : courses.map(c => c.name)).join('\n'))}</textarea>
+                    <div class="flex flex-wrap gap-2 mt-1.5">
+                        <button type="button" onclick="evSaveCursos()" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">Guardar lista</button>
+                        ${evConfigCursos.length ? '<button type="button" onclick="evClearCursos()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-navy-900 font-bold">Usar cursos recibidos (borrar lista)</button>' : ''}
+                    </div>
+                </details>`;
+        }
+
+        window.evSaveCursos = async () => {
+            const raw = document.getElementById('evCursosText').value || '';
+            const seen = new Set();
+            const list = raw.split('\n').map(s => s.trim().slice(0, 150)).filter(s => {
+                const k = evCourseKey(s);
+                if (!k || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            }).slice(0, 40);
+            try {
+                await setDoc(doc(db, "evaluacion_config", "general"), { cursos: list, updatedAt: new Date().toISOString(), updatedByUid: currentUser.uid });
+                evConfigCursos = list;
+                showToast(`Lista guardada (${list.length} cursos).`, 'success');
+                renderEvaluationBody();
+            } catch (err) {
+                showToast('No se pudo guardar la lista: ' + (err.code || err.message), 'error');
+            }
+        };
+
+        window.evClearCursos = async () => {
+            if (!confirm('¿Borrar la lista de cursos? La tabla usará los cursos que ya se recibieron.')) return;
+            try {
+                await setDoc(doc(db, "evaluacion_config", "general"), { cursos: [], updatedAt: new Date().toISOString(), updatedByUid: currentUser.uid });
+                evConfigCursos = [];
+                renderEvaluationBody();
+            } catch (err) {
+                showToast('No se pudo borrar: ' + (err.code || err.message), 'error');
+            }
+        };
+
+        window.evShareMissingWhatsApp = () => {
+            const { courses, rows } = evDeliveryMatrix();
+            const lines = [];
+            rows.forEach(r => {
+                const miss = r.cells.map((c, i) => c.state !== 'ok' ? courses[i].name : null).filter(Boolean);
+                if (miss.length) lines.push(`*${evSectionLabel(r.sec.cls)}:* ${miss.join(', ')}`);
+            });
+            if (lines.length === 0) { showToast(`Todos los cuadros de ${evUnit} están entregados.`, 'success'); return; }
+            const msg = `Comisión de Evaluación — INEB Centro Cajolá\nCuadros pendientes de entregar al maestro guía (${evUnit}):\n\n${lines.join('\n')}\n\nPor favor envíen su cuadro desde la aplicación. Gracias.`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+        };
+
+        // ---------- 2. Alumnos en riesgo ----------
+        function evComputeRisk() {
+            const out = [];
+            evFilteredSections().forEach(sec => {
+                (sec.cls.students || []).filter(s => s.active !== false).forEach(st => {
+                    const lost = [];
+                    sec.items.forEach(it => {
+                        const g = evStudentUnitGrade(it, evUnit, st);
+                        if (!g) return;
+                        if (g.total < EV_MIN_PASS) lost.push({ course: (it.courseName || '').trim(), total: g.total, sinNota: !g.hasAnyScore });
+                    });
+                    if (lost.length >= evMinLost) out.push({ sec, st, lost });
+                });
+            });
+            out.sort((a, b) => b.lost.length - a.lost.length || evSectionLabel(a.sec.cls).localeCompare(evSectionLabel(b.sec.cls), 'es', { numeric: true }) || (a.st.name || '').localeCompare(b.st.name || '', 'es'));
+            return out;
+        }
+
+        function evRenderRiesgo() {
+            evRiskView = evComputeRisk();
+            const rows = evRiskView.map((r, i) => `
+                <div class="rounded-xl border ${r.lost.length >= 3 ? 'border-crimson-600/50 bg-red-50/50' : 'border-slate-200 bg-white'} px-3 py-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-navy-900 truncate">${escapeAttr(r.st.name)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeAttr(evSectionLabel(r.sec.cls))} • Clave ${escapeAttr(r.st.id)}</div>
+                        </div>
+                        <span class="shrink-0 px-2 py-0.5 rounded-lg bg-crimson-600 text-white font-extrabold text-[11px]">${r.lost.length} ${r.lost.length === 1 ? 'curso' : 'cursos'}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1 mt-1.5">
+                        ${r.lost.map(l => `<span class="px-1.5 py-0.5 rounded bg-white border border-red-200 text-[11px]"><b class="text-navy-900">${escapeAttr(l.course)}</b> <span class="text-crimson-700 font-extrabold">${l.sinNota ? 'sin nota' : evFormatGrade(l.total)}</span></span>`).join('')}
+                    </div>
+                </div>`).join('');
+            return `
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    ${evUnitSelectHtml('evSetUnit(this.value)')}
+                    ${evSectionSelectHtml()}
+                    <label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Pierde</span>
+                        <select onchange="evSetMinLost(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">
+                            ${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === evMinLost ? 'selected' : ''}>${n} o más</option>`).join('')}
+                        </select></label>
+                    <span class="flex-1"></span>
+                    <button type="button" onclick="evDownloadRiskPdf()" class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</button>
+                    <button type="button" onclick="evDownloadRiskExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
+                </div>
+                <p class="text-[11px] text-slate-500 mb-2">${evRiskView.length} alumno${evRiskView.length === 1 ? '' : 's'} con nota menor de ${EV_MIN_PASS} en ${escapeAttr(evUnit)}, según los cuadros enviados. "Sin nota" = el maestro no le anotó ninguna nota en esa unidad.</p>
+                <div class="space-y-1.5">${rows || '<p class="text-slate-500 py-4 text-center">No hay alumnos en riesgo con este filtro.</p>'}</div>`;
+        }
+
+        // ---------- 3. Estadísticas ----------
+        function evGradeStats(list) {
+            const vals = list.filter(g => g && g.hasAnyScore).map(g => g.total);
+            if (vals.length === 0) return null;
+            const ap = vals.filter(v => v >= EV_MIN_PASS).length;
+            return {
+                n: vals.length,
+                avg: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100,
+                ap, rep: vals.length - ap,
+                pct: Math.round((ap / vals.length) * 1000) / 10,
+                max: Math.max(...vals), min: Math.min(...vals)
+            };
+        }
+
+        function evComputeStats() {
+            const byCourse = new Map();
+            const bySection = [];
+            evFilteredSections().forEach(sec => {
+                const students = (sec.cls.students || []).filter(s => s.active !== false);
+                const secRows = [];
+                const secAll = [];
+                sec.items.forEach(it => {
+                    if (!getSentUnitsOfItem(it).includes(evUnit)) return;
+                    const grades = students.map(st => evStudentUnitGrade(it, evUnit, st));
+                    const s = evGradeStats(grades);
+                    if (!s) return;
+                    secRows.push({ course: (it.courseName || '').trim(), teacher: it.senderName || '', ...s });
+                    grades.forEach(g => secAll.push(g));
+                    const k = evCourseKey(it.courseName);
+                    if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim(), grades: [] });
+                    grades.forEach(g => byCourse.get(k).grades.push(g));
+                });
+                const total = evGradeStats(secAll);
+                if (total) bySection.push({ sec, rows: secRows, total });
+            });
+            const courses = Array.from(byCourse.values()).map(c => ({ course: c.course, ...evGradeStats(c.grades) })).filter(c => c.n)
+                .sort((a, b) => a.avg - b.avg);
+            return { courses, bySection };
+        }
+
+        function evPctBar(pct) {
+            const color = pct >= 80 ? '#059669' : pct >= 60 ? '#D97706' : '#8C1D2F';
+            return `<div class="flex items-center gap-1.5"><div class="flex-1 h-2 rounded bg-slate-200 min-w-[40px]"><div class="h-2 rounded" style="width:${Math.max(0, Math.min(100, pct))}%;background:${color}"></div></div><span class="font-bold w-10 text-right">${pct}%</span></div>`;
+        }
+
+        function evStatsTable(rows, firstLabel, firstKey) {
+            return `<div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="min-w-full text-[11px]">
+                <thead style="background-color:#0B1F3F" class="text-white"><tr>
+                    <th class="px-2 py-1.5 text-left">${firstLabel}</th><th class="px-2 py-1.5">Alumnos</th><th class="px-2 py-1.5">Promedio</th>
+                    <th class="px-2 py-1.5 min-w-[120px]">Aprobados</th><th class="px-2 py-1.5">Reprob.</th><th class="px-2 py-1.5">Máx</th><th class="px-2 py-1.5">Mín</th></tr></thead>
+                <tbody>${rows.map(r => `<tr class="border-b border-slate-100">
+                    <td class="px-2 py-1.5 font-bold text-navy-900 ${firstKey === 'label' ? 'whitespace-nowrap' : ''}">${escapeAttr(r[firstKey])}${r.teacher ? `<div class="font-normal text-[10px] text-slate-500">${escapeAttr(r.teacher)}</div>` : ''}</td>
+                    <td class="px-2 py-1.5 text-center">${r.n}</td>
+                    <td class="px-2 py-1.5 text-center font-extrabold ${r.avg < EV_MIN_PASS ? 'text-crimson-700' : 'text-navy-900'}">${evFormatGrade(r.avg)}</td>
+                    <td class="px-2 py-1.5">${evPctBar(r.pct)}</td>
+                    <td class="px-2 py-1.5 text-center ${r.rep ? 'text-crimson-700 font-bold' : ''}">${r.rep}</td>
+                    <td class="px-2 py-1.5 text-center">${evFormatGrade(r.max)}</td>
+                    <td class="px-2 py-1.5 text-center">${evFormatGrade(r.min)}</td></tr>`).join('')}</tbody></table></div>`;
+        }
+
+        function evRenderStats() {
+            const st = evComputeStats();
+            const secSummary = st.bySection.map(b => ({ label: evSectionLabel(b.sec.cls), ...b.total }));
+            return `
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    ${evUnitSelectHtml('evSetUnit(this.value)')}
+                    ${evSectionSelectHtml()}
+                    <span class="flex-1"></span>
+                    <button type="button" onclick="evDownloadStatsPdf()" class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</button>
+                    <button type="button" onclick="evDownloadStatsExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
+                </div>
+                ${st.courses.length === 0 ? `<p class="text-slate-500 py-4 text-center">No hay notas de ${escapeAttr(evUnit)} en los cuadros recibidos.</p>` : `
+                <h4 class="font-bold text-navy-900 mt-1 mb-1">Por curso (de menor a mayor promedio)</h4>
+                ${evStatsTable(st.courses, 'Curso', 'course')}
+                <h4 class="font-bold text-navy-900 mt-3 mb-1">Por sección</h4>
+                ${evStatsTable(secSummary, 'Sección', 'label')}
+                ${st.bySection.map(b => `<h4 class="font-bold text-navy-900 mt-3 mb-1">${escapeAttr(evSectionLabel(b.sec.cls))}</h4>${evStatsTable(b.rows, 'Curso', 'course')}`).join('')}
+                <p class="text-[10px] text-slate-500 mt-2">Solo cuenta a los alumnos que tienen al menos una nota en la unidad. Aprobado = ${EV_MIN_PASS} o más.</p>`}`;
+        }
+
+        // ---------- 4. Recuperaciones ----------
+        function evRecId(cls, st, course, base) {
+            const clean = (v) => String(v || '').replace(/[^A-Za-z0-9ñÑ]+/g, '_').slice(0, 60);
+            return `${clean(cls.id)}__${clean(st.id)}__${clean(evCourseKey(course))}__${clean(base)}`;
+        }
+
+        function evComputeRecup() {
+            const groups = [];
+            evFilteredSections().forEach(sec => {
+                const students = (sec.cls.students || []).filter(s => s.active !== false);
+                sec.items.forEach(it => {
+                    const course = (it.courseName || '').trim();
+                    if (evRecCourseFilter && evCourseKey(course) !== evRecCourseFilter) return;
+                    const rows = [];
+                    students.forEach(st => {
+                        const g = evRecBase === 'promedio' ? evStudentAverage(it, st) : evStudentUnitGrade(it, evRecBase, st);
+                        if (!g || g.total >= EV_MIN_PASS) return;
+                        const id = evRecId(sec.cls, st, course, evRecBase);
+                        rows.push({ st, nota: g.total, sinNota: !g.hasAnyScore, id, rec: evRecRecords[id] || null });
+                    });
+                    if (rows.length) groups.push({ cls: sec.cls, course, teacher: it.senderName || '', rows });
+                });
+            });
+            return groups;
+        }
+
+        function evRenderRecup() {
+            evRecView = evComputeRecup();
+            const courses = evExpectedCourses();
+            const baseLabel = evRecBase === 'promedio' ? 'promedio de las unidades enviadas' : evRecBase;
+            const pendingCount = evRecView.reduce((n, g) => n + g.rows.filter(r => !r.rec).length, 0);
+            const groupsHtml = evRecView.map((g, gi) => `
+                <div class="border border-slate-200 rounded-xl overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2" style="background-color:#0B1F3F">
+                        <div class="text-white min-w-0"><div class="font-bold truncate">${escapeAttr(g.course)} — ${escapeAttr(evSectionLabel(g.cls))}</div>
+                        <div class="text-[10px] text-slate-300 truncate">${escapeAttr(g.teacher)} • ${g.rows.length} alumno${g.rows.length === 1 ? '' : 's'}</div></div>
+                        <button type="button" onclick="evDownloadRecupActa(${gi})" class="px-2.5 py-1 rounded-lg bg-white text-navy-900 font-bold text-[11px]">Acta PDF</button>
+                    </div>
+                    <div class="divide-y divide-slate-100">
+                        ${g.rows.map((r, ri) => {
+                            const rec = r.rec || {};
+                            const res = rec.resultado || '';
+                            return `<div class="px-3 py-2 flex flex-wrap items-center gap-2 ${r.rec ? 'bg-emerald-50/40' : ''}">
+                                <div class="min-w-0 flex-1 basis-40"><div class="font-bold text-navy-900 truncate">${escapeAttr(r.st.name)}</div>
+                                    <div class="text-[10px] text-slate-500">Clave ${escapeAttr(r.st.id)} • Nota: <b class="text-crimson-700">${r.sinNota ? 'sin nota' : evFormatGrade(r.nota)}</b></div></div>
+                                <input id="evRecNota_${gi}_${ri}" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="${rec.notaRecuperacion ?? ''}" oninput="evAutoResult(${gi}, ${ri})" placeholder="Nota rec." class="w-20 px-2 py-1.5 rounded-lg border border-slate-300">
+                                <select id="evRecRes_${gi}_${ri}" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white">
+                                    ${['', 'Aprobó', 'No aprobó', 'No se presentó'].map(o => `<option value="${o}" ${o === res ? 'selected' : ''}>${o || 'Resultado...'}</option>`).join('')}
+                                </select>
+                                <button type="button" onclick="evSaveRecup(${gi}, ${ri})" class="px-2.5 py-1.5 rounded-lg ${r.rec ? 'bg-emerald-700' : 'bg-navy-900'} text-white font-bold">${r.rec ? 'Guardado ✓' : 'Guardar'}</button>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>`).join('');
+            return `
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Según</span>
+                        <select onchange="evSetRecBase(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">
+                            <option value="promedio" ${evRecBase === 'promedio' ? 'selected' : ''}>Promedio de unidades</option>
+                            ${UNIT_KEYS.map(u => `<option value="${u}" ${u === evRecBase ? 'selected' : ''}>${u}</option>`).join('')}
+                        </select></label>
+                    ${evSectionSelectHtml()}
+                    <label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Curso</span>
+                        <select onchange="evSetRecCourse(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900 max-w-[160px]">
+                            <option value="">Todos</option>
+                            ${courses.map(c => `<option value="${escapeAttr(c.key)}" ${c.key === evRecCourseFilter ? 'selected' : ''}>${escapeAttr(c.name)}</option>`).join('')}
+                        </select></label>
+                    <span class="flex-1"></span>
+                    <button type="button" onclick="evDownloadRecupExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
+                </div>
+                <p class="text-[11px] text-slate-500 mb-2">Alumnos con nota menor de ${EV_MIN_PASS} según el ${escapeAttr(baseLabel)}. ${pendingCount} sin resultado registrado. Al escribir la nota de recuperación, el resultado se llena solo (lo puedes cambiar).</p>
+                <div class="space-y-2.5">${groupsHtml || '<p class="text-slate-500 py-4 text-center">No hay alumnos para recuperación con este filtro.</p>'}</div>`;
+        }
+
+        window.evAutoResult = (gi, ri) => {
+            const v = document.getElementById(`evRecNota_${gi}_${ri}`).value;
+            const sel = document.getElementById(`evRecRes_${gi}_${ri}`);
+            if (v === '') return;
+            sel.value = Number(v) >= EV_MIN_PASS ? 'Aprobó' : 'No aprobó';
+        };
+
+        window.evSaveRecup = async (gi, ri) => {
+            const g = evRecView[gi];
+            const r = g && g.rows[ri];
+            if (!r) return;
+            const notaRaw = document.getElementById(`evRecNota_${gi}_${ri}`).value;
+            const resultado = document.getElementById(`evRecRes_${gi}_${ri}`).value;
+            const nota = notaRaw === '' ? null : Number(notaRaw);
+            if (nota !== null && (!Number.isFinite(nota) || nota < 0 || nota > 100)) { showToast('La nota debe estar entre 0 y 100.', 'error'); return; }
+            if (nota === null && !resultado) { showToast('Escribe la nota o elige el resultado.', 'error'); return; }
+            const payload = {
+                classId: String(g.cls.id || ''), grade: String(g.cls.grade || ''), section: String(g.cls.section || ''),
+                studentId: String(r.st.id || ''), studentName: String(r.st.name || '').slice(0, 150),
+                courseName: g.course.slice(0, 150), teacherName: String(g.teacher || '').slice(0, 150),
+                base: evRecBase, notaOriginal: r.sinNota ? null : r.nota, notaRecuperacion: nota,
+                resultado: resultado || (nota !== null ? (nota >= EV_MIN_PASS ? 'Aprobó' : 'No aprobó') : ''),
+                fecha: (r.rec && r.rec.fecha) || emTodayKey(),
+                updatedAt: new Date().toISOString(), updatedByUid: currentUser.uid
+            };
+            try {
+                await setDoc(doc(db, "recuperaciones", r.id), payload);
+                evRecRecords[r.id] = { ...payload, id: r.id };
+                showToast(`Recuperación de ${r.st.name} guardada.`, 'success');
+                renderEvaluationBody();
+            } catch (err) {
+                showToast('No se pudo guardar: ' + (err.code || err.message), 'error');
+            }
+        };
+
+        // ---------- Exportaciones ----------
+        async function evDownloadExcel(fileName, sheets) {
+            if (typeof ExcelJS === 'undefined') { showToast('No se pudo cargar el generador de Excel. Revisa tu conexión.', 'error'); return; }
+            const wb = new ExcelJS.Workbook();
+            sheets.forEach(sh => {
+                const ws = wb.addWorksheet(sh.name.slice(0, 31));
+                ws.addRow([sh.title]).font = { bold: true, size: 13, color: { argb: 'FF0B1F3F' } };
+                ws.addRow([]);
+                const hr = ws.addRow(sh.columns.map(c => c.label));
+                hr.eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; });
+                sh.rows.forEach(row => {
+                    const rr = ws.addRow(row);
+                    rr.eachCell(c => { c.border = { bottom: { style: 'thin', color: { argb: 'FFDDE2EC' } } }; });
+                });
+                sh.columns.forEach((c, i) => { ws.getColumn(i + 1).width = c.width || 14; });
+            });
+            const buf = await wb.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        }
+
+        // Tabla simple en PDF con encabezado del instituto, saltos de página y firmas opcionales
+        function evDrawTablePdf(JsPDF, headerDataUrl, { title, subtitle, columns, rows, orientation = 'portrait', signatures = null, rowFill = null }) {
+            const pdf = new JsPDF({ orientation, unit: 'pt', format: 'letter' });
+            const PW = orientation === 'landscape' ? 792 : 612;
+            const PH = orientation === 'landscape' ? 612 : 792;
+            const M = 32, W = PW - M * 2;
+            const NAVY = [11, 31, 63];
+            const totalW = columns.reduce((a, c) => a + c.w, 0);
+            const cols = columns.map(c => ({ ...c, w: c.w * W / totalW }));
+            let y = M;
+            const header = (first) => {
+                y = M;
+                if (first && headerDataUrl) {
+                    const hW = Math.min(W, 540), hH = hW * 142 / 1169;
+                    pdf.addImage(headerDataUrl, 'PNG', M + (W - hW) / 2, y, hW, hH, 'hdr');
+                    y += hH + 10;
+                }
+                if (first) {
+                    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13); pdf.setTextColor(...NAVY);
+                    pdf.text(title, PW / 2, y + 4, { align: 'center' }); y += 16;
+                    if (subtitle) { pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(90, 98, 112); pdf.text(subtitle, PW / 2, y, { align: 'center' }); y += 12; }
+                    y += 4;
+                }
+                pdf.setFillColor(...NAVY); pdf.rect(M, y, W, 18, 'F');
+                pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); pdf.setTextColor(255, 255, 255);
+                let x = M;
+                cols.forEach(c => { pdf.text(c.label, c.align === 'left' ? x + 3 : x + c.w / 2, y + 12, { align: c.align === 'left' ? 'left' : 'center', maxWidth: c.w - 4 }); x += c.w; });
+                y += 18;
+            };
+            header(true);
+            rows.forEach((row, ri) => {
+                pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5);
+                const lines = row.map((v, ci) => pdf.splitTextToSize(String(v ?? ''), cols[ci].w - 6));
+                const h = Math.max(...lines.map(l => l.length)) * 10 + 6;
+                if (y + h > PH - M - 14) { pdf.addPage(); header(false); }
+                const fill = rowFill ? rowFill(ri) : (ri % 2 ? [246, 248, 251] : null);
+                if (fill) { pdf.setFillColor(...fill); pdf.rect(M, y, W, h, 'F'); }
+                pdf.setTextColor(20, 20, 20);
+                let x = M;
+                lines.forEach((l, ci) => { const c = cols[ci]; pdf.text(l, c.align === 'left' ? x + 3 : x + c.w / 2, y + 10, { align: c.align === 'left' ? 'left' : 'center' }); x += c.w; });
+                pdf.setDrawColor(221, 226, 236); pdf.line(M, y + h, M + W, y + h);
+                y += h;
+            });
+            if (rows.length === 0) { pdf.setFontSize(9); pdf.setTextColor(90, 98, 112); pdf.text('Sin datos para este filtro.', M + 3, y + 14); y += 20; }
+            if (signatures) {
+                if (y + 80 > PH - M) { pdf.addPage(); y = M; }
+                y += 60;
+                const sw = (W - 20 * (signatures.length - 1)) / signatures.length;
+                signatures.forEach((t, k) => {
+                    const x = M + k * (sw + 20);
+                    pdf.setDrawColor(...NAVY); pdf.line(x, y, x + sw, y);
+                    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(...NAVY);
+                    pdf.text(t, x + sw / 2, y + 12, { align: 'center', maxWidth: sw });
+                });
+            }
+            const pages = pdf.getNumberOfPages();
+            const stamp = new Date().toLocaleDateString('es-GT');
+            for (let p = 1; p <= pages; p++) {
+                pdf.setPage(p); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(140, 29, 47);
+                pdf.text(`Comisión de Evaluación — INEB Centro Cajolá • ${stamp} • Página ${p} de ${pages}`, PW - M, PH - 14, { align: 'right' });
+            }
+            return pdf;
+        }
+
+        async function evMakePdf(opts, fileName) {
+            let JsPDF;
+            try { JsPDF = await loadJsPdf(); } catch (err) { showToast('No se pudo preparar el PDF. Revisa tu conexión.', 'error'); return; }
+            const hdr = await loadImageAsDataUrl('encabezado1.png');
+            evDrawTablePdf(JsPDF, hdr, opts).save(fileName);
+        }
+
+        function evFileSafe(v) {
+            return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        }
+
+        function evSecFileTag() {
+            const s = evSectionFilter && evData ? evData.sections.find(x => x.cls.id === evSectionFilter) : null;
+            return s ? '_' + evFileSafe(evSectionLabel(s.cls)) : '';
+        }
+
+        window.evDownloadDeliveryPdf = () => {
+            const { courses, rows } = evDeliveryMatrix();
+            const out = [];
+            rows.forEach(r => courses.forEach((c, i) => {
+                const cell = r.cells[i];
+                out.push([evSectionLabel(r.sec.cls), c.name, cell.item ? (cell.item.senderName || '') : '—',
+                    cell.state === 'ok' ? 'Entregado' : cell.state === 'sinUnidad' ? `Enviado sin ${evUnit}` : 'Pendiente']);
+            }));
+            evMakePdf({
+                title: `CONTROL DE ENTREGA DE CUADROS — ${evUnit.toUpperCase()}`,
+                subtitle: `${out.filter(r => r[3] === 'Entregado').length} entregados • ${out.filter(r => r[3] !== 'Entregado').length} pendientes`,
+                columns: [{ label: 'Sección', w: 22, align: 'left' }, { label: 'Curso', w: 34, align: 'left' }, { label: 'Maestro', w: 28, align: 'left' }, { label: 'Estado', w: 18 }],
+                rows: out,
+                rowFill: (i) => out[i][3] === 'Entregado' ? [236, 253, 245] : out[i][3] === 'Pendiente' ? [254, 242, 242] : [255, 251, 235]
+            }, `Entrega_cuadros_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
+        };
+
+        function evRiskRows() {
+            return evRiskView.map(r => [evSectionLabel(r.sec.cls), r.st.id, r.st.name, r.lost.length,
+                r.lost.map(l => `${l.course} (${l.sinNota ? 'sin nota' : evFormatGrade(l.total)})`).join(', ')]);
+        }
+
+        window.evDownloadRiskPdf = () => {
+            evMakePdf({
+                title: `ALUMNOS EN RIESGO — ${evUnit.toUpperCase()}`,
+                subtitle: `Nota menor de ${EV_MIN_PASS} en ${evMinLost} o más cursos • ${evRiskView.length} alumnos`,
+                orientation: 'landscape',
+                columns: [{ label: 'Sección', w: 14, align: 'left' }, { label: 'Clave', w: 6 }, { label: 'Alumno', w: 26, align: 'left' }, { label: 'Cursos', w: 7 }, { label: 'Cursos perdidos (nota)', w: 47, align: 'left' }],
+                rows: evRiskRows(),
+                signatures: ['Comisión de Evaluación', 'Director(a)']
+            }, `Alumnos_en_riesgo_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
+        };
+
+        window.evDownloadRiskExcel = () => evDownloadExcel(`Alumnos_en_riesgo_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`, [{
+            name: 'En riesgo', title: `Alumnos en riesgo — ${evUnit} (nota menor de ${EV_MIN_PASS})`,
+            columns: [{ label: 'Sección', width: 18 }, { label: 'Clave', width: 8 }, { label: 'Alumno', width: 36 }, { label: 'Cursos perdidos', width: 10 }, { label: 'Detalle', width: 80 }],
+            rows: evRiskRows()
+        }]);
+
+        function evStatsRowsFlat() {
+            const st = evComputeStats();
+            const fmt = (r, label, extra = '') => [label, extra, r.n, evFormatGrade(r.avg), r.ap, r.rep, `${r.pct}%`, evFormatGrade(r.max), evFormatGrade(r.min)];
+            return {
+                courses: st.courses.map(r => fmt(r, r.course)),
+                sections: st.bySection.map(b => fmt(b.total, evSectionLabel(b.sec.cls))),
+                detail: st.bySection.flatMap(b => b.rows.map(r => fmt(r, `${evSectionLabel(b.sec.cls)} — ${r.course}`, r.teacher)))
+            };
+        }
+
+        const EV_STATS_COLS_PDF = [{ label: 'Curso / Sección', w: 30, align: 'left' }, { label: 'Maestro', w: 20, align: 'left' }, { label: 'Alumnos', w: 7 }, { label: 'Promedio', w: 8 }, { label: 'Aprob.', w: 7 }, { label: 'Reprob.', w: 7 }, { label: '% Aprob.', w: 8 }, { label: 'Máx', w: 6 }, { label: 'Mín', w: 6 }];
+
+        window.evDownloadStatsPdf = () => {
+            const s = evStatsRowsFlat();
+            const rows = [['POR CURSO', '', '', '', '', '', '', '', ''], ...s.courses, ['POR SECCIÓN', '', '', '', '', '', '', '', ''], ...s.sections, ['DETALLE POR SECCIÓN Y CURSO', '', '', '', '', '', '', '', ''], ...s.detail];
+            const headIdx = new Set([0, s.courses.length + 1, s.courses.length + s.sections.length + 2]);
+            evMakePdf({
+                title: `ESTADÍSTICAS DE RENDIMIENTO — ${evUnit.toUpperCase()}`,
+                subtitle: `Aprobado = ${EV_MIN_PASS} o más • solo alumnos con notas en la unidad`,
+                orientation: 'landscape', columns: EV_STATS_COLS_PDF, rows,
+                rowFill: (i) => headIdx.has(i) ? [226, 232, 240] : (i % 2 ? [246, 248, 251] : null)
+            }, `Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
+        };
+
+        window.evDownloadStatsExcel = () => {
+            const s = evStatsRowsFlat();
+            const columns = [{ label: 'Curso / Sección', width: 40 }, { label: 'Maestro', width: 28 }, { label: 'Alumnos', width: 9 }, { label: 'Promedio', width: 10 }, { label: 'Aprobados', width: 10 }, { label: 'Reprobados', width: 11 }, { label: '% Aprobados', width: 12 }, { label: 'Máx', width: 8 }, { label: 'Mín', width: 8 }];
+            evDownloadExcel(`Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`, [
+                { name: 'Por curso', title: `Por curso — ${evUnit}`, columns, rows: s.courses },
+                { name: 'Por sección', title: `Por sección — ${evUnit}`, columns, rows: s.sections },
+                { name: 'Detalle', title: `Por sección y curso — ${evUnit}`, columns, rows: s.detail }
+            ]);
+        };
+
+        function evRecupRow(r) {
+            const rec = r.rec || {};
+            return [r.st.id, r.st.name, r.sinNota ? 'sin nota' : evFormatGrade(r.nota), rec.notaRecuperacion ?? '', rec.resultado || '', rec.fecha ? emShortDate(rec.fecha) : ''];
+        }
+
+        window.evDownloadRecupActa = (gi) => {
+            const g = evRecView[gi];
+            if (!g) return;
+            const baseLabel = evRecBase === 'promedio' ? 'Promedio de unidades' : evRecBase;
+            evMakePdf({
+                title: 'ACTA DE RECUPERACIÓN',
+                subtitle: `${g.course} • ${evSectionLabel(g.cls)} • Maestro(a): ${g.teacher || '—'} • Base: ${baseLabel}`,
+                columns: [{ label: 'Clave', w: 8 }, { label: 'Alumno', w: 38, align: 'left' }, { label: 'Nota original', w: 13 }, { label: 'Nota recuperación', w: 15 }, { label: 'Resultado', w: 15 }, { label: 'Fecha', w: 11 }],
+                rows: g.rows.map(evRecupRow),
+                signatures: ['Docente del curso', 'Comisión de Evaluación', 'Director(a)']
+            }, `Acta_recuperacion_${evFileSafe(g.course)}_${evFileSafe(evSectionLabel(g.cls))}.pdf`);
+        };
+
+        window.evDownloadRecupExcel = () => {
+            const rows = evRecView.flatMap(g => g.rows.map(r => [evSectionLabel(g.cls), g.course, g.teacher, ...evRecupRow(r)]));
+            evDownloadExcel(`Recuperaciones${evSecFileTag()}.xlsx`, [{
+                name: 'Recuperaciones', title: `Recuperaciones — base: ${evRecBase === 'promedio' ? 'promedio de unidades' : evRecBase}`,
+                columns: [{ label: 'Sección', width: 18 }, { label: 'Curso', width: 28 }, { label: 'Maestro', width: 26 }, { label: 'Clave', width: 8 }, { label: 'Alumno', width: 34 }, { label: 'Nota original', width: 12 }, { label: 'Nota recuperación', width: 14 }, { label: 'Resultado', width: 14 }, { label: 'Fecha', width: 12 }],
+                rows
+            }]);
+        };
+
+        window.setTeacherEvaluacion = async (uid, value) => {
+            if (!isAdminUser() || uid === ADMIN_UID) return;
+            const row = teacherAccessRows.find(r => r.uid === uid);
+            const label = row ? (row.name || row.email) : uid;
+            if (value && !confirm(`¿Agregar a "${label}" a la Comisión de Evaluación? Podrá ver los cuadros de notas de todas las secciones.`)) return;
+            try {
+                await updateDoc(doc(db, "docentes", uid), { comisionEvaluacion: Boolean(value) });
+                if (row) row.comisionEvaluacion = Boolean(value);
+                renderTeacherAccessList();
+                showToast(value ? `${label} ahora es parte de la Comisión de Evaluación.` : `${label} ya no es parte de la Comisión de Evaluación.`, 'success');
+            } catch (err) {
+                showToast('No se pudo cambiar: ' + (err.code || err.message), 'error');
+            }
+        };
+
         window.closeGuardianInfoModal = () => {
             document.getElementById('guardianInfoModal').classList.add('hidden');
         };
@@ -6025,6 +6814,12 @@
         window.logoutTeacher = async () => {
             cloudDataLoaded = false;
             currentTeacherIsComision = false;
+            currentTeacherIsEvaluacion = false;
+            evData = null;
+            evRecRecords = {};
+            evConfigCursos = [];
+            document.getElementById('btnEvaluationModule')?.classList.add('hidden');
+            document.getElementById('evaluationModal')?.classList.add('hidden');
             incidentsCache = [];
             incidentsLoaded = false;
             incidentFormStudent = null;
@@ -6105,7 +6900,7 @@
             const rows = [];
             snap.forEach((d) => {
                 const v = d.data() || {};
-                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true });
+                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true, comisionEvaluacion: v.comisionEvaluacion === true });
             });
             const rank = (r) => (r.aprobado === false ? 0 : 1);
             rows.sort((a, b) => rank(a) - rank(b) || (a.name || a.email).localeCompare(b.name || b.email));
@@ -6144,8 +6939,11 @@
                     ? `<button type="button" onclick="setTeacherApproval('${jsUid}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Aprobar</button>`
                     : `<button type="button" onclick="setTeacherApproval('${jsUid}', false)" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold">Quitar acceso</button>`;
                 const comisionBtn = (isAdmin || pending) ? '' : (r.comisionEmergencia
-                    ? `<button type="button" onclick="setTeacherComision('${jsUid}', false)" class="px-2 py-1 rounded-lg bg-crimson-600 text-white text-[10px] font-bold" title="Quitar de la Comisión de Emergencia">Comisión ✓</button>`
-                    : `<button type="button" onclick="setTeacherComision('${jsUid}', true)" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 text-[10px] font-bold" title="Agregar a la Comisión de Emergencia">Comisión</button>`);
+                    ? `<button type="button" onclick="setTeacherComision('${jsUid}', false)" class="px-2 py-1 rounded-lg bg-crimson-600 text-white text-[10px] font-bold" title="Quitar de la Comisión de Emergencia">Emergencia ✓</button>`
+                    : `<button type="button" onclick="setTeacherComision('${jsUid}', true)" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 text-[10px] font-bold" title="Agregar a la Comisión de Emergencia">Emergencia</button>`)
+                    + (r.comisionEvaluacion
+                    ? `<button type="button" onclick="setTeacherEvaluacion('${jsUid}', false)" class="px-2 py-1 rounded-lg bg-navy-900 text-white text-[10px] font-bold" title="Quitar de la Comisión de Evaluación">Evaluación ✓</button>`
+                    : `<button type="button" onclick="setTeacherEvaluacion('${jsUid}', true)" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 text-[10px] font-bold" title="Agregar a la Comisión de Evaluación">Evaluación</button>`);
                 return `
                 <div class="flex items-center justify-between gap-2 border ${pending && !isAdmin ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-white'} rounded-lg px-3 py-2">
                     <div class="min-w-0">
@@ -6583,6 +7381,7 @@
             const receivedMap = {};
             const debugErrors = [];
             const uid = currentUser.uid;
+            updateEvaluationButtonVisibility();
             let teacherSnap = null;
             try {
                 teacherSnap = await getDoc(doc(db, "docentes", uid));
@@ -6593,9 +7392,12 @@
             }
             let resolvedName = currentUser.displayName || currentUser.email;
             let tData = null;
+            currentTeacherIsEvaluacion = false;
             if (teacherSnap.exists()) {
                 tData = teacherSnap.data() || {};
                 currentTeacherIsComision = tData.comisionEmergencia === true;
+                currentTeacherIsEvaluacion = tData.comisionEvaluacion === true;
+                updateEvaluationButtonVisibility();
                 if (tData.name) resolvedName = tData.name;
                 if (!tData.name || !tData.email) {
                     setDoc(doc(db, "docentes", uid), {
