@@ -273,10 +273,6 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Instalar App</span>
                     </button>
-                    <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="flex items-center gap-1 bg-crimson-600 hover:bg-crimson-700 text-white text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-xl shadow transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
-                        <i data-lucide="siren" class="w-4 h-4"></i>
-                        <span class="hidden sm:inline">Emergencia</span>
-                    </button>
                     <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold bg-navy-800 text-amber-300 border border-amber-400/40">
                         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
                         <span id="aiStatusText">IA...</span>
@@ -297,9 +293,14 @@
                             <span>Guía</span>
                         </button>
                     </div>
-                    <button onclick="openNewClassModal()" class="text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all shrink-0 w-full sm:w-auto">
-                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Nuevo Grado / Sección (Guía)
-                    </button>
+                    <div class="flex items-stretch gap-2 w-full sm:w-auto shrink-0">
+                        <button onclick="openNewClassModal()" class="flex-1 sm:flex-none text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Nuevo Grado / Sección (Guía)
+                        </button>
+                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="shrink-0 text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 border border-red-300/60 shadow transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
+                            <i data-lucide="siren" class="w-3.5 h-3.5"></i> Emergencia
+                        </button>
+                    </div>
                 </div>
                 <div id="guideInfoBox" class="hidden max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto mt-2 bg-navy-900 border border-navy-700 rounded-xl px-3 py-2 text-xs text-slate-200 flex items-center justify-between gap-2">
                     <span class="truncate">Maestro Guía: <strong id="classGuideInfo" class="text-white"></strong></span>
