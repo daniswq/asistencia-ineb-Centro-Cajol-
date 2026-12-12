@@ -119,6 +119,8 @@
         .video-wrapper canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
         body .video-wrapper.border-navy-900 { border: 1px solid var(--navy); box-shadow: var(--shadow); }
         body #lastDetectedBanner { border-left-color: var(--brass); backdrop-filter: blur(6px); }
+        .em-tab { background: #F1F5F9; color: #0B1F3F; }
+        .em-tab.is-active { background: #8C1D2F; color: #fff; }
         body #registeredStudentsList > div { transition: border-color .15s, box-shadow .15s; }
         body #registeredStudentsList > div:hover { border-color: #C3CBDA; box-shadow: 0 2px 10px -6px rgba(11,31,63,.3); }
         body #registeredStudentsList img { border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
@@ -270,6 +272,10 @@
                     <button id="btnInstallApp" type="button" onclick="triggerPwaInstall()" class="hidden items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-xl shadow transition-all" title="Instalar aplicación en el dispositivo">
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Instalar App</span>
+                    </button>
+                    <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="flex items-center gap-1 bg-crimson-600 hover:bg-crimson-700 text-white text-[10px] sm:text-xs font-bold px-2.5 py-1.5 rounded-xl shadow transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
+                        <i data-lucide="siren" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Emergencia</span>
                     </button>
                     <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold bg-navy-800 text-amber-300 border border-amber-400/40">
                         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
@@ -642,6 +648,108 @@
                     <h4 class="font-bold text-navy-900 text-sm">Secciones y maestro guía</h4>
                     <p class="text-[11px] text-slate-500">Cada sección pertenece a la cuenta que la creó. Si un maestro cambió de correo o creó otra cuenta, asígnale aquí su sección.</p>
                     <div id="sectionGuidesList" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Comisión de Emergencia ===== -->
+    <div id="emergencyModal" onclick="if(event.target === this) closeEmergencyModule()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border-t-4 border-crimson-600 max-h-[94vh] flex flex-col">
+            <div class="flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="siren" class="w-5 h-5 text-crimson-600 shrink-0"></i>
+                    <div class="min-w-0">
+                        <h3 class="font-bold text-navy-900 text-base leading-tight">Comisión de Emergencia</h3>
+                        <p class="text-[11px] text-slate-500 truncate">Ficha rápida, reporte de incidentes y actas.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeEmergencyModule()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-3 gap-1 px-3 pt-2">
+                <button type="button" id="emTabFicha" onclick="setEmergencyTab('ficha')" class="em-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Ficha rápida</button>
+                <button type="button" id="emTabForm" onclick="setEmergencyTab('form')" class="em-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Nuevo incidente</button>
+                <button type="button" id="emTabRegistro" onclick="setEmergencyTab('registro')" class="em-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Registro</button>
+            </div>
+            <div class="overflow-y-auto px-4 py-3 min-h-0 flex-1">
+                <!-- Ficha rápida -->
+                <div id="emPaneFicha" class="space-y-2.5">
+                    <a href="tel:46113714" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-sm shadow">
+                        <i data-lucide="phone-call" class="w-4 h-4"></i> Llamar a emergencias del instituto (46113714)
+                    </a>
+                    <input type="search" id="emFichaSearch" oninput="renderEmergencySearch('ficha')" placeholder="Buscar alumno por nombre, clave o código..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson-600" autocomplete="off">
+                    <p id="emLoadingHint" class="hidden text-[11px] text-slate-500">Cargando alumnos de todas las secciones...</p>
+                    <div id="emFichaResults" class="space-y-1"></div>
+                    <div id="emFichaCard"></div>
+                </div>
+                <!-- Nuevo incidente -->
+                <form id="emPaneForm" onsubmit="saveIncident(event)" class="hidden space-y-2.5 text-xs">
+                    <div id="incStudentPicker" class="space-y-1.5">
+                        <label class="block font-bold text-navy-900">Alumno *</label>
+                        <input type="search" id="emFormSearch" oninput="renderEmergencySearch('form')" placeholder="Buscar alumno por nombre, clave o código..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" autocomplete="off">
+                        <div id="emFormResults" class="space-y-1"></div>
+                    </div>
+                    <div id="incStudentSelected" class="hidden"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Fecha *</label><input type="date" id="incFecha" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></div>
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Hora *</label><input type="time" id="incHora" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></div>
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Tipo de incidente *</label>
+                            <select id="incTipo" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                <option value="Golpe o lesión">Golpe o lesión</option>
+                                <option value="Caída">Caída</option>
+                                <option value="Herida o corte">Herida o corte</option>
+                                <option value="Malestar general">Malestar general (dolor, fiebre, náusea)</option>
+                                <option value="Crisis por enfermedad conocida">Crisis por enfermedad conocida</option>
+                                <option value="Desmayo">Desmayo</option>
+                                <option value="Reacción alérgica">Reacción alérgica</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Lugar</label><input type="text" id="incLugar" maxlength="150" placeholder="Ej. Cancha, aula, patio" class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></div>
+                    </div>
+                    <div><label class="block font-bold text-navy-900 mb-0.5">¿Qué pasó? *</label><textarea id="incDescripcion" required maxlength="4000" rows="3" placeholder="Describe lo ocurrido" class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></textarea></div>
+                    <div><label class="block font-bold text-navy-900 mb-0.5">Atención brindada</label><textarea id="incAtencion" maxlength="3000" rows="2" placeholder="Ej. Se limpió la herida y se colocó vendaje" class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></textarea></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Atendido por</label><input type="text" id="incAtendidoPor" maxlength="150" class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></div>
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Testigos</label><input type="text" id="incTestigos" maxlength="300" placeholder="Nombres" class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                        <div class="font-bold text-navy-900">Aviso al encargado</div>
+                        <div id="incContactButtons" class="flex flex-wrap gap-1.5"></div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div><label class="block font-semibold text-slate-700 mb-0.5">¿Se avisó?</label>
+                                <select id="incAvisado" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"><option value="no">No</option><option value="si">Sí</option></select></div>
+                            <div><label class="block font-semibold text-slate-700 mb-0.5">Hora del aviso</label><input type="time" id="incAvisoHora" class="w-full px-2 py-1.5 rounded-lg border border-slate-300"></div>
+                            <div><label class="block font-semibold text-slate-700 mb-0.5">Medio</label>
+                                <select id="incAvisoMedio" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white"><option value="">—</option><option>Llamada</option><option>WhatsApp</option><option>En persona</option><option>Otro</option></select></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block font-bold text-navy-900 mb-0.5">Desenlace</label>
+                            <select id="incDesenlace" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
+                                <option>Regresó a clase</option>
+                                <option>Se retiró a casa con su encargado</option>
+                                <option>Trasladado a centro de salud</option>
+                                <option>Otro</option>
+                            </select></div>
+                        <div class="flex items-end"><label class="flex items-center gap-2 font-bold text-navy-900 py-2"><input type="checkbox" id="incSeguimiento" class="w-4 h-4"> Necesita seguimiento</label></div>
+                    </div>
+                    <div><label class="block font-bold text-navy-900 mb-0.5">Nota de seguimiento</label><textarea id="incNotaSeguimiento" maxlength="2000" rows="2" class="w-full px-2.5 py-2 rounded-lg border border-slate-300"></textarea></div>
+                    <div class="flex gap-2 pt-1">
+                        <button type="button" onclick="resetIncidentForm()" class="px-3 py-2.5 rounded-xl border border-slate-300 text-navy-900 font-bold">Limpiar</button>
+                        <button type="submit" id="btnSaveIncident" class="flex-1 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-sm shadow">Guardar incidente</button>
+                    </div>
+                </form>
+                <!-- Registro -->
+                <div id="emPaneRegistro" class="hidden space-y-2 text-xs">
+                    <div class="flex gap-2">
+                        <input type="search" id="emRegFilter" oninput="renderIncidentList()" placeholder="Filtrar por alumno, tipo, grado o fecha..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm" autocomplete="off">
+                        <button type="button" onclick="loadIncidents(true)" class="px-3 py-2 rounded-xl border border-slate-300 text-navy-900 font-bold" title="Actualizar"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+                    </div>
+                    <p id="emRegInfo" class="text-[11px] text-slate-500"></p>
+                    <div id="emRegList" class="space-y-1.5"></div>
                 </div>
             </div>
         </div>
@@ -4971,6 +5079,514 @@
             lucide.createIcons();
         };
 
+        // ===================== Comisión de Emergencia =====================
+        const EMERGENCY_PHONE = '46113714';
+        let currentTeacherIsComision = false;
+        let emergencyTab = 'ficha';
+        const emergencySearchResults = { ficha: [], form: [] };
+        let emergencyFichaPick = null;
+        let incidentFormStudent = null;
+        let incidentEditingId = null;
+        let incidentsCache = [];
+        let incidentsLoaded = false;
+        let incidentsView = [];
+        let emergencyStudentsLoading = null;
+
+        function isEmergencyCommission() {
+            return isAdminUser() || currentTeacherIsComision;
+        }
+
+        function emTodayKey() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function emNowTime() {
+            const d = new Date();
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function emFormatDate(key) {
+            const m = String(key || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!m) return key || '';
+            const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+            return `${Number(m[3])} de ${meses[Number(m[2]) - 1]} de ${m[1]}`;
+        }
+
+        function emShortDate(key) {
+            const m = String(key || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : (key || '');
+        }
+
+        function emTeacherName() {
+            return (document.getElementById('currentTeacherName')?.textContent || currentUser?.displayName || currentUser?.email || '').trim();
+        }
+
+        function allStudentsForEmergency() {
+            const out = [];
+            catalogClasses.forEach(cls => (cls.students || []).forEach(s => {
+                if (s && s.active !== false) out.push({ cls, s });
+            }));
+            return out;
+        }
+
+        function ensureAllStudentsForEmergency() {
+            const pending = catalogClasses.filter(c => c._studentsLoaded === false);
+            if (pending.length === 0) return Promise.resolve();
+            if (emergencyStudentsLoading) return emergencyStudentsLoading;
+            const hint = document.getElementById('emLoadingHint');
+            if (hint) hint.classList.remove('hidden');
+            emergencyStudentsLoading = Promise.all(pending.map(c => ensureClassStudentsLoaded(c).catch(() => false)))
+                .then(() => {
+                    if (hint) hint.classList.add('hidden');
+                    emergencyStudentsLoading = null;
+                    renderEmergencySearch('ficha');
+                    renderEmergencySearch('form');
+                });
+            return emergencyStudentsLoading;
+        }
+
+        window.openEmergencyModule = () => {
+            if (!currentUser) return;
+            document.getElementById('emergencyModal').classList.remove('hidden');
+            document.getElementById('emTabRegistro').textContent = isEmergencyCommission() ? 'Registro' : 'Mis reportes';
+            if (!incidentFormStudent && !incidentEditingId) resetIncidentForm();
+            setEmergencyTab(emergencyTab || 'ficha');
+            ensureAllStudentsForEmergency();
+            lucide.createIcons();
+        };
+
+        window.closeEmergencyModule = () => {
+            document.getElementById('emergencyModal').classList.add('hidden');
+        };
+
+        window.setEmergencyTab = (tab) => {
+            emergencyTab = tab;
+            const panes = { ficha: 'emPaneFicha', form: 'emPaneForm', registro: 'emPaneRegistro' };
+            const tabs = { ficha: 'emTabFicha', form: 'emTabForm', registro: 'emTabRegistro' };
+            Object.keys(panes).forEach(k => {
+                document.getElementById(panes[k]).classList.toggle('hidden', k !== tab);
+                document.getElementById(tabs[k]).classList.toggle('is-active', k === tab);
+            });
+            if (tab === 'registro') loadIncidents(false);
+            if (tab === 'ficha') setTimeout(() => document.getElementById('emFichaSearch')?.focus(), 50);
+        };
+
+        window.renderEmergencySearch = (mode) => {
+            const input = document.getElementById(mode === 'ficha' ? 'emFichaSearch' : 'emFormSearch');
+            const box = document.getElementById(mode === 'ficha' ? 'emFichaResults' : 'emFormResults');
+            if (!input || !box) return;
+            const q = normalizeText(input.value || '').trim();
+            if (!q) { box.innerHTML = ''; emergencySearchResults[mode] = []; return; }
+            const results = allStudentsForEmergency().filter(({ cls, s }) =>
+                normalizeText(s.name || '').includes(q) ||
+                normalizeText(String(s.id || '')) === q ||
+                normalizeText(String(s.studentCode || '')).includes(q) ||
+                normalizeText(`${cls.grade} ${cls.section}`).includes(q)
+            ).slice(0, 25);
+            emergencySearchResults[mode] = results;
+            box.innerHTML = results.length === 0
+                ? '<p class="text-[11px] text-slate-500 px-1">No se encontraron alumnos.</p>'
+                : results.map(({ cls, s }, i) => {
+                    const health = (s.healthCondition || '').trim();
+                    return `<button type="button" onclick="pickEmergencyStudent('${mode}', ${i})" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 bg-white hover:border-crimson-600 flex items-center justify-between gap-2">
+                        <span class="min-w-0"><span class="block font-bold text-navy-900 text-xs truncate">${escapeAttr(s.name)}</span>
+                        <span class="block text-[11px] text-slate-500 truncate">${escapeAttr(cls.grade)} - ${escapeAttr(cls.section)} • Clave ${escapeAttr(s.id)}</span></span>
+                        ${health ? '<span class="text-[10px] font-extrabold bg-red-100 text-crimson-700 px-1.5 py-0.5 rounded shrink-0">Salud</span>' : ''}
+                    </button>`;
+                }).join('');
+        };
+
+        function emContactButtonsHtml(s, cls, tipo) {
+            const msg = encodeURIComponent(`Buen día, le saludamos de INEB Centro Cajolá. Le informamos que el/la estudiante ${s.name} (${cls.grade} ${cls.section}) fue atendido(a) por la Comisión de Emergencia${tipo ? ` (${tipo})` : ''}. Por favor comuníquese con nosotros.`);
+            const btns = [];
+            [[s.guardianName, s.guardianPhone], [s.guardian2Name, s.guardian2Phone]].forEach(([n, ph]) => {
+                const { telHref, waHref } = formatPhoneForLinks(ph);
+                if (!telHref) return;
+                const who = escapeAttr((n || 'Encargado').trim() || 'Encargado');
+                btns.push(`<a href="${telHref}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-900 text-white text-[11px] font-bold"><i data-lucide="phone" class="w-3.5 h-3.5"></i> Llamar a ${who}</a>`);
+                btns.push(`<a href="${waHref}?text=${msg}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp a ${who}</a>`);
+            });
+            if (btns.length === 0) btns.push('<span class="text-[11px] text-crimson-600 font-semibold">Este alumno no tiene teléfono de encargado registrado.</span>');
+            return btns.join('');
+        }
+
+        window.pickEmergencyStudent = (mode, i) => {
+            const r = emergencySearchResults[mode][i];
+            if (!r) return;
+            if (mode === 'form') { setIncidentStudent(r); return; }
+            emergencyFichaPick = r;
+            const { cls, s } = r;
+            const row = (label, val, strong) => `<div class="flex justify-between gap-3 py-1 border-b border-slate-100"><span class="text-slate-500 shrink-0">${label}</span><span class="text-right ${strong ? 'font-extrabold text-crimson-700' : 'font-semibold text-navy-900'}">${escapeAttr((val || '').trim() || 'No registrado')}</span></div>`;
+            document.getElementById('emFichaResults').innerHTML = '';
+            document.getElementById('emFichaCard').innerHTML = `
+                <div class="rounded-2xl border-2 border-crimson-600/40 bg-white p-3 space-y-2">
+                    <div class="flex items-center gap-3">
+                        <img id="emFichaPhoto" alt="" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0">
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-navy-900 text-sm">${escapeAttr(s.name)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeAttr(cls.grade)} - ${escapeAttr(cls.section)} • Clave ${escapeAttr(s.id)}${s.studentCode ? ` • Código ${escapeAttr(s.studentCode)}` : ''}</div>
+                        </div>
+                    </div>
+                    <div class="text-xs">
+                        ${row('Condición de salud', s.healthCondition, true)}
+                        ${row('Medicamento', s.healthMedication, true)}
+                        ${row('Encargado', s.guardianName)}
+                        ${row('Teléfono', s.guardianPhone)}
+                        ${row('Segundo encargado', s.guardian2Name)}
+                        ${row('Teléfono', s.guardian2Phone)}
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">${emContactButtonsHtml(s, cls, '')}</div>
+                    <button type="button" onclick="startIncidentFromFicha()" class="w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-sm">Registrar incidente de este alumno</button>
+                </div>`;
+            document.getElementById('emFichaPhoto').src = s.photo || 'logoineb.png';
+            lucide.createIcons();
+        };
+
+        window.startIncidentFromFicha = () => {
+            if (!emergencyFichaPick) return;
+            resetIncidentForm();
+            setIncidentStudent(emergencyFichaPick);
+            setEmergencyTab('form');
+        };
+
+        function setIncidentStudent(r) {
+            incidentFormStudent = r;
+            const { cls, s } = r;
+            const sel = document.getElementById('incStudentSelected');
+            sel.innerHTML = `<div class="rounded-xl border border-crimson-600/40 bg-red-50/40 p-2.5 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="font-extrabold text-navy-900 text-sm">${escapeAttr(s.name)}</div>
+                    <div class="text-[11px] text-slate-600">${escapeAttr(cls.grade)} - ${escapeAttr(cls.section)} • Clave ${escapeAttr(s.id)}</div>
+                    <div class="text-[11px] text-crimson-700 font-semibold">Salud: ${escapeAttr((s.healthCondition || '').trim() || 'No registrado')}${(s.healthMedication || '').trim() ? ` • Medicamento: ${escapeAttr(s.healthMedication)}` : ''}</div>
+                </div>
+                <button type="button" onclick="clearIncidentStudent()" class="text-[11px] font-bold text-crimson-600 hover:underline shrink-0">Cambiar</button>
+            </div>`;
+            sel.classList.remove('hidden');
+            document.getElementById('incStudentPicker').classList.add('hidden');
+            document.getElementById('emFormResults').innerHTML = '';
+            document.getElementById('incContactButtons').innerHTML = emContactButtonsHtml(s, cls, document.getElementById('incTipo').value);
+            lucide.createIcons();
+        }
+
+        window.clearIncidentStudent = () => {
+            incidentFormStudent = null;
+            document.getElementById('incStudentSelected').classList.add('hidden');
+            document.getElementById('incStudentPicker').classList.remove('hidden');
+            document.getElementById('incContactButtons').innerHTML = '<span class="text-[11px] text-slate-500">Elige primero al alumno.</span>';
+            const inp = document.getElementById('emFormSearch');
+            inp.value = '';
+            inp.focus();
+        };
+
+        window.resetIncidentForm = () => {
+            incidentEditingId = null;
+            incidentFormStudent = null;
+            const f = document.getElementById('emPaneForm');
+            if (!f) return;
+            f.reset();
+            document.getElementById('incFecha').value = emTodayKey();
+            document.getElementById('incHora').value = emNowTime();
+            document.getElementById('incAtendidoPor').value = emTeacherName();
+            document.getElementById('incStudentSelected').classList.add('hidden');
+            document.getElementById('incStudentPicker').classList.remove('hidden');
+            document.getElementById('emFormResults').innerHTML = '';
+            document.getElementById('incContactButtons').innerHTML = '<span class="text-[11px] text-slate-500">Elige primero al alumno.</span>';
+            document.getElementById('btnSaveIncident').textContent = 'Guardar incidente';
+        };
+
+        window.saveIncident = async (e) => {
+            e.preventDefault();
+            if (!currentUser) return;
+            if (!incidentFormStudent) { showToast('Elige al alumno del incidente.', 'error'); return; }
+            const val = (id) => (document.getElementById(id).value || '').trim();
+            const descripcion = val('incDescripcion');
+            if (!descripcion) { showToast('Escribe qué pasó.', 'error'); return; }
+            const { cls, s } = incidentFormStudent;
+            const existing = incidentEditingId ? incidentsCache.find(x => x.id === incidentEditingId) : null;
+            const fecha = val('incFecha') || emTodayKey();
+            const hora = val('incHora') || emNowTime();
+            const nowIso = new Date().toISOString();
+            const id = existing ? existing.id : `inc_${Date.now()}_${currentUser.uid.slice(0, 6)}`;
+            const payload = {
+                id,
+                folio: existing ? existing.folio : `INC-${fecha.replace(/-/g, '')}-${hora.replace(':', '')}`,
+                classId: String(cls.id || ''),
+                classDocId: String(cls._docId || cls.id || ''),
+                grade: String(cls.grade || ''),
+                section: String(cls.section || ''),
+                studentId: String(s.id || ''),
+                studentName: String(s.name || '').slice(0, 150),
+                studentCode: String(s.studentCode || ''),
+                guardianName: String(s.guardianName || ''),
+                guardianPhone: String(s.guardianPhone || ''),
+                guardian2Name: String(s.guardian2Name || ''),
+                guardian2Phone: String(s.guardian2Phone || ''),
+                healthCondition: String(s.healthCondition || ''),
+                healthMedication: String(s.healthMedication || ''),
+                fecha, hora,
+                tipo: val('incTipo'),
+                lugar: val('incLugar'),
+                descripcion,
+                atencion: val('incAtencion'),
+                atendidoPor: val('incAtendidoPor'),
+                testigos: val('incTestigos'),
+                encargadoAvisado: val('incAvisado') === 'si',
+                avisoHora: val('incAvisoHora'),
+                avisoMedio: val('incAvisoMedio'),
+                desenlace: val('incDesenlace'),
+                seguimiento: document.getElementById('incSeguimiento').checked,
+                notaSeguimiento: val('incNotaSeguimiento'),
+                reportadoPorUid: existing ? existing.reportadoPorUid : currentUser.uid,
+                reportadoPorNombre: existing ? (existing.reportadoPorNombre || '') : emTeacherName().slice(0, 150),
+                createdAt: existing ? (existing.createdAt || nowIso) : nowIso,
+                updatedAt: nowIso,
+                updatedByUid: currentUser.uid
+            };
+            const btn = document.getElementById('btnSaveIncident');
+            btn.disabled = true;
+            try {
+                await setDoc(doc(db, "incidentes", id), payload);
+                const idx = incidentsCache.findIndex(x => x.id === id);
+                if (idx >= 0) incidentsCache[idx] = payload; else incidentsCache.unshift(payload);
+                sortIncidents();
+                showToast(existing ? 'Incidente actualizado.' : 'Incidente guardado.', 'success');
+                const wantPdf = confirm('Incidente guardado. ¿Descargar el acta en PDF ahora?');
+                resetIncidentForm();
+                setEmergencyTab('registro');
+                if (wantPdf) await downloadIncidentActaById(id);
+            } catch (err) {
+                showToast('No se pudo guardar el incidente: ' + (err.code || err.message), 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        function sortIncidents() {
+            incidentsCache.sort((a, b) => `${b.fecha} ${b.hora} ${b.createdAt}`.localeCompare(`${a.fecha} ${a.hora} ${a.createdAt}`));
+        }
+
+        window.loadIncidents = async (force) => {
+            if (!currentUser) return;
+            const info = document.getElementById('emRegInfo');
+            if (incidentsLoaded && !force) { renderIncidentList(); return; }
+            if (info) info.textContent = 'Cargando incidentes...';
+            try {
+                const snap = isEmergencyCommission()
+                    ? await getDocs(collection(db, "incidentes"))
+                    : await getDocs(query(collection(db, "incidentes"), where('reportadoPorUid', '==', currentUser.uid)));
+                incidentsCache = [];
+                snap.forEach(d => incidentsCache.push({ ...d.data(), id: d.id }));
+                sortIncidents();
+                incidentsLoaded = true;
+                renderIncidentList();
+            } catch (err) {
+                if (info) info.textContent = 'No se pudieron cargar los incidentes: ' + (err.code || err.message);
+            }
+        };
+
+        window.renderIncidentList = () => {
+            const box = document.getElementById('emRegList');
+            const info = document.getElementById('emRegInfo');
+            if (!box) return;
+            const q = normalizeText(document.getElementById('emRegFilter')?.value || '').trim();
+            incidentsView = incidentsCache.filter(inc => !q || normalizeText(
+                `${inc.studentName} ${inc.tipo} ${inc.grade} ${inc.section} ${emShortDate(inc.fecha)} ${inc.desenlace} ${inc.folio}`
+            ).includes(q));
+            const canEdit = isEmergencyCommission();
+            if (info) info.textContent = `${incidentsView.length} incidente${incidentsView.length === 1 ? '' : 's'}${canEdit ? '' : ' reportados por ti'}.`;
+            box.innerHTML = incidentsView.length === 0
+                ? '<p class="text-[11px] text-slate-500">No hay incidentes registrados.</p>'
+                : incidentsView.map((inc, i) => `
+                <div class="rounded-xl border ${inc.seguimiento ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 bg-white'} px-3 py-2 space-y-1">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-navy-900 truncate">${escapeAttr(inc.studentName)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeAttr(emShortDate(inc.fecha))} ${escapeAttr(inc.hora)} • ${escapeAttr(inc.grade)} - ${escapeAttr(inc.section)}</div>
+                        </div>
+                        <span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0">${escapeAttr(inc.tipo || 'Incidente')}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-700 line-clamp-2">${escapeAttr(inc.descripcion)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        ${inc.seguimiento ? '<span class="text-[10px] font-extrabold bg-amber-400 text-navy-950 px-1.5 py-0.5 rounded">Seguimiento</span>' : ''}
+                        <span class="text-[10px] font-semibold text-slate-600">${escapeAttr(inc.desenlace || '')}</span>
+                        <span class="flex-1"></span>
+                        <button type="button" onclick="downloadIncidentActaAt(${i})" class="px-2.5 py-1 rounded-lg bg-navy-900 text-white text-[11px] font-bold">Acta PDF</button>
+                        ${canEdit ? `<button type="button" onclick="editIncidentAt(${i})" class="px-2.5 py-1 rounded-lg border border-slate-300 text-navy-900 text-[11px] font-bold">Editar</button>
+                        <button type="button" onclick="deleteIncidentAt(${i})" class="p-1.5 rounded-lg border border-red-200 bg-red-50 text-crimson-700" title="Eliminar"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                    </div>
+                </div>`).join('');
+            lucide.createIcons();
+        };
+
+        window.editIncidentAt = (i) => {
+            const inc = incidentsView[i];
+            if (!inc || !isEmergencyCommission()) return;
+            resetIncidentForm();
+            incidentEditingId = inc.id;
+            const liveCls = catalogClasses.find(c => c.id === inc.classId || c._docId === inc.classDocId);
+            const liveS = liveCls ? (liveCls.students || []).find(st => st.id === inc.studentId) : null;
+            setIncidentStudent(liveS ? { cls: liveCls, s: liveS } : {
+                cls: { id: inc.classId, _docId: inc.classDocId, grade: inc.grade, section: inc.section },
+                s: { id: inc.studentId, name: inc.studentName, studentCode: inc.studentCode, guardianName: inc.guardianName, guardianPhone: inc.guardianPhone, guardian2Name: inc.guardian2Name, guardian2Phone: inc.guardian2Phone, healthCondition: inc.healthCondition, healthMedication: inc.healthMedication }
+            });
+            const set = (id, v) => { document.getElementById(id).value = v || ''; };
+            set('incFecha', inc.fecha); set('incHora', inc.hora); set('incTipo', inc.tipo); set('incLugar', inc.lugar);
+            set('incDescripcion', inc.descripcion); set('incAtencion', inc.atencion); set('incAtendidoPor', inc.atendidoPor);
+            set('incTestigos', inc.testigos); set('incAvisoHora', inc.avisoHora); set('incAvisoMedio', inc.avisoMedio);
+            set('incDesenlace', inc.desenlace); set('incNotaSeguimiento', inc.notaSeguimiento);
+            document.getElementById('incAvisado').value = inc.encargadoAvisado ? 'si' : 'no';
+            document.getElementById('incSeguimiento').checked = Boolean(inc.seguimiento);
+            document.getElementById('btnSaveIncident').textContent = 'Guardar cambios';
+            setEmergencyTab('form');
+        };
+
+        window.deleteIncidentAt = async (i) => {
+            const inc = incidentsView[i];
+            if (!inc || !isEmergencyCommission()) return;
+            if (!confirm(`¿Eliminar el incidente de ${inc.studentName} del ${emShortDate(inc.fecha)}? Esta acción no se puede deshacer.`)) return;
+            try {
+                await deleteDoc(doc(db, "incidentes", inc.id));
+                incidentsCache = incidentsCache.filter(x => x.id !== inc.id);
+                renderIncidentList();
+                showToast('Incidente eliminado.', 'success');
+            } catch (err) {
+                showToast('No se pudo eliminar: ' + (err.code || err.message), 'error');
+            }
+        };
+
+        window.downloadIncidentActaAt = (i) => {
+            const inc = incidentsView[i];
+            if (inc) downloadIncidentActa(inc);
+        };
+
+        async function downloadIncidentActaById(id) {
+            const inc = incidentsCache.find(x => x.id === id);
+            if (inc) await downloadIncidentActa(inc);
+        }
+
+        async function downloadIncidentActa(inc) {
+            let JsPDF;
+            try { JsPDF = await loadJsPdf(); } catch (err) { showToast(err.message || 'No se pudo cargar el generador de PDF.', 'error'); return; }
+            const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
+            const pdf = drawIncidentActaPdf(JsPDF, inc, headerDataUrl);
+            pdf.save(`Acta_${inc.folio || 'incidente'}_${String(inc.studentName || '').replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñ0-9]+/g, '_')}.pdf`);
+            showToast('Acta generada. Imprímela en hoja carta a tamaño real (100 %).', 'success');
+        }
+
+        // Acta de incidente en hoja carta vertical
+        function drawIncidentActaPdf(JsPDF, inc, headerDataUrl) {
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+            const PW = 612, PH = 792, M = 40, W = PW - M * 2;
+            const NAVY = [11, 31, 63], MAROON = [140, 29, 47], GRAY = [90, 98, 112];
+            let y = M;
+            if (headerDataUrl) {
+                const hH = W * 142 / 1169;
+                pdf.addImage(headerDataUrl, 'PNG', M, y, W, hH, 'hdr');
+                y += hH + 12;
+            }
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.setTextColor(...NAVY);
+            pdf.text('ACTA DE INCIDENTE', PW / 2, y + 4, { align: 'center' });
+            y += 18;
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5); pdf.setTextColor(...GRAY);
+            pdf.text('Comisión de Emergencia — INEB Centro Cajolá', PW / 2, y, { align: 'center' });
+            y += 14;
+            pdf.setFontSize(9); pdf.setTextColor(...NAVY);
+            pdf.text(`Folio: ${inc.folio || ''}`, M, y);
+            pdf.text(`Fecha del incidente: ${emFormatDate(inc.fecha)}, ${inc.hora || ''} horas`, PW - M, y, { align: 'right' });
+            y += 10;
+            const ensure = (h) => { if (y + h > PH - M) { pdf.addPage(); y = M; } };
+            const section = (title) => {
+                ensure(30);
+                y += 6;
+                pdf.setFillColor(...NAVY); pdf.rect(M, y, W, 16, 'F');
+                pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9.5); pdf.setTextColor(255, 255, 255);
+                pdf.text(title.toUpperCase(), M + 6, y + 11);
+                y += 20;
+            };
+            const pair = (items) => {
+                // items: [[label, value], [label, value]] en dos columnas
+                const colW = W / 2;
+                let maxLines = 1;
+                const prepared = items.map(([label, value]) => {
+                    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5);
+                    const lines = pdf.splitTextToSize(String(value || '—'), colW - 12);
+                    maxLines = Math.max(maxLines, lines.length);
+                    return [label, lines];
+                });
+                const h = 11 + maxLines * 11.5 + 4;
+                ensure(h);
+                prepared.forEach(([label, lines], k) => {
+                    const x = M + k * colW;
+                    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7.5); pdf.setTextColor(...GRAY);
+                    pdf.text(label.toUpperCase(), x + 2, y + 8);
+                    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5); pdf.setTextColor(20, 20, 20);
+                    pdf.text(lines, x + 2, y + 19);
+                });
+                y += h;
+                pdf.setDrawColor(221, 226, 236); pdf.line(M, y - 2, M + W, y - 2);
+            };
+            const para = (label, value) => {
+                pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5);
+                const lines = pdf.splitTextToSize(String(value || '—'), W - 6);
+                ensure(22);
+                pdf.setFont('helvetica', 'bold'); pdf.setFontSize(7.5); pdf.setTextColor(...GRAY);
+                pdf.text(label.toUpperCase(), M + 2, y + 8);
+                y += 12;
+                pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5); pdf.setTextColor(20, 20, 20);
+                lines.forEach(line => { ensure(12); pdf.text(line, M + 2, y + 8); y += 11.5; });
+                y += 4;
+                pdf.setDrawColor(221, 226, 236); pdf.line(M, y - 2, M + W, y - 2);
+            };
+            section('Datos del estudiante');
+            pair([['Nombre', inc.studentName], ['Grado y sección', `${inc.grade || ''} - ${inc.section || ''}`]]);
+            pair([['Clave', inc.studentId], ['Código', inc.studentCode]]);
+            pair([['Condición de salud registrada', inc.healthCondition || 'No registrado'], ['Medicamento', inc.healthMedication || 'No registrado']]);
+            pair([['Encargado', inc.guardianName || 'No registrado'], ['Teléfono', inc.guardianPhone || 'No registrado']]);
+            section('Datos del incidente');
+            pair([['Fecha y hora', `${emFormatDate(inc.fecha)}, ${inc.hora || ''}`], ['Lugar', inc.lugar]]);
+            pair([['Tipo de incidente', inc.tipo], ['Atendido por', inc.atendidoPor]]);
+            para('Descripción de lo ocurrido', inc.descripcion);
+            para('Atención brindada', inc.atencion);
+            if (inc.testigos) para('Testigos', inc.testigos);
+            section('Aviso y desenlace');
+            pair([['Se avisó al encargado', inc.encargadoAvisado ? `Sí${inc.avisoHora ? `, a las ${inc.avisoHora}` : ''}${inc.avisoMedio ? ` (${inc.avisoMedio})` : ''}` : 'No'], ['Desenlace', inc.desenlace]]);
+            pair([['Necesita seguimiento', inc.seguimiento ? 'Sí' : 'No'], ['Reportado por', inc.reportadoPorNombre]]);
+            if (inc.notaSeguimiento) para('Nota de seguimiento', inc.notaSeguimiento);
+            // Firmas
+            ensure(95);
+            y = Math.max(y + 50, Math.min(PH - M - 40, y + 50));
+            const sigW = (W - 40) / 3;
+            ['Comisión de Emergencia', 'Director(a)', 'Padre, madre o encargado'].forEach((t, k) => {
+                const x = M + k * (sigW + 20);
+                pdf.setDrawColor(...NAVY); pdf.line(x, y, x + sigW, y);
+                pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5); pdf.setTextColor(...NAVY);
+                pdf.text(t, x + sigW / 2, y + 12, { align: 'center' });
+            });
+            const pages = pdf.getNumberOfPages();
+            for (let p = 1; p <= pages; p++) {
+                pdf.setPage(p);
+                pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(...MAROON);
+                pdf.text(`Acta ${inc.folio || ''} • Página ${p} de ${pages}`, PW - M, PH - 18, { align: 'right' });
+            }
+            return pdf;
+        }
+
+        window.setTeacherComision = async (uid, value) => {
+            if (!isAdminUser() || uid === ADMIN_UID) return;
+            const row = teacherAccessRows.find(r => r.uid === uid);
+            const label = row ? (row.name || row.email) : uid;
+            if (value && !confirm(`¿Agregar a "${label}" a la Comisión de Emergencia? Podrá ver todos los incidentes y datos de salud registrados en ellos.`)) return;
+            try {
+                await updateDoc(doc(db, "docentes", uid), { comisionEmergencia: Boolean(value) });
+                if (row) row.comisionEmergencia = Boolean(value);
+                renderTeacherAccessList();
+                showToast(value ? `${label} ahora es parte de la Comisión de Emergencia.` : `${label} ya no es parte de la Comisión de Emergencia.`, 'success');
+            } catch (err) {
+                showToast('No se pudo cambiar: ' + (err.code || err.message), 'error');
+            }
+        };
+
         window.closeGuardianInfoModal = () => {
             document.getElementById('guardianInfoModal').classList.add('hidden');
         };
@@ -5360,6 +5976,12 @@
 
         window.logoutTeacher = async () => {
             cloudDataLoaded = false;
+            currentTeacherIsComision = false;
+            incidentsCache = [];
+            incidentsLoaded = false;
+            incidentFormStudent = null;
+            emergencyFichaPick = null;
+            document.getElementById('emergencyModal')?.classList.add('hidden');
             updateAdminBackupVisibility(null);
             stopAttendanceCamera();
             stopRegCamera();
@@ -5435,7 +6057,7 @@
             const rows = [];
             snap.forEach((d) => {
                 const v = d.data() || {};
-                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado });
+                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true });
             });
             const rank = (r) => (r.aprobado === false ? 0 : 1);
             rows.sort((a, b) => rank(a) - rank(b) || (a.name || a.email).localeCompare(b.name || b.email));
@@ -5473,13 +6095,16 @@
                 const action = isAdmin ? '' : pending
                     ? `<button type="button" onclick="setTeacherApproval('${jsUid}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Aprobar</button>`
                     : `<button type="button" onclick="setTeacherApproval('${jsUid}', false)" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold">Quitar acceso</button>`;
+                const comisionBtn = (isAdmin || pending) ? '' : (r.comisionEmergencia
+                    ? `<button type="button" onclick="setTeacherComision('${jsUid}', false)" class="px-2 py-1 rounded-lg bg-crimson-600 text-white text-[10px] font-bold" title="Quitar de la Comisión de Emergencia">Comisión ✓</button>`
+                    : `<button type="button" onclick="setTeacherComision('${jsUid}', true)" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 text-[10px] font-bold" title="Agregar a la Comisión de Emergencia">Comisión</button>`);
                 return `
                 <div class="flex items-center justify-between gap-2 border ${pending && !isAdmin ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-white'} rounded-lg px-3 py-2">
                     <div class="min-w-0">
                         <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
                         <div class="text-slate-500 truncate">${escapeAttr(r.email || r.uid)}</div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">${status}${action}${isAdmin ? '' : `<button type="button" onclick="deleteTeacherRecord('${jsUid}')" class="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700" title="Eliminar maestro y sus datos"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`}</div>
+                    <div class="flex flex-wrap justify-end items-center gap-1.5 shrink-0">${status}${comisionBtn}${action}${isAdmin ? '' : `<button type="button" onclick="deleteTeacherRecord('${jsUid}')" class="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700" title="Eliminar maestro y sus datos"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`}</div>
                 </div>`;
             }).join('');
             lucide.createIcons();
@@ -5922,6 +6547,7 @@
             let tData = null;
             if (teacherSnap.exists()) {
                 tData = teacherSnap.data() || {};
+                currentTeacherIsComision = tData.comisionEmergencia === true;
                 if (tData.name) resolvedName = tData.name;
                 if (!tData.name || !tData.email) {
                     setDoc(doc(db, "docentes", uid), {

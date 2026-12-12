@@ -25,6 +25,26 @@ service cloud.firestore {
         get(/databases/$(database)/documents/aulas_catalogo/$(classId)).data.get('guideUid', '') == request.auth.uid;
     }
 
+    // Comisión de Emergencia: el administrador o un maestro aprobado marcado por el administrador
+    function esComision() {
+      return esAdmin() || (
+        aprobado() &&
+        get(/databases/$(database)/documents/docentes/$(request.auth.uid)).data.get('comisionEmergencia', false) == true
+      );
+    }
+
+    function incidenteValido() {
+      let d = request.resource.data;
+      return d.get('studentName', '') is string && d.get('studentName', '').size() > 0 && d.get('studentName', '').size() <= 150 &&
+        d.get('descripcion', '') is string && d.get('descripcion', '').size() > 0 && d.get('descripcion', '').size() <= 4000 &&
+        textoOk(d, 'atencion', 3000) && textoOk(d, 'tipo', 80) && textoOk(d, 'lugar', 150) &&
+        textoOk(d, 'atendidoPor', 150) && textoOk(d, 'testigos', 300) && textoOk(d, 'desenlace', 120) &&
+        textoOk(d, 'notaSeguimiento', 2000) && textoOk(d, 'avisoMedio', 40) && textoOk(d, 'avisoHora', 10) &&
+        textoOk(d, 'fecha', 10) && textoOk(d, 'hora', 10) && textoOk(d, 'folio', 40) &&
+        textoOk(d, 'grade', 60) && textoOk(d, 'section', 60) && textoOk(d, 'studentId', 60) &&
+        textoOk(d, 'reportadoPorNombre', 150);
+    }
+
     function docenteValido() {
       let d = request.resource.data;
       return textoOk(d, 'name', 150) && textoOk(d, 'email', 200);
@@ -61,12 +81,14 @@ service cloud.firestore {
       allow create: if esAdmin() || (
         request.auth != null && request.auth.uid == userId &&
         request.resource.data.get('aprobado', true) == false &&
+        request.resource.data.get('comisionEmergencia', false) == false &&
         docenteValido()
       );
       // El maestro puede actualizar su registro, pero no aprobarse a sí mismo
       allow update: if esAdmin() || (
         request.auth != null && request.auth.uid == userId &&
         request.resource.data.get('aprobado', null) == resource.data.get('aprobado', null) &&
+        request.resource.data.get('comisionEmergencia', false) == resource.data.get('comisionEmergencia', false) &&
         docenteValido()
       );
       allow delete: if esAdmin();
@@ -74,6 +96,18 @@ service cloud.firestore {
       match /{subcoleccion}/{docId} {
         allow read, write: if esAdmin() || (request.auth != null && request.auth.uid == userId && aprobado());
       }
+    }
+
+    // Incidentes de la Comisión de Emergencia (datos de salud de menores):
+    // cualquier maestro aprobado puede reportar; solo la comisión ve todo, edita y borra;
+    // cada maestro ve solo lo que él reportó.
+    match /incidentes/{incId} {
+      allow read: if esComision() || (aprobado() && resource.data.get('reportadoPorUid', '') == request.auth.uid);
+      allow create: if aprobado() && request.resource.data.get('reportadoPorUid', '') == request.auth.uid && incidenteValido();
+      allow update: if esComision() &&
+        request.resource.data.get('reportadoPorUid', '') == resource.data.get('reportadoPorUid', '') &&
+        incidenteValido();
+      allow delete: if esComision();
     }
 
     match /aulas_catalogo/{classId} {
