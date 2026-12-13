@@ -3585,11 +3585,9 @@
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 min-w-0">
-                                        <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
-                                        <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
-                                    </div>
+                                    <div class="font-bold text-navy-900 leading-tight break-words">${escapeAttr(it.courseName)}</div>
                                     ${sentAtLine(it)}
+                                    ${it.senderName ? `<div class="text-[10px] font-bold text-navy-800 truncate mt-0.5">${escapeAttr(it.senderName)}</div>` : ''}
                                 </div>
                                 ${getSentUnitsOfItem(it).map(u => `<span class="hidden sm:inline text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded shrink-0">${escapeAttr(u.split(' ')[0])}</span>`).join('')}
                             </div>
@@ -4769,11 +4767,9 @@
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                 <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 min-w-0">
-                                        <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
-                                        <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
-                                    </div>
+                                    <div class="font-bold text-navy-900 leading-tight break-words">${escapeAttr(it.courseName)}</div>
                                     ${sentAtLine(it, unit)}
+                                    ${it.senderName ? `<div class="text-[10px] font-bold text-navy-800 truncate mt-0.5">${escapeAttr(it.senderName)}</div>` : ''}
                                 </div>
                                 ${isNew ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
                             </div>
