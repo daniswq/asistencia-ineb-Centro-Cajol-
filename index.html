@@ -6622,9 +6622,57 @@
                     <td class="px-2 py-1.5 text-center">${evFormatGrade(r.min)}</td></tr>`).join('')}</tbody></table></div>`;
         }
 
+        // Resumen en palabras sencillas (pantalla, PDF y Excel)
+        function evStatsSummary(st) {
+            const c = st.courses;
+            if (!c.length) return null;
+            const all = st.bySection.reduce((acc, b) => {
+                acc.n += b.total.n; acc.sum += b.total.avg * b.total.n; acc.ap += b.total.ap; return acc;
+            }, { n: 0, sum: 0, ap: 0 });
+            const okCourses = c.filter(r => r.avg >= EV_MIN_PASS).length;
+            const best = c[0], worst = c[c.length - 1];
+            return {
+                avg: all.n ? roundGrade(all.sum / all.n) : 0,
+                notas: all.n, ap: all.ap, rep: all.n - all.ap,
+                totalCourses: c.length, okCourses, lowCourses: c.length - okCourses,
+                best, worst
+            };
+        }
+
+        // Tarjeta de un curso o sección: promedio grande, barra verde/roja y frase explicativa
+        function evStatCard(r, title, subtitle) {
+            const ok = r.avg >= EV_MIN_PASS;
+            const apPct = r.n ? (r.ap / r.n) * 100 : 0;
+            return `
+                <div class="border ${ok ? 'border-slate-200' : 'border-red-200'} rounded-xl bg-white px-3 py-2.5">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-navy-900 leading-tight">${escapeAttr(title)}</div>
+                            ${subtitle ? `<div class="text-[10px] text-slate-500 truncate">${escapeAttr(subtitle)}</div>` : ''}
+                            <div class="text-[11px] font-bold mt-0.5 ${ok ? 'text-emerald-700' : 'text-crimson-700'}">${ok ? '✅ Promedio aprobado' : '⚠️ Promedio reprobado'}</div>
+                        </div>
+                        <div class="shrink-0 text-center rounded-lg px-2.5 py-1 ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-crimson-700'}">
+                            <div class="text-xl font-extrabold leading-none">${evFormatGrade(r.avg)}</div>
+                            <div class="text-[9px] font-bold uppercase tracking-wide">promedio</div>
+                        </div>
+                    </div>
+                    <div class="flex h-3 rounded-full overflow-hidden bg-slate-200 mt-2" title="Verde: aprobaron • Rojo: reprobaron">
+                        <div style="width:${apPct}%;background:#059669"></div>
+                        <div style="width:${100 - apPct}%;background:#8C1D2F"></div>
+                    </div>
+                    <div class="flex flex-wrap justify-between gap-x-3 text-[11px] mt-1">
+                        <span><b class="text-emerald-700">${r.ap} de ${r.n}</b> alumnos aprobaron${r.rep ? ` • <b class="text-crimson-700">${r.rep}</b> reprobaron` : ''}</span>
+                        <span class="text-slate-500">Nota más alta <b class="text-navy-900">${evFormatGrade(r.max)}</b> • más baja <b class="text-navy-900">${evFormatGrade(r.min)}</b></span>
+                    </div>
+                </div>`;
+        }
+
         function evRenderStats() {
             const st = evComputeStats();
             const secSummary = st.bySection.map(b => ({ label: evSectionLabel(b.sec.cls), ...b.total })).sort((a, b) => b.avg - a.avg);
+            const sum = evStatsSummary(st);
+            const scopeSec = evSectionFilter && evData ? evData.sections.find(x => x.cls.id === evSectionFilter) : null;
+            const scope = scopeSec ? evSectionLabel(scopeSec.cls) : 'todas las secciones';
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     ${evUnitSelectHtml('evSetUnit(this.value)')}
@@ -6633,13 +6681,33 @@
                     <button type="button" onclick="evDownloadStatsPdf()" class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</button>
                     <button type="button" onclick="evDownloadStatsExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
                 </div>
-                ${st.courses.length === 0 ? `<p class="text-slate-500 py-4 text-center">No hay notas de ${escapeAttr(evUnit)} en los cuadros recibidos.</p>` : `
-                <h4 class="font-bold text-navy-900 mt-1 mb-1">Por curso (de mayor a menor promedio)</h4>
-                ${evStatsTable(st.courses, 'Curso', 'course')}
-                <h4 class="font-bold text-navy-900 mt-3 mb-1">Por sección</h4>
-                ${evStatsTable(secSummary, 'Sección', 'label')}
-                ${st.bySection.map(b => `<h4 class="font-bold text-navy-900 mt-3 mb-1">${escapeAttr(evSectionLabel(b.sec.cls))}</h4>${evStatsTable(b.rows, 'Curso', 'course')}`).join('')}
-                <p class="text-[10px] text-slate-500 mt-2">Solo cuenta a los alumnos que tienen al menos una nota en la unidad. Aprobado = ${EV_MIN_PASS} o más.</p>`}`;
+                ${!sum ? `<p class="text-slate-500 py-4 text-center">No hay notas de ${escapeAttr(evUnit)} en los cuadros recibidos.</p>` : `
+                <div class="rounded-xl border-2 border-navy-900 bg-slate-50 px-3 py-2.5 mb-3 text-[12px] text-navy-900 space-y-1">
+                    <div class="font-extrabold text-sm">Resumen de ${escapeAttr(evUnit)} — ${escapeAttr(scope)}</div>
+                    <div>📊 El <b>promedio general</b> es <b class="${sum.avg >= EV_MIN_PASS ? 'text-emerald-700' : 'text-crimson-700'}">${evFormatGrade(sum.avg)}</b> puntos.</div>
+                    <div>✅ De <b>${sum.totalCourses}</b> cursos, <b class="text-emerald-700">${sum.okCourses}</b> tienen el promedio aprobado y <b class="text-crimson-700">${sum.lowCourses}</b> lo tienen reprobado.</div>
+                    <div>🏆 Mejor promedio: <b>${escapeAttr(sum.best.course)}</b> (${evFormatGrade(sum.best.avg)}).</div>
+                    ${sum.worst !== sum.best ? `<div>⚠️ Necesita más atención: <b>${escapeAttr(sum.worst.course)}</b> (${evFormatGrade(sum.worst.avg)}).</div>` : ''}
+                </div>
+                <details class="mb-3 text-[11px] text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                    <summary class="font-bold text-navy-900 cursor-pointer">¿Cómo se lee esta información?</summary>
+                    <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                        <li><b>Promedio:</b> la nota media del curso (se suman las notas de los alumnos y se divide entre cuántos son).</li>
+                        <li><b>Aprobado:</b> alumno con ${EV_MIN_PASS} puntos o más en la unidad. <b>Reprobado:</b> menos de ${EV_MIN_PASS}.</li>
+                        <li><b>Barra:</b> la parte <span class="text-emerald-700 font-bold">verde</span> son los alumnos que aprobaron y la <span class="text-crimson-700 font-bold">roja</span> los que reprobaron.</li>
+                        <li>Solo se cuentan los alumnos activos que tienen al menos una nota en la unidad.</li>
+                    </ul>
+                </details>
+                <h4 class="font-extrabold text-navy-900 mb-1.5">Por curso <span class="font-semibold text-slate-500 text-[11px]">(del mejor al más bajo promedio)</span></h4>
+                <div class="space-y-2">${st.courses.map(r => evStatCard(r, r.course)).join('')}</div>
+                ${secSummary.length > 1 ? `<h4 class="font-extrabold text-navy-900 mt-4 mb-1.5">Por sección <span class="font-semibold text-slate-500 text-[11px]">(todos sus cursos juntos)</span></h4>
+                <div class="space-y-2">${secSummary.map(r => evStatCard(r, r.label)).join('')}</div>` : ''}
+                <h4 class="font-extrabold text-navy-900 mt-4 mb-1.5">Detalle de cada sección</h4>
+                <div class="space-y-2">${st.bySection.map(b => `
+                    <details class="border border-slate-200 rounded-xl bg-slate-50">
+                        <summary class="px-3 py-2 font-bold text-navy-900 cursor-pointer">${escapeAttr(evSectionLabel(b.sec.cls))} — promedio ${evFormatGrade(b.total.avg)}</summary>
+                        <div class="space-y-2 px-2 pb-2">${b.rows.map(r => evStatCard(r, r.course, r.teacher)).join('')}</div>
+                    </details>`).join('')}</div>`}`;
         }
 
         // ---------- 4. Recuperaciones ----------
@@ -6914,7 +6982,7 @@
             };
         }
 
-        const EV_STATS_COLS_PDF = [{ label: 'Curso / Sección', w: 30, align: 'left' }, { label: 'Maestro', w: 20, align: 'left' }, { label: 'Alumnos', w: 7 }, { label: 'Promedio', w: 8 }, { label: 'Aprob.', w: 7 }, { label: 'Reprob.', w: 7 }, { label: '% Aprob.', w: 8 }, { label: 'Máx', w: 6 }, { label: 'Mín', w: 6 }];
+        const EV_STATS_COLS_PDF = [{ label: 'Curso / Sección', w: 28, align: 'left' }, { label: 'Maestro', w: 18, align: 'left' }, { label: 'Alumnos evaluados', w: 8 }, { label: 'Promedio', w: 8 }, { label: 'Aprobaron (60 o más)', w: 9 }, { label: 'Reprobaron', w: 8 }, { label: '% que aprobó', w: 8 }, { label: 'Nota más alta', w: 7 }, { label: 'Nota más baja', w: 7 }];
 
         window.evDownloadStatsPdf = () => {
             const s = evStatsRowsFlat();
@@ -6922,7 +6990,9 @@
             const headIdx = new Set([0, s.courses.length + 1, s.courses.length + s.sections.length + 2]);
             evMakePdf({
                 title: `ESTADÍSTICAS DE RENDIMIENTO — ${evUnit.toUpperCase()}`,
-                subtitle: `Aprobado = ${EV_MIN_PASS} o más • solo alumnos con notas en la unidad`,
+                subtitle: (() => { const sm = evStatsSummary(evComputeStats()); return sm
+                    ? `Promedio general ${evFormatGrade(sm.avg)} • ${sm.okCourses} de ${sm.totalCourses} cursos con promedio aprobado • Mejor: ${sm.best.course} (${evFormatGrade(sm.best.avg)}) • Más bajo: ${sm.worst.course} (${evFormatGrade(sm.worst.avg)}) • Aprobado = ${EV_MIN_PASS} o más`
+                    : `Aprobado = ${EV_MIN_PASS} o más`; })(),
                 orientation: 'landscape', columns: EV_STATS_COLS_PDF, rows,
                 rowFill: (i) => headIdx.has(i) ? [226, 232, 240] : (i % 2 ? [246, 248, 251] : null)
             }, `Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
@@ -6930,7 +7000,7 @@
 
         window.evDownloadStatsExcel = () => {
             const s = evStatsRowsFlat();
-            const columns = [{ label: 'Curso / Sección', width: 40 }, { label: 'Maestro', width: 28 }, { label: 'Alumnos', width: 9 }, { label: 'Promedio', width: 10 }, { label: 'Aprobados', width: 10 }, { label: 'Reprobados', width: 11 }, { label: '% Aprobados', width: 12 }, { label: 'Máx', width: 8 }, { label: 'Mín', width: 8 }];
+            const columns = [{ label: 'Curso / Sección', width: 40 }, { label: 'Maestro', width: 28 }, { label: 'Alumnos evaluados', width: 11 }, { label: 'Promedio', width: 10 }, { label: 'Aprobaron (60 o más)', width: 13 }, { label: 'Reprobaron', width: 11 }, { label: '% que aprobó', width: 12 }, { label: 'Nota más alta', width: 10 }, { label: 'Nota más baja', width: 10 }];
             evDownloadExcel(`Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`, [
                 { name: 'Por curso', title: `Por curso — ${evUnit}`, columns, rows: s.courses },
                 { name: 'Por sección', title: `Por sección — ${evUnit}`, columns, rows: s.sections },
