@@ -6182,6 +6182,7 @@
         let evTopBase = null;         // null = unidad más reciente; 'promedio' = todas las unidades (tarjeta)
         let evTopLimit = 10;
         let evTopView = [];
+        let evTopExcluded = [];
         let evData = null;          // { sections: [{ cls, items }], loadedAt }
         let evLoading = null;
         let evConfigCursos = [];     // lista oficial de cursos (si está vacía se usan los cursos recibidos)
@@ -6741,7 +6742,7 @@
                 const nums = vals.filter(v => typeof v === 'number' && !Number.isNaN(v));
                 return nums.length ? nums.reduce((x, y) => x + y, 0) / nums.length : null;
             };
-            const list = [];
+            let list = [];
             evFilteredSections().forEach(sec => {
                 const slots = evCourseSlots(sec).filter(slot => slot.inOfficial);
                 const unitsInUse = evTopBase === 'promedio' ? UNIT_KEYS : [evTopBase];
@@ -6774,14 +6775,27 @@
                         exact = avgOf(courses.map(c => c.nota));
                     }
                     const low = courses.reduce((m, c) => (c.nota < m.nota ? c : m), courses[0]);
+                    // Cursos perdidos: nota menor de 60 en la unidad elegida o, con "todas las unidades",
+                    // en cualquiera de las unidades (regla del instituto para abanderados).
+                    const failed = [];
+                    courses.forEach(c => {
+                        if (evTopBase === 'promedio') {
+                            const bad = UNIT_KEYS.map((u, i) => ({ u, v: c.units[i] })).filter(x => x.v !== null && roundGrade(x.v) < EV_MIN_PASS);
+                            if (bad.length || c.nota < EV_MIN_PASS) failed.push({ name: c.name, detail: bad.length ? bad.map(x => `${evShortUnit(x.u)}: ${evFormatGrade(x.v)}`).join(', ') : `final ${evFormatGrade(c.nota)}` });
+                        } else if (c.nota < EV_MIN_PASS) {
+                            failed.push({ name: c.name, detail: evFormatGrade(c.nota) });
+                        }
+                    });
                     list.push({
-                        st, sec, courses, exact, avg: roundGrade(exact), low,
-                        lost: courses.filter(c => c.nota < EV_MIN_PASS).length,
+                        st, sec, courses, exact, avg: roundGrade(exact), low, failed,
+                        lost: failed.length,
                         missing: active.length - courses.length
                     });
                 });
             });
             const key = (r) => Math.round(r.exact * 10000);
+            const excluded = list.filter(r => r.lost > 0).sort((a, b) => (key(b) - key(a)) || a.st.name.localeCompare(b.st.name, 'es'));
+            list = list.filter(r => r.lost === 0);
             list.sort((a, b) => (key(b) - key(a)) || a.st.name.localeCompare(b.st.name, 'es'));
             // Puesto: alumnos con exactamente el mismo promedio comparten puesto
             list.forEach((r, i) => { r.pos = (i > 0 && key(list[i - 1]) === key(r)) ? list[i - 1].pos : i + 1; });
@@ -6790,7 +6804,7 @@
                 const near = [list[i - 1], list[i + 1]].filter(Boolean);
                 r.tie = near.some(o => o.avg === r.avg && key(o) !== key(r));
             });
-            return list;
+            return { list, excluded };
         }
 
         function evTopAvgText(r) {
@@ -6803,14 +6817,14 @@
 
         function evTopNotes(r) {
             const out = [];
-            if (r.lost) out.push(`⚠️ Perdió ${r.lost} curso${r.lost > 1 ? 's' : ''}`);
             if (r.missing) out.push(`⚠️ Sin nota en ${r.missing} curso${r.missing > 1 ? 's' : ''}`);
             return out;
         }
 
         function evRenderTop() {
-            const all = evComputeTop();
+            const { list: all, excluded } = evComputeTop();
             evTopView = evTopLimit ? all.filter(r => r.pos <= evTopLimit) : all;
+            evTopExcluded = excluded;
             const showSec = !evSectionFilter;
             const medal = (p) => ({ 1: '🥇', 2: '🥈', 3: '🥉' }[p] || '');
             const cards = evTopView.map(r => {
@@ -6825,7 +6839,8 @@
                         <div class="min-w-0 flex-1">
                             <div class="font-extrabold text-navy-900 leading-tight">${escapeAttr(r.st.name)}</div>
                             <div class="text-[10px] text-slate-500">${showSec ? escapeAttr(evSectionLabel(r.sec.cls)) + ' • ' : ''}${r.courses.length} cursos • nota más baja <b class="text-navy-900">${evFormatGrade(r.low.nota)}</b> (${escapeAttr(r.low.name)})</div>
-                            ${notes.length ? `<div class="text-[10px] font-bold text-crimson-700">${notes.join(' • ')}</div>` : `<div class="text-[10px] font-bold text-emerald-700">✅ Ganó todos sus cursos</div>`}
+                            <div class="text-[10px] font-bold text-emerald-700">✅ Ganó todos sus cursos</div>
+                            ${notes.length ? `<div class="text-[10px] font-bold text-amber-700">${notes.join(' • ')} — revisar con el maestro</div>` : ''}
                         </div>
                         <div class="shrink-0 text-center rounded-lg px-2.5 py-1 bg-navy-900 text-white">
                             <div class="text-lg font-extrabold leading-none">${evTopAvgText(r)}</div>
@@ -6855,7 +6870,18 @@
                     <button type="button" onclick="evDownloadTopExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
                 </div>
                 <p class="text-[11px] text-slate-600 mb-2">🏅 Alumnos con el <b>promedio más alto</b> ${evSectionFilter ? 'de esta sección' : 'de todo el instituto'}, según el ${escapeAttr(evTopBaseLabel())}. El promedio es el mismo que sale en ${evTopBase === 'promedio' ? 'el <b>promedio general de la tarjeta</b>' : 'la última columna del <b>consolidado</b>'}. Toque un alumno para ver la nota de cada curso.</p>
-                <div class="space-y-2">${cards || '<p class="text-slate-500 py-4 text-center">No hay notas para este filtro.</p>'}</div>`;
+                <div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 mb-2 text-[11px] text-navy-900">📌 <b>Regla del instituto:</b> solo puede ser abanderado el alumno que <b>no ha perdido ningún curso</b>${evTopBase === 'promedio' ? ' en ninguna unidad' : ''}. Aunque tenga el promedio más alto, si perdió un curso no aparece en esta lista.</div>
+                <div class="space-y-2">${cards || '<p class="text-slate-500 py-4 text-center">Ningún alumno ganó todos sus cursos con este filtro.</p>'}</div>
+                ${excluded.length ? `
+                <details class="mt-4 border border-red-200 rounded-xl bg-red-50/40">
+                    <summary class="px-3 py-2 font-bold text-crimson-700 cursor-pointer text-[12px]">🚫 No pueden ser abanderados (${excluded.length}) — perdieron uno o más cursos</summary>
+                    <div class="px-3 pb-2.5 space-y-1.5 text-[11px]">
+                        ${excluded.map(r => `<div class="border-t border-red-100 pt-1.5">
+                            <div class="flex justify-between gap-2"><b class="text-navy-900">${escapeAttr(r.st.name)}</b><span class="text-slate-500 shrink-0">promedio ${evTopAvgText(r)}</span></div>
+                            <div class="text-[10px] text-slate-500">${showSec ? escapeAttr(evSectionLabel(r.sec.cls)) + ' • ' : ''}Perdió: <span class="text-crimson-700 font-bold">${r.failed.map(f => `${escapeAttr(f.name)} (${escapeAttr(f.detail)})`).join(', ')}</span></div>
+                        </div>`).join('')}
+                    </div>
+                </details>` : ''}`;
         }
 
         // ---------- Exportaciones ----------
@@ -7047,7 +7073,7 @@
 
         function evTopRows() {
             const showSec = !evSectionFilter;
-            return evTopView.map(r => [`${r.pos}.º`, r.st.name, ...(showSec ? [evSectionLabel(r.sec.cls)] : []), evTopAvgText(r), r.tie ? evTopExactText(r) : '', r.courses.length, `${evFormatGrade(r.low.nota)} (${r.low.name})`, evTopNotes(r).join(' • ').replace(/⚠️ /g, '') || 'Ganó todos sus cursos']);
+            return evTopView.map(r => [`${r.pos}.º`, r.st.name, ...(showSec ? [evSectionLabel(r.sec.cls)] : []), evTopAvgText(r), r.tie ? evTopExactText(r) : '', r.courses.length, `${evFormatGrade(r.low.nota)} (${r.low.name})`, ['Ganó todos sus cursos', ...evTopNotes(r).map(x => x.replace(/⚠️ /g, ''))].join(' • ')]);
         }
 
         function evTopTitleParts() {
@@ -7060,7 +7086,7 @@
             const showSec = !evSectionFilter;
             evMakePdf({
                 title: 'MEJORES ALUMNOS — CUADRO DE HONOR',
-                subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'promedio de todas las unidades' : evTopBase} • ${t.limit}`,
+                subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'promedio de todas las unidades' : evTopBase} • ${t.limit} • Solo alumnos que no han perdido ningún curso`,
                 columns: [{ label: 'Puesto', w: 7 }, { label: 'Alumno', w: 34, align: 'left' }, ...(showSec ? [{ label: 'Sección', w: 14 }] : []), { label: 'Promedio', w: 9 }, { label: 'Desempate', w: 9 }, { label: 'Cursos', w: 7 }, { label: 'Nota más baja', w: 22, align: 'left' }, { label: 'Observación', w: 18, align: 'left' }],
                 rows: evTopRows(),
                 signatures: ['Comisión de Evaluación', 'Director(a)']
@@ -7074,6 +7100,10 @@
                 name: 'Mejores alumnos', title: `Mejores alumnos — ${t.scope} — según ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase}`,
                 columns: [{ label: 'Puesto', width: 8 }, { label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Promedio', width: 10 }, { label: 'Desempate', width: 11 }, { label: 'Cursos', width: 8 }, { label: 'Nota más baja', width: 34 }, { label: 'Observación', width: 28 }],
                 rows: evTopRows()
+            }, {
+                name: 'No pueden ser abanderados', title: `Perdieron uno o más cursos (no pueden ser abanderados) — ${t.scope}`,
+                columns: [{ label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Promedio', width: 10 }, { label: 'Cursos perdidos', width: 60 }],
+                rows: evTopExcluded.map(r => [r.st.name, ...(showSec ? [evSectionLabel(r.sec.cls)] : []), evTopAvgText(r), r.failed.map(f => `${f.name} (${f.detail})`).join(', ')])
             }]);
         };
 
