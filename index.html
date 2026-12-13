@@ -330,7 +330,7 @@
                         <button onclick="openNewClassModal()" class="flex-1 sm:flex-none min-w-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all">
                             <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">Nuevo Grado / Sección (Guía)</span>
                         </button>
-                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
+                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
                             <i data-lucide="siren" class="w-3.5 h-3.5 shrink-0"></i> Emergencia
                         </button>
                         <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-navy-800 hover:bg-navy-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 border border-brass-400/60 transition-all" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
@@ -5732,7 +5732,7 @@
         }
 
         window.openEmergencyModule = () => {
-            if (!currentUser) return;
+            if (!currentUser || !isEmergencyCommission()) return;
             document.getElementById('emergencyModal').classList.remove('hidden');
             document.getElementById('emTabRegistro').textContent = isEmergencyCommission() ? 'Registro' : 'Mis reportes';
             if (!incidentFormStudent && !incidentEditingId) resetIncidentForm();
@@ -6195,6 +6195,9 @@
         function updateEvaluationButtonVisibility() {
             const btn = document.getElementById('btnEvaluationModule');
             if (btn) btn.classList.toggle('hidden', !isEvaluationCommission());
+            // Emergencia: solo el administrador y las cuentas asignadas a la Comisión de Emergencia
+            const em = document.getElementById('btnEmergencyModule');
+            if (em) em.classList.toggle('hidden', !(currentUser && isEmergencyCommission()));
         }
 
         function evCourseKey(name) {
@@ -7378,6 +7381,7 @@
             evRecRecords = {};
             evConfigCursos = [];
             document.getElementById('btnEvaluationModule')?.classList.add('hidden');
+            document.getElementById('btnEmergencyModule')?.classList.add('hidden');
             document.getElementById('evaluationModal')?.classList.add('hidden');
             incidentsCache = [];
             incidentsLoaded = false;
