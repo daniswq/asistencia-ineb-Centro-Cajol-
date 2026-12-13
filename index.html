@@ -625,6 +625,10 @@
                             </div>
                         </div>
                     </div>
+                    <div id="unsentChangesBanner" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        <span class="font-bold flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i> Cambiaste notas después de enviar este cuadro. El guía todavía tiene la versión anterior.</span>
+                        <button type="button" onclick="sendGradebookToGuide()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold">Reenviar al guía</button>
+                    </div>
                     <div id="gradesTableContainer" class="hidden bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead id="gradesTableHead" class="text-white text-[10px]" style="background-color: #0B1F3F;"></thead>
@@ -2579,37 +2583,106 @@
             return normalizeKeyToken(s);
         }
 
+        // Todas las salidas (pantalla, PDF y Excel) muestran la nota exacta, con hasta 2 decimales,
+        // y aprueban con el mismo criterio: nota >= 60. Así nunca aparece "60" en un lado y 59.5 en otro.
+        function roundGrade2(v) {
+            return Math.round(Number(v) * 100) / 100;
+        }
+        function formatGradeValue(v) {
+            if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return '';
+            return String(roundGrade2(v));
+        }
+
+        function gradeNameDistance(a, b) {
+            if (a === b) return 0;
+            if (Math.abs(a.length - b.length) > 3) return 99;
+            const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+            for (let i = 1; i <= a.length; i++) {
+                let diag = prev[0];
+                prev[0] = i;
+                for (let j = 1; j <= b.length; j++) {
+                    const tmp = prev[j];
+                    prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+                    diag = tmp;
+                }
+            }
+            return prev[b.length];
+        }
+
+        // ¿La nota guardada es de este alumno? Se compara el nombre guardado con la nota y el nombre
+        // actual del alumno. Acepta correcciones pequeñas (una letra, tildes) o agregar/quitar un nombre
+        // o apellido; rechaza nombres distintos (p. ej. si cambiaron las claves de la lista).
+        function scoreEntryBelongsTo(entry, student) {
+            const en = normalizeText((entry && (entry.studentName || entry.name || entry.estudiante)) || '');
+            const sn = normalizeText((student && student.name) || '');
+            if (!en || !sn) return true;
+            if (en === sn) return true;
+            if (gradeNameDistance(en, sn) <= 2) return true;
+            const et = en.split(' ').filter(Boolean);
+            const st = sn.split(' ').filter(Boolean);
+            const [small, big] = et.length <= st.length ? [et, st] : [st, et];
+            return small.length >= 2 && small.every(t => big.includes(t));
+        }
+
+        // Busca la nota de un alumno en una unidad. Orden: misma clave (si el nombre coincide), mismo
+        // código, nombre completo idéntico, y por último la clave guardada dentro de la nota.
         function resolveStudentScoreEntry(unitObj, student) {
             const scores = (unitObj && unitObj.scores) || {};
             if (!student) return null;
-            if (student.id !== undefined && scores[student.id]) {
-                return scores[student.id];
-            }
+            const direct = (student.id !== undefined) ? scores[student.id] : null;
+            if (direct && typeof direct === 'object' && scoreEntryBelongsTo(direct, student)) return direct;
             const targetIdTrim = String(student.id || '').trim();
             const targetIdNum = normalizeNumericClave(targetIdTrim);
             const targetCodeNorm = normalizeText(student.studentCode || '');
             const targetNormName = normalizeText(student.name || '');
-            for (const key of Object.keys(scores)) {
-                const entry = scores[key];
-                if (!entry || typeof entry !== 'object') continue;
+            const entries = Object.keys(scores).map(k => [k, scores[k]]).filter(([, e]) => e && typeof e === 'object');
+            if (targetCodeNorm) {
+                const byCode = entries.find(([, e]) => normalizeText(e.studentCode || '') === targetCodeNorm);
+                if (byCode) return byCode[1];
+            }
+            if (targetNormName) {
+                const byName = entries.find(([, e]) => normalizeText(e.studentName || e.name || e.estudiante || '') === targetNormName);
+                if (byName) return byName[1];
+            }
+            for (const [key, entry] of entries) {
+                if (entry === direct) continue;
                 const entryKeyTrim = String(key).trim();
                 const entryIdTrim = String(entry.studentId || entry.id || entryKeyTrim).trim();
-                if (targetIdTrim && (entryKeyTrim === targetIdTrim || entryIdTrim === targetIdTrim)) {
-                    return entry;
-                }
-                if (targetIdNum && /^\d+$/.test(targetIdTrim) && (normalizeNumericClave(entryKeyTrim) === targetIdNum || normalizeNumericClave(entryIdTrim) === targetIdNum)) {
-                    return entry;
-                }
-                const entryCodeNorm = normalizeText(entry.studentCode || '');
-                if (targetCodeNorm && entryCodeNorm && targetCodeNorm === entryCodeNorm) {
-                    return entry;
-                }
-                // Solo nombre completo idéntico: parecidos (mismo primer nombre y apellido) podían dar
-                // a un alumno la nota de otro, por ejemplo entre hermanos.
-                const entryName = normalizeText(entry.studentName || entry.name || entry.estudiante || '');
-                if (targetNormName && entryName && entryName === targetNormName) return entry;
+                const sameId = (targetIdTrim && (entryKeyTrim === targetIdTrim || entryIdTrim === targetIdTrim)) ||
+                    (targetIdNum && /^\d+$/.test(targetIdTrim) && (normalizeNumericClave(entryKeyTrim) === targetIdNum || normalizeNumericClave(entryIdTrim) === targetIdNum));
+                if (sameId && scoreEntryBelongsTo(entry, student)) return entry;
             }
             return null;
+        }
+
+        // Nota guardada con la clave del alumno pero a nombre de otra persona (no se usa; se avisa).
+        function describeScoreNameConflict(unitObj, student) {
+            const scores = (unitObj && unitObj.scores) || {};
+            const direct = student && student.id !== undefined ? scores[student.id] : null;
+            if (!direct || typeof direct !== 'object' || scoreEntryBelongsTo(direct, student)) return null;
+            if (resolveStudentScoreEntry(unitObj, student)) return null;
+            return String(direct.studentName || direct.name || '');
+        }
+
+        // Antes de escribir una nota: la nota de este alumno queda bajo su clave actual. Si bajo esa clave
+        // había una nota de otra persona (por cambio de claves), se aparta para no perderla ni mezclarla.
+        function ensureOwnScoreEntry(unitObj, studentObj, studentId) {
+            const scores = unitObj.scores;
+            const current = scores[studentId];
+            const resolved = resolveStudentScoreEntry(unitObj, studentObj || { id: studentId });
+            if (current && resolved !== current) {
+                scores[`apartada_${String(studentId).replace(/[^A-Za-z0-9]/g, '')}_${Date.now()}`] = current;
+                delete scores[studentId];
+            }
+            if (resolved && resolved !== current) {
+                const oldKey = Object.keys(scores).find(k => scores[k] === resolved);
+                scores[studentId] = { ...resolved, acts: Array.isArray(resolved.acts) ? [...resolved.acts] : Array(10).fill('') };
+                if (oldKey && oldKey !== studentId) delete scores[oldKey];
+            }
+            if (!scores[studentId]) {
+                scores[studentId] = { acts: Array(10).fill(''), exam: '', studentName: studentObj?.name || '', studentId };
+            }
+            return scores[studentId];
         }
 
         function computeStudentGradeTotals(unitObj, studentOrId) {
@@ -2640,6 +2713,35 @@
             zona = Math.round(zona * 100) / 100;
             const total = Math.round((zona + exam) * 100) / 100;
             return { zona, exam, total, hasAnyScore };
+        }
+
+        // Huella de una unidad (actividades + notas) para saber si el maestro cambió algo después de enviar.
+        function gradeUnitFingerprint(unitObj) {
+            const u = unitObj || {};
+            const acts = (Array.isArray(u.activities) ? u.activities : []).map(a => [String(a && a.name || ''), Number(a && a.max) || 0]);
+            const scores = u.scores || {};
+            const norm = (v) => (v === '' || v === null || v === undefined) ? '' : String(Number(v));
+            const rows = Object.keys(scores).sort().map(k => {
+                const sc = scores[k] || {};
+                const a = Array.isArray(sc.acts) ? sc.acts : [];
+                return [k, Array.from({ length: 10 }, (_, i) => norm(a[i])).join(','), norm(sc.exam)].join('|');
+            }).filter(rw => !/^[^|]*\|,{9}\|$/.test(rw));
+            return JSON.stringify([acts, Number(u.examMax) || 30, rows]);
+        }
+
+        function updateUnsentChangesBanner(cls, isReadOnlyMode) {
+            const el = document.getElementById('unsentChangesBanner');
+            if (!el) return;
+            let show = false;
+            if (cls && !isReadOnlyMode) {
+                const container = myGradebooksByClass[cls.id];
+                const sheet = container && container.sheets ? container.sheets[activeSheetId] : null;
+                const sent = sheet && sheet.sentFingerprints ? sheet.sentFingerprints[activeGradeUnit] : null;
+                if (sent && sheet.units && sheet.units[activeGradeUnit]) {
+                    show = gradeUnitFingerprint(sheet.units[activeGradeUnit]) !== sent;
+                }
+            }
+            el.classList.toggle('hidden', !show);
         }
 
         function scheduleSaveGradebook() {
@@ -2874,13 +2976,25 @@
             Object.keys(gb.units || {}).forEach((uKey) => {
                 const uData = gb.units[uKey] || {};
                 const rawScores = uData.scores && typeof uData.scores === 'object' ? uData.scores : {};
+                // Cada nota se envía bajo la clave ACTUAL de su alumno (verificada por nombre). Si la lista se
+                // renumeró, la nota de otra persona que quedó en una clave se aparta y no se le asigna a nadie.
                 const enrichedScores = {};
-                Object.keys(rawScores).forEach((stId) => {
-                    const sc = rawScores[stId] || {};
-                    enrichedScores[stId] = {
-                        ...sc,
-                        studentName: sc.studentName || studentNameMap[stId] || ''
-                    };
+                const usedEntries = new Set();
+                const roster = (cls.students || []).filter(st => st && st.id);
+                const place = (st) => {
+                    if (enrichedScores[st.id]) return;
+                    const e = resolveStudentScoreEntry({ scores: rawScores }, st);
+                    if (!e || typeof e !== 'object' || usedEntries.has(e)) return;
+                    usedEntries.add(e);
+                    enrichedScores[st.id] = { ...e, studentId: st.id, studentName: e.studentName || st.name || '' };
+                };
+                roster.filter(st => rawScores[st.id] && scoreEntryBelongsTo(rawScores[st.id], st)).forEach(place);
+                roster.forEach(place);
+                Object.keys(rawScores).forEach((k) => {
+                    const sc = rawScores[k];
+                    if (!sc || typeof sc !== 'object' || usedEntries.has(sc)) return;
+                    const key = (studentNameMap[k] !== undefined || enrichedScores[k]) ? `apartada_${String(k).replace(/[^A-Za-z0-9]/g, '')}` : k;
+                    enrichedScores[key] = { ...sc, studentName: sc.studentName || '' };
                 });
                 cleanUnits[uKey] = {
                     activities: Array.isArray(uData.activities) ? uData.activities : [],
@@ -2892,9 +3006,12 @@
             const payloadRef = doc(db, "aulas_catalogo", targetDocId, "cuadros_enviados", payloadId);
             const sentAt = new Date().toISOString();
             let changedCells = {};
+            let prev = null;
+            let prevReadOk = false;
             try {
                 const prevSnap = await getDoc(payloadRef);
-                const prev = prevSnap.exists() ? prevSnap.data() : null;
+                prev = prevSnap.exists() ? prevSnap.data() : null;
+                prevReadOk = true;
                 const prevSentUnits = prev && prev.unidadesEnviadas ? Object.keys(prev.unidadesEnviadas).map(normalizeUnitName) : [];
                 if (prev && prevSentUnits.includes(activeGradeUnit)) {
                     const findUnit = (units) => {
@@ -2920,10 +3037,24 @@
             } catch (_) {
                 changedCells = {};
             }
+            // La copia del guía debe ser idéntica al cuadro del maestro: cada unidad con notas (y siempre la
+            // unidad que se envía) se reemplaza completa, sin mezclarse con restos del envío anterior.
+            // Las unidades que en este teléfono están vacías se conservan como estaban en el último envío.
+            const unitHasData = (u) => Object.values((u && u.scores) || {}).some(sc => sc && (
+                (Array.isArray(sc.acts) && sc.acts.some(v => v !== '' && v !== null && v !== undefined)) ||
+                (sc.exam !== '' && sc.exam !== null && sc.exam !== undefined)));
+            const finalUnits = {};
+            const replacedUnits = new Set(Object.keys(cleanUnits)
+                .filter(k => normalizeUnitName(k) === activeGradeUnit || unitHasData(cleanUnits[k]))
+                .map(k => normalizeUnitName(k)));
+            Object.keys((prev && prev.units) || {}).forEach((k) => {
+                if (!replacedUnits.has(normalizeUnitName(k))) finalUnits[k] = prev.units[k];
+            });
+            Object.keys(cleanUnits).forEach((k) => {
+                if (replacedUnits.has(normalizeUnitName(k)) || !finalUnits[k]) finalUnits[k] = cleanUnits[k];
+            });
             try {
-                await setDoc(
-                    payloadRef,
-                    {
+                const docBody = {
                         id: payloadId,
                         sheetId: activeSheetId,
                         classId: cls.id,
@@ -2935,12 +3066,21 @@
                         readOnly: true,
                         updatedAt: sentAt,
                         ultimaUnidadEnviada: activeGradeUnit,
-                        unidadesEnviadas: { [activeGradeUnit]: sentAt },
-                        cambiosPorUnidad: { [activeGradeUnit]: JSON.stringify(changedCells) },
-                        units: cleanUnits
-                    },
-                    { merge: true }
-                );
+                        unidadesEnviadas: { ...((prev && prev.unidadesEnviadas) || {}), [activeGradeUnit]: sentAt },
+                        cambiosPorUnidad: { ...((prev && prev.cambiosPorUnidad) || {}), [activeGradeUnit]: JSON.stringify(changedCells) },
+                        units: finalUnits
+                };
+                if (prevReadOk) {
+                    await setDoc(payloadRef, docBody);
+                } else {
+                    await setDoc(payloadRef, { ...docBody, units: cleanUnits }, { merge: true });
+                }
+                const sentSheet = myGradebooksByClass[cls.id] && myGradebooksByClass[cls.id].sheets
+                    ? myGradebooksByClass[cls.id].sheets[activeSheetId] : null;
+                if (sentSheet && cleanUnits[activeGradeUnit]) {
+                    sentSheet.sentFingerprints = { ...(sentSheet.sentFingerprints || {}), [activeGradeUnit]: gradeUnitFingerprint(cleanUnits[activeGradeUnit]) };
+                    scheduleSaveGradebook();
+                }
                 await loadReceivedGradebooksForClass(cls, true);
                 renderGradesUI();
                 showToast(`Cuadro "${courseTitle}" (${activeGradeUnit}) enviado al maestro guía en modo solo lectura.`, 'success');
@@ -3147,14 +3287,7 @@
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = gb.units[activeGradeUnit];
             const studentObj = cls.students.find(st => st.id === studentId);
-            if (!unitObj.scores[studentId]) {
-                unitObj.scores[studentId] = {
-                    acts: Array(10).fill(''),
-                    exam: '',
-                    studentName: studentObj?.name || '',
-                    studentId
-                };
-            }
+            ensureOwnScoreEntry(unitObj, studentObj, studentId);
             if (studentObj?.name) unitObj.scores[studentId].studentName = studentObj.name;
             unitObj.scores[studentId].studentId = studentId;
             if (!Array.isArray(unitObj.scores[studentId].acts)) unitObj.scores[studentId].acts = Array(10).fill('');
@@ -3176,6 +3309,7 @@
                 totalEl.textContent = total;
                 totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}`;
             }
+            updateUnsentChangesBanner(cls, false);
             scheduleSaveGradebook();
         };
 
@@ -3186,14 +3320,7 @@
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = gb.units[activeGradeUnit];
             const studentObj = cls.students.find(st => st.id === studentId);
-            if (!unitObj.scores[studentId]) {
-                unitObj.scores[studentId] = {
-                    acts: Array(10).fill(''),
-                    exam: '',
-                    studentName: studentObj?.name || '',
-                    studentId
-                };
-            }
+            ensureOwnScoreEntry(unitObj, studentObj, studentId);
             if (studentObj?.name) unitObj.scores[studentId].studentName = studentObj.name;
             unitObj.scores[studentId].studentId = studentId;
             const maxExam = Number(unitObj.examMax) || 30;
@@ -3214,6 +3341,7 @@
                 totalEl.textContent = total;
                 totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}`;
             }
+            updateUnsentChangesBanner(cls, false);
             scheduleSaveGradebook();
         };
 
@@ -3422,6 +3550,7 @@
             }
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = isReadOnlyMode ? getActiveReadOnlyUnitObj(loadedReadOnlyItem) : gb.units[activeGradeUnit];
+            updateUnsentChangesBanner(cls, isReadOnlyMode || !showBottomTable);
             const unitSelect = document.getElementById('gradebookUnitSelect');
             if (unitSelect) unitSelect.value = activeGradeUnit;
             document.getElementById('gradebookUnitSelectWrap')?.classList.toggle('hidden', isReadOnlyMode);
@@ -3759,6 +3888,9 @@
             const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 0, 0];
             const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 8, color = [15, 23, 42] } = {}) => {
                 pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+                if (/^-?[\d.,]+$/.test(String(text))) {
+                    while (size > 5 && (pdf.setFontSize(size), pdf.getTextWidth(String(text))) > w - 4.5) size -= 0.5;
+                }
                 pdf.setFontSize(size);
                 pdf.setTextColor(...color);
                 const lines = pdf.splitTextToSize(String(text), w - 4);
@@ -3937,7 +4069,7 @@
         }
 
         function itemHasUnit(src, unitLabel) {
-            return Boolean(getUnitObjByName(src, unitLabel));
+            return Boolean(getUnitObjByName(src, unitLabel)) && getSentUnitsOfItem(src).includes(unitLabel);
         }
 
         // Cuadro que se usa para un área. Si se indica la unidad, solo cuentan los cuadros que traen
@@ -3959,7 +4091,7 @@
 
         // Revisión antes de generar consolidado o tarjetas: cuadros que no encajan en ninguna área y
         // áreas con más de un cuadro (solo se usa el más reciente). Devuelve false si el guía cancela.
-        function confirmAreaSourcesBeforeExport(receivedList, unitLabels) {
+        function confirmAreaSourcesBeforeExport(receivedList, unitLabels, students) {
             const fmtDate = (iso) => {
                 const d = new Date(iso || 0);
                 return Number.isNaN(d.getTime()) || !iso ? 'sin fecha' : d.toLocaleString('es-GT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -3975,6 +4107,19 @@
                     const used = getReceivedCoursebookForArea(receivedList, areaName, u);
                     const others = cands.filter(it => it !== used);
                     lines.push(`• ${areaName} (${u}): hay ${cands.length} cuadros. Se usa ${who(used)}. Se ignora: ${others.map(who).join('; ')}.`);
+                });
+            });
+            // Notas guardadas con la clave de un alumno pero a nombre de otra persona (cambio de claves):
+            // no se le asignan a ese alumno; el maestro debe reenviar su cuadro.
+            (students || []).forEach((st) => {
+                CNB_AREAS.forEach((areaName) => {
+                    unitLabels.forEach((u) => {
+                        const src = getReceivedCoursebookForArea(receivedList, areaName, u);
+                        if (!src) return;
+                        const other = describeScoreNameConflict(getUnitObjByName(src, u), st);
+                        if (other === null) return;
+                        lines.push(`• ${areaName} (${u}): en el cuadro de ${src.senderName || 'maestro sin nombre'}, la clave ${st.id} tiene la nota de "${other || 'otro nombre'}", no de "${st.name}". Esa nota NO se le pone a ${st.name}; pide al maestro que revise la nota de ${st.name} en su cuadro y lo reenvíe.`);
+                    });
                 });
             });
             if (lines.length === 0) return true;
@@ -4037,7 +4182,7 @@
                     : 'No hay cuadros en "Cuadro cursos" para generar el consolidado.', 'error');
                 return null;
             }
-            if (!confirmAreaSourcesBeforeExport(receivedList, [targetUnit])) return null;
+            if (!confirmAreaSourcesBeforeExport(receivedList, [targetUnit], cls.students || [])) return null;
             const sources = CNB_AREAS.map(areaName => {
                 const src = getReceivedCoursebookForArea(receivedList, areaName, targetUnit);
                 return src ? getUnitObjByName(src, targetUnit) : null;
@@ -4205,7 +4350,7 @@
             });
             const n6 = sheet.getCell('N6');
             n6.value = { formula: 'AVERAGE(D6:M6)', result: 100 };
-            n6.numFmt = '0';
+            n6.numFmt = 'General';
             n6.font = { name: 'Calibri', size: 11, bold: true, color: GOLD };
             n6.fill = NAVY;
             n6.border = allB;
@@ -4225,12 +4370,12 @@
                 [2, 3].forEach(c => { row.getCell(c).font = { name: 'Calibri', size: 11, color: BLACK }; });
                 rw.scores.forEach((v, i) => {
                     const c = row.getCell(4 + i);
-                    c.value = v === null ? null : v;
-                    c.font = { name: 'Calibri', size: 11, color: (!rw.retired && v !== null && v < 60) ? { argb: 'FFFF0000' } : BLACK };
+                    c.value = v === null ? null : roundGrade2(v);
+                    c.font = { name: 'Calibri', size: 11, color: (!rw.retired && v !== null && roundGrade2(v) < 60) ? { argb: 'FFFF0000' } : BLACK };
                 });
                 const n = row.getCell(14);
-                n.value = { formula: `IFERROR(AVERAGE(D${rNum}:M${rNum}),"")`, result: rw.avg === null ? '' : rw.avg };
-                n.numFmt = '0';
+                n.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:M${rNum}),2),"")`, result: rw.avg === null ? '' : roundGrade2(rw.avg) };
+                n.numFmt = 'General';
                 n.font = { name: 'Calibri', size: 11, color: WHITE };
                 n.fill = rw.retired ? RED_FILL : NAVY;
                 for (let c = 1; c <= 14; c++) {
@@ -4284,9 +4429,13 @@
             const fixedH = H_IMG + H_TITLE + H_INFO * 2 + H_BAR + H_ROT + H_COLHDR + H_SIG;
             const rowH = Math.max(8, Math.min(21, (PAGE_H - M * 2 - fixedH) / Math.max(1, rows.length)));
             const fontRow = Math.min(10, rowH * 0.62);
-            const fmt = (v) => (v === null || v === undefined) ? '' : String(Math.round(v));
+            const fmt = (v) => formatGradeValue(v);
             const txt = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0] } = {}) => {
                 pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+                // Una nota (p. ej. 59.75) nunca se parte en dos líneas: se achica la letra hasta que quepa.
+                if (/^-?[\d.,]+$/.test(String(text))) {
+                    while (size > 5 && (pdf.setFontSize(size), pdf.getTextWidth(String(text))) > w - 4.5) size -= 0.5;
+                }
                 pdf.setFontSize(size);
                 pdf.setTextColor(...color);
                 const lines = pdf.splitTextToSize(String(text), w - 4);
@@ -4356,7 +4505,7 @@
                 rw.scores.forEach((v, i) => {
                     const c = 3 + i;
                     box(colX[c], y, colW[c], rowH, fill);
-                    txt(fmt(v), colX[c], y, colW[c], rowH, { size: fontRow, color: (!rw.retired && v !== null && v < 60) ? [255, 0, 0] : [0, 0, 0] });
+                    txt(fmt(v), colX[c], y, colW[c], rowH, { size: fontRow, color: (!rw.retired && v !== null && roundGrade2(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
                 });
                 const last = colW.length - 1;
                 box(colX[last], y, colW[last], rowH, rw.retired ? [255, 0, 0] : NAVY);
@@ -4728,9 +4877,12 @@
             const H_IMG = 62, H_TITLE = 15, H_INFO = 14, H_HEAD = 26, H_ROW = 14, H_TOT = 17;
             const CARD_H = H_IMG + H_TITLE + H_INFO * 2 + H_HEAD + H_ROW * CNB_AREAS.length + H_TOT;
             const GAP = (936 - M * 2 - CARD_H * 3) / 2;
-            const fmt = (v) => (v === null || v === undefined) ? '' : String(Math.round(v));
+            const fmt = (v) => formatGradeValue(v);
             const cellText = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0], font = 'helvetica' } = {}) => {
                 pdf.setFont(font, bold ? 'bold' : 'normal');
+                if (/^-?[\d.,]+$/.test(String(text))) {
+                    while (size > 5 && (pdf.setFontSize(size), pdf.getTextWidth(String(text))) > w - 4.5) size -= 0.5;
+                }
                 pdf.setFontSize(size);
                 pdf.setTextColor(...color);
                 const lines = pdf.splitTextToSize(String(text), w - 4);
@@ -4756,7 +4908,7 @@
                 pdf.line(xC, y, xC, y + H_TITLE);
                 pdf.line(xEnd, y, xEnd, y + H_TITLE);
                 pdf.line(xC, y + H_TITLE, xEnd, y + H_TITLE);
-                cellText('TARJETA DE CALIFICACIONES  2026', xC, y, xF + colW[4] - xC, H_TITLE, { bold: true, size: 10 });
+                cellText(`TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`, xC, y, xF + colW[4] - xC, H_TITLE, { bold: true, size: 10 });
                 y += H_TITLE;
                 const info = [
                     [`Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`, `Clave: ${st.id}`, `Grado: ${gradeText}`],
@@ -4785,7 +4937,7 @@
                     cellText(r.area, colX[1], y, colW[1], H_ROW, { align: 'left', size: 9 });
                     r.units.forEach((v, u) => {
                         box(colX[2 + u], y, colW[2 + u], H_ROW);
-                        cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && v < 60) ? [255, 0, 0] : [0, 0, 0] });
+                        cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && roundGrade2(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
                     });
                     box(colX[6], y, colW[6], H_ROW);
                     cellText(fmt(r.final), colX[6], y, colW[6], H_ROW, { bold: true, size: 9.5 });
@@ -4825,7 +4977,7 @@
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
                 return;
             }
-            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS)) return;
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [])) return;
             const students = cls.students || [];
             if (students.length === 0) {
                 showToast('Esta sección no tiene alumnos.', 'error');
@@ -4857,7 +5009,7 @@
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
                 return;
             }
-            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS)) return;
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [])) return;
             const headerAsset = (await loadImageAssetWithRatio('encabezado-tarjeta.png')) || (await loadImageAssetWithRatio('encabezado1.png'));
             const workbook = new ExcelJS.Workbook();
             // Diseño de la plantilla oficial "TARJETA 2DO B 2026" con márgenes mínimos: hoja oficio (Folio 8.5x13),
@@ -4912,7 +5064,7 @@
                 const titleRow = r0 + 3;
                 sheet.mergeCells(`C${titleRow}:F${titleRow}`);
                 const titleCell = sheet.getCell(`C${titleRow}`);
-                titleCell.value = '                                               TARJETA DE CALIFICACIONES  2026';
+                titleCell.value = `                                               TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`;
                 titleCell.font = { name: 'Calibri', size: 12, bold: true, color: BLACK };
                 titleCell.alignment = { horizontal: 'center' };
                 titleCell.border = { left: thin, bottom: thin };
@@ -4981,9 +5133,9 @@
                     unitVals.forEach((uv, uIdx) => {
                         const cell = row.getCell(4 + uIdx);
                         const isNum = typeof uv === 'number' && !Number.isNaN(uv);
-                        cell.value = isNum ? uv : null;
+                        cell.value = isNum ? roundGrade2(uv) : null;
                         if (isNum) unitColumnValues[uIdx].push(uv);
-                        cell.font = { name: 'Calibri', size: 12, color: isNum && uv < 60 ? RED : BLACK };
+                        cell.font = { name: 'Calibri', size: 12, color: isNum && roundGrade2(uv) < 60 ? RED : BLACK };
                         cell.alignment = { horizontal: 'center', vertical: 'middle' };
                         cell.fill = WHITE_FILL;
                         cell.border = allBorders;
@@ -4991,8 +5143,8 @@
                     const rowAvg = avgOf(unitVals);
                     if (rowAvg !== '') finalValues.push(rowAvg);
                     const finalCell = row.getCell(8);
-                    finalCell.value = { formula: `IFERROR(AVERAGE(D${rNum}:G${rNum}),"")`, result: rowAvg };
-                    finalCell.numFmt = '0';
+                    finalCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),2),"")`, result: rowAvg === '' ? '' : roundGrade2(rowAvg) };
+                    finalCell.numFmt = 'General';
                     finalCell.font = { name: 'Calibri Light', size: 12, bold: true, color: BLACK };
                     finalCell.alignment = { horizontal: 'center', vertical: 'middle' };
                     finalCell.border = allBorders;
@@ -5013,16 +5165,17 @@
                     const res = avgOf(unitColumnValues[uIdx]);
                     if (res !== '') unitTotals.push(res);
                     const cell = sheet.getCell(`${colLet}${totRow}`);
-                    cell.value = { formula: `IFERROR(AVERAGE(${colLet}${areasStartRow}:${colLet}${areasEndRow}),"")`, result: res };
-                    cell.numFmt = '0';
+                    cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${areasStartRow}:${colLet}${areasEndRow}),2),"")`, result: res === '' ? '' : roundGrade2(res) };
+                    cell.numFmt = 'General';
                     cell.font = { name: 'Calibri Light', size: 12, bold: true, color: WHITE };
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
                     cell.fill = NAVY_FILL;
                     cell.border = allBorders;
                 });
                 const grandCell = sheet.getCell(`H${totRow}`);
-                grandCell.value = { formula: `IFERROR(AVERAGE(D${totRow}:G${totRow}),"")`, result: avgOf(unitTotals) };
-                grandCell.numFmt = '0';
+                const grandRes = avgOf(unitTotals);
+                grandCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${totRow}:G${totRow}),2),"")`, result: grandRes === '' ? '' : roundGrade2(grandRes) };
+                grandCell.numFmt = 'General';
                 grandCell.font = { name: 'Calibri Light', size: 12, color: WHITE };
                 grandCell.alignment = { horizontal: 'center', vertical: 'middle' };
                 grandCell.fill = NAVY_FILL;
@@ -5741,37 +5894,66 @@
             return `${cls.grade} - ${cls.section}`;
         }
 
-        function evUnitObj(item, unit) {
-            const units = (item && item.units) || {};
-            const key = units[unit] ? unit : Object.keys(units).find(k => normalizeUnitName(k) === unit);
-            const uObj = (key && units[key]) || {};
-            return { scores: uObj.scores && typeof uObj.scores === 'object' ? uObj.scores : {} };
-        }
-
-        // Nota de un alumno en un cuadro y unidad: { total, hasAnyScore } o null si el cuadro no tiene esa unidad
-        function evStudentUnitGrade(item, unit, student) {
-            if (!getSentUnitsOfItem(item).includes(unit)) return null;
-            return computeStudentGradeTotals(evUnitObj(item, unit), student);
-        }
-
-        // Promedio de las unidades que el cuadro trae
-        function evStudentAverage(item, student) {
-            const units = getSentUnitsOfItem(item);
-            if (units.length === 0) return null;
-            let sum = 0;
-            let any = false;
-            units.forEach(u => {
-                const g = computeStudentGradeTotals(evUnitObj(item, u), student);
-                sum += g.total;
-                if (g.hasAnyScore) any = true;
+        // La comisión usa EXACTAMENTE los mismos cuadros y cálculos que el consolidado y las tarjetas:
+        // por área y unidad, el cuadro enviado más reciente que trae esa unidad (getReceivedCoursebookForArea).
+        // Los cursos cuyo nombre no corresponde a ninguna área se muestran aparte, avisando que no salen
+        // en el consolidado ni en las tarjetas.
+        function evCourseSlots(sec) {
+            const newest = (list) => list.slice().sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0))[0] || null;
+            const slots = [];
+            CNB_AREAS.forEach((areaName) => {
+                const items = sec.items.filter(it => matchesAreaCourseName(it.courseName, areaName));
+                if (items.length === 0) return;
+                slots.push({
+                    key: 'area:' + areaName, area: areaName, inOfficial: true, items,
+                    pick: (unit) => getReceivedCoursebookForArea(sec.items, areaName, unit),
+                    latest: newest(items)
+                });
             });
-            return { total: Math.round((sum / units.length) * 100) / 100, hasAnyScore: any, units: units.length };
+            const others = new Map();
+            sec.items.filter(it => courseAreaIndex(it.courseName) < 0).forEach(it => {
+                const k = evCourseKey(it.courseName);
+                if (!others.has(k)) others.set(k, []);
+                others.get(k).push(it);
+            });
+            others.forEach((items, k) => slots.push({
+                key: 'curso:' + k, area: null, inOfficial: false, items,
+                pick: (unit) => newest(items.filter(it => itemHasUnit(it, unit))),
+                latest: newest(items)
+            }));
+            return slots;
+        }
+
+        // Nota de un alumno en un cuadro y unidad (mismo cálculo que el consolidado)
+        function evStudentUnitGrade(item, unit, student) {
+            if (!item || !itemHasUnit(item, unit)) return null;
+            const uObj = getUnitObjByName(item, unit);
+            const g = computeStudentGradeTotals(uObj, student);
+            return { ...g, hasAnyScore: hasStudentScoreInUnit(uObj, student) };
+        }
+
+        // Promedio de un área = mismo "Promedio final" de la tarjeta: promedio de las unidades con nota
+        function evStudentSlotAverage(slot, student) {
+            const vals = [];
+            let anyUnit = false;
+            UNIT_KEYS.forEach((u) => {
+                const it = slot.pick(u);
+                if (!it) return;
+                anyUnit = true;
+                const g = evStudentUnitGrade(it, u, student);
+                if (g && g.hasAnyScore) vals.push(g.total);
+            });
+            if (!anyUnit) return null;
+            if (vals.length === 0) return { total: 0, hasAnyScore: false };
+            return { total: vals.reduce((x, y) => x + y, 0) / vals.length, hasAnyScore: true };
+        }
+
+        function evSlotName(slot) {
+            return ((slot.latest && slot.latest.courseName) || slot.area || '').trim();
         }
 
         function evFormatGrade(n) {
-            if (n === null || n === undefined || !Number.isFinite(Number(n))) return '';
-            const v = Math.round(Number(n) * 100) / 100;
-            return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '');
+            return formatGradeValue(n);
         }
 
         // Cursos esperados: la lista guardada por la comisión o, si no hay, todos los cursos recibidos
@@ -5786,14 +5968,16 @@
         }
 
         function evFindItem(sec, courseKey) {
-            return sec.items.find(it => evCourseKey(it.courseName) === courseKey) || null;
+            const same = sec.items.filter(it => evCourseKey(it.courseName) === courseKey)
+                .sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0));
+            return same.find(it => itemHasUnit(it, evUnit)) || same[0] || null;
         }
 
         window.openEvaluationModule = () => {
             if (!isEvaluationCommission()) return;
             document.getElementById('evaluationModal').classList.remove('hidden');
             setEvaluationTab(evTab);
-            loadEvaluationData(false);
+            loadEvaluationData(true);
         };
 
         window.closeEvaluationModule = () => {
@@ -5928,6 +6112,7 @@
                     }).join('')}
                 </tr>
                 ${r.others.length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 1}" class="px-2 py-1 text-[10px] text-slate-500">Otros cursos recibidos en ${escapeAttr(evSectionLabel(r.sec.cls))}: ${r.others.map(o => escapeAttr(o.courseName)).join(', ')}</td></tr>` : ''}
+                ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 1}" class="px-2 py-1 text-[10px] font-bold text-crimson-700">⚠ No salen en el consolidado ni en las tarjetas de ${escapeAttr(evSectionLabel(r.sec.cls))} (el nombre no corresponde a ningún área): ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).map(o => escapeAttr(o.courseName) + ' — ' + escapeAttr(o.senderName || '')).join(', ')}</td></tr>` : ''}
             `).join('');
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -6009,10 +6194,11 @@
             evFilteredSections().forEach(sec => {
                 (sec.cls.students || []).filter(s => s.active !== false).forEach(st => {
                     const lost = [];
-                    sec.items.forEach(it => {
+                    evCourseSlots(sec).forEach(slot => {
+                        const it = slot.pick(evUnit);
                         const g = evStudentUnitGrade(it, evUnit, st);
                         if (!g) return;
-                        if (g.total < EV_MIN_PASS) lost.push({ course: (it.courseName || '').trim(), total: g.total, sinNota: !g.hasAnyScore });
+                        if (roundGrade2(g.total) < EV_MIN_PASS || !g.hasAnyScore) lost.push({ course: (it.courseName || '').trim() + (slot.inOfficial ? '' : ' (fuera del consolidado)'), total: g.total, sinNota: !g.hasAnyScore });
                     });
                     if (lost.length >= evMinLost) out.push({ sec, st, lost });
                 });
@@ -6056,10 +6242,10 @@
         function evGradeStats(list) {
             const vals = list.filter(g => g && g.hasAnyScore).map(g => g.total);
             if (vals.length === 0) return null;
-            const ap = vals.filter(v => v >= EV_MIN_PASS).length;
+            const ap = vals.filter(v => roundGrade2(v) >= EV_MIN_PASS).length;
             return {
                 n: vals.length,
-                avg: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100,
+                avg: roundGrade2(vals.reduce((a, b) => a + b, 0) / vals.length),
                 ap, rep: vals.length - ap,
                 pct: Math.round((ap / vals.length) * 1000) / 10,
                 max: Math.max(...vals), min: Math.min(...vals)
@@ -6073,15 +6259,16 @@
                 const students = (sec.cls.students || []).filter(s => s.active !== false);
                 const secRows = [];
                 const secAll = [];
-                sec.items.forEach(it => {
-                    if (!getSentUnitsOfItem(it).includes(evUnit)) return;
+                evCourseSlots(sec).forEach(slot => {
+                    const it = slot.pick(evUnit);
+                    if (!it) return;
                     const grades = students.map(st => evStudentUnitGrade(it, evUnit, st));
                     const s = evGradeStats(grades);
                     if (!s) return;
                     secRows.push({ course: (it.courseName || '').trim(), teacher: it.senderName || '', ...s });
                     grades.forEach(g => secAll.push(g));
-                    const k = evCourseKey(it.courseName);
-                    if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim(), grades: [] });
+                    const k = slot.area ? 'area:' + slot.area : 'curso:' + evCourseKey(it.courseName);
+                    if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim() || slot.area, grades: [] });
                     grades.forEach(g => byCourse.get(k).grades.push(g));
                 });
                 const total = evGradeStats(secAll);
@@ -6143,15 +6330,17 @@
             const groups = [];
             evFilteredSections().forEach(sec => {
                 const students = (sec.cls.students || []).filter(s => s.active !== false);
-                sec.items.forEach(it => {
+                evCourseSlots(sec).forEach(slot => {
+                    const it = evRecBase === 'promedio' ? slot.latest : slot.pick(evRecBase);
+                    if (!it) return;
                     const course = (it.courseName || '').trim();
                     if (evRecCourseFilter && evCourseKey(course) !== evRecCourseFilter) return;
                     const rows = [];
                     students.forEach(st => {
-                        const g = evRecBase === 'promedio' ? evStudentAverage(it, st) : evStudentUnitGrade(it, evRecBase, st);
-                        if (!g || g.total >= EV_MIN_PASS) return;
+                        const g = evRecBase === 'promedio' ? evStudentSlotAverage(slot, st) : evStudentUnitGrade(it, evRecBase, st);
+                        if (!g || (g.hasAnyScore && roundGrade2(g.total) >= EV_MIN_PASS)) return;
                         const id = evRecId(sec.cls, st, course, evRecBase);
-                        rows.push({ st, nota: g.total, sinNota: !g.hasAnyScore, id, rec: evRecRecords[id] || null });
+                        rows.push({ st, nota: roundGrade2(g.total), sinNota: !g.hasAnyScore, id, rec: evRecRecords[id] || null });
                     });
                     if (rows.length) groups.push({ cls: sec.cls, course, teacher: it.senderName || '', rows });
                 });
