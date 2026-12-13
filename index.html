@@ -2919,10 +2919,25 @@
             }
         }
 
+        // ¿Hay NOTAS (no solo el curso o la unidad que se dejó abierta) distintas a las guardadas en la nube?
+        let gbBaseSigMemo = { json: null, sig: null };
+        function gradebookContentDirty(cls) {
+            if (!cls) return false;
+            const baseJson = privateSavedState.gb[privateDocId(cls.id)] || null;
+            if (gbBaseSigMemo.json !== baseJson) {
+                let base = null;
+                try { base = baseJson ? JSON.parse(baseJson).data : null; } catch (_) { base = null; }
+                gbBaseSigMemo = { json: baseJson, sig: gradebookSignature(base) };
+            }
+            return gradebookSignature(myGradebooksByClass[cls.id]) !== gbBaseSigMemo.sig;
+        }
+
         function scheduleSaveGradebook() {
             if (loadedReadOnlyItem || !cloudDataLoaded) return;
             gbEditSeq++;
-            if (gbSaveState !== 'saving') setGradebookSaveState('dirty');
+            // Cambiar de cuadro o de unidad también se guarda (para abrir donde se quedó), pero no son
+            // cambios de notas: el botón solo pasa a GUARDAR cuando cambian notas.
+            if (gbSaveState !== 'saving' && gradebookContentDirty(getActiveClass())) setGradebookSaveState('dirty');
             if (gradebookSaveTimer) clearTimeout(gradebookSaveTimer);
             gradebookSaveTimer = setTimeout(() => {
                 window.saveCurrentGradebookToCloud(false);
@@ -2931,15 +2946,18 @@
 
         window.saveCurrentGradebookToCloud = async (notify = false, deleteOpts = null) => {
             if (!canWritePrivateCloudData()) return false;
-            const seqAtStart = gbEditSeq;
-            setGradebookSaveState('saving');
+            const activeCls = getActiveClass();
+            // Solo se muestra "GUARDANDO…" si se están guardando notas; guardar el cuadro o la unidad abierta es silencioso.
+            const showStatus = gbSaveState !== 'saved' || gradebookContentDirty(activeCls);
+            if (showStatus) setGradebookSaveState('saving');
             // Sin internet la escritura queda esperando: a los 12 s se muestra "NO SE GUARDÓ" (si luego entra, pasa a GUARDADO)
-            const watchdog = setTimeout(() => { if (gbSaveState === 'saving') setGradebookSaveState('error'); }, 12000);
+            const watchdog = showStatus ? setTimeout(() => { if (gbSaveState === 'saving') setGradebookSaveState('error'); }, 12000) : null;
             const finish = (ok) => {
-                clearTimeout(watchdog);
+                if (watchdog) clearTimeout(watchdog);
+                if (!showStatus) return;
                 if (!ok) { setGradebookSaveState('error'); return; }
                 gbConflictNotice = false;
-                setGradebookSaveState(gbEditSeq === seqAtStart ? 'saved' : 'dirty');
+                setGradebookSaveState(gradebookContentDirty(activeCls) ? 'dirty' : 'saved');
             };
             try {
                 const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
