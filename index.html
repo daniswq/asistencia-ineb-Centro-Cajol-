@@ -1285,7 +1285,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, getDocsFromServer, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
@@ -2733,6 +2733,77 @@
             return JSON.stringify([acts, Number(u.examMax) || 30, rows]);
         }
 
+        // ===== Mismo cuadro en dos aparatos =====
+        // Huella de las notas de una sección (solo cursos con nombre y unidades con notas), para comparar
+        // la versión de este aparato con la de la nube sin importar el orden de los datos.
+        function gradebookSignature(container) {
+            const sheets = (container && container.sheets) || {};
+            const out = [];
+            Object.keys(sheets).sort().forEach((sid) => {
+                const sh = sheets[sid];
+                if (!sh || !(sh.courseName || '').trim()) return;
+                const units = sh.units || {};
+                const u = Object.keys(units).sort()
+                    .filter(k => Object.values((units[k] && units[k].scores) || {}).some(sc => sc && (
+                        (Array.isArray(sc.acts) && sc.acts.some(v => v !== '' && v !== null && v !== undefined)) ||
+                        (sc.exam !== '' && sc.exam !== null && sc.exam !== undefined))))
+                    .map(k => [normalizeUnitName(k), gradeUnitFingerprint(units[k])]);
+                out.push([sid, (sh.courseName || '').trim(), u]);
+            });
+            return JSON.stringify(out);
+        }
+
+        // Compara las notas de esta sección con las guardadas en la nube por otro aparato.
+        // 'same': nada nuevo • 'adopted': había cambios de otro aparato y se cargaron aquí •
+        // 'conflict': cambió en otro aparato y aquí hay cambios sin guardar • 'error': no se pudo revisar.
+        async function syncGradebookFromOtherDevice(cls) {
+            if (!cls || !currentUser || !cloudDataLoaded) return 'same';
+            const docId = privateDocId(cls.id);
+            let serverData = null;
+            try {
+                const snap = await getDocFromServer(doc(db, "docentes", currentUser.uid, PRIVATE_GB_COL, docId));
+                serverData = snap.exists() && snap.data() && snap.data().data && typeof snap.data().data === 'object' ? snap.data().data : null;
+            } catch (_) {
+                return 'error';
+            }
+            if (!serverData) return 'same';
+            let base = null;
+            try { base = privateSavedState.gb[docId] ? JSON.parse(privateSavedState.gb[docId]).data : null; } catch (_) { base = null; }
+            const serverSig = gradebookSignature(serverData);
+            const baseSig = gradebookSignature(base);
+            if (serverSig === baseSig) return 'same';
+            const localSig = gradebookSignature(myGradebooksByClass[cls.id]);
+            if (localSig === serverSig) {
+                privateSavedState.gb[docId] = JSON.stringify({ classId: cls.id, data: myGradebooksByClass[cls.id] });
+                return 'same';
+            }
+            if (localSig !== baseSig) return 'conflict';
+            adoptServerGradebook(cls, serverData);
+            return 'adopted';
+        }
+
+        function adoptServerGradebook(cls, serverData) {
+            if (gradebookSaveTimer) { clearTimeout(gradebookSaveTimer); gradebookSaveTimer = null; }
+            myGradebooksByClass[cls.id] = serverData;
+            privateSavedState.gb[privateDocId(cls.id)] = JSON.stringify({ classId: cls.id, data: serverData });
+            const sheets = serverData.sheets || {};
+            if (!sheets[activeSheetId]) activeSheetId = serverData.activeSheetId && sheets[serverData.activeSheetId] ? serverData.activeSheetId : Object.keys(sheets)[0];
+            renderGradesUI();
+        }
+
+        // Al volver a la aplicación después de un rato, se traen los cambios hechos en otro aparato.
+        let gradebookHiddenAt = 0;
+        document.addEventListener('visibilitychange', async () => {
+            if (document.visibilityState === 'hidden') { gradebookHiddenAt = Date.now(); return; }
+            if (!gradebookHiddenAt || Date.now() - gradebookHiddenAt < 20000) return;
+            gradebookHiddenAt = 0;
+            const cls = getActiveClass();
+            if (!cls || loadedReadOnlyItem || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+            const res = await syncGradebookFromOtherDevice(cls);
+            if (res === 'adopted') showToast('Se cargaron cambios de tu cuadro hechos en otro aparato.', 'info');
+            else if (res === 'conflict') showToast('Tu cuadro cambió en otro aparato. Revísalo antes de enviarlo al guía.', 'error');
+        });
+
         function updateUnsentChangesBanner(cls, isReadOnlyMode) {
             const el = document.getElementById('unsentChangesBanner');
             if (!el) return;
@@ -2958,6 +3029,29 @@
                 showToast('Sin conexión a internet: el cuadro NO se envió. Conéctate y vuelve a enviarlo.', 'error');
                 return;
             }
+            // Antes de enviar: ¿este cuadro se cambió en otro aparato (computadora, otro teléfono)?
+            const syncRes = await syncGradebookFromOtherDevice(cls);
+            if (syncRes === 'error') {
+                showToast('No se pudo revisar tu cuadro en el servidor. NO se envió. Revisa tu conexión e intenta de nuevo.', 'error');
+                return;
+            }
+            if (syncRes === 'adopted') {
+                alert('Este cuadro tenía cambios hechos en otro aparato (computadora u otro teléfono).\n\nSe cargó aquí la versión más reciente. Revísala y vuelve a tocar "Enviar al guía".\n\nTodavía NO se envió.');
+                return;
+            }
+            if (syncRes === 'conflict') {
+                const load = confirm('Este cuadro se cambió en OTRO aparato y también aquí hay cambios que no se han guardado.\n\nPara no enviar notas equivocadas, todavía NO se envió.\n\nAceptar: cargar la versión del otro aparato (se pierden los cambios de este aparato que no se guardaron).\nCancelar: no hacer nada por ahora.');
+                if (load) {
+                    try {
+                        const snap = await getDocFromServer(doc(db, "docentes", currentUser.uid, PRIVATE_GB_COL, privateDocId(cls.id)));
+                        if (snap.exists() && snap.data().data) adoptServerGradebook(cls, snap.data().data);
+                        showToast('Se cargó la versión del otro aparato. Revísala y vuelve a enviar.', 'info');
+                    } catch (_) {
+                        showToast('No se pudo cargar la versión del otro aparato. Intenta de nuevo.', 'error');
+                    }
+                }
+                return;
+            }
             try {
                 await window.saveCurrentGradebookToCloud(false);
             } catch (_) {}
@@ -3075,6 +3169,9 @@
                         updatedAt: sentAt,
                         ultimaUnidadEnviada: activeGradeUnit,
                         unidadesEnviadas: { ...((prev && prev.unidadesEnviadas) || {}), [activeGradeUnit]: sentAt },
+                        // Hora real del envío según el servidor (no depende del reloj del teléfono)
+                        enviadoServidor: serverTimestamp(),
+                        unidadesEnviadasServidor: { ...((prev && prev.unidadesEnviadasServidor) || {}), [activeGradeUnit]: serverTimestamp() },
                         cambiosPorUnidad: { ...((prev && prev.cambiosPorUnidad) || {}), [activeGradeUnit]: JSON.stringify(changedCells) },
                         units: finalUnits
                 };
@@ -3104,16 +3201,25 @@
         const receivedFreshAt = {};
 
         // Fecha y hora de envío de un cuadro (de una unidad si se indica), p. ej. "12/12 10:30".
+        // Momento del envío en milisegundos: primero la hora del servidor; si el cuadro es anterior a
+        // este cambio, la hora del teléfono del maestro.
+        function itemSentMs(item, unit) {
+            if (!item) return 0;
+            const pick = (map) => {
+                if (!unit || !map || typeof map !== 'object') return null;
+                const k = Object.keys(map).find(x => normalizeUnitName(x) === unit);
+                return k ? map[k] : null;
+            };
+            const srv = tsToMillis(unit ? pick(item.unidadesEnviadasServidor) : item.enviadoServidor);
+            if (srv) return srv;
+            const dev = Date.parse((unit && pick(item.unidadesEnviadas)) || item.updatedAt || '');
+            return Number.isFinite(dev) ? dev : 0;
+        }
+
         function sentAtOf(item, unit) {
-            if (!item) return '';
-            let iso = '';
-            if (unit && item.unidadesEnviadas && typeof item.unidadesEnviadas === 'object') {
-                const k = Object.keys(item.unidadesEnviadas).find(x => normalizeUnitName(x) === unit);
-                if (k) iso = item.unidadesEnviadas[k];
-            }
-            if (!iso) iso = item.updatedAt || '';
-            const d = new Date(iso);
-            if (!iso || Number.isNaN(d.getTime())) return '';
+            const ms = itemSentMs(item, unit);
+            if (!ms) return '';
+            const d = new Date(ms);
             const sameYear = d.getFullYear() === new Date().getFullYear();
             return d.toLocaleString('es-GT', { day: '2-digit', month: '2-digit', ...(sameYear ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
         }
@@ -3336,6 +3442,14 @@
         // que había y se marca la casilla en rojo, para que lo que se guarda sea siempre lo que el maestro ve.
         function validateGradeInput(rawVal, maxAllowed, label, inputEl, previous) {
             const trimmed = String(rawVal ?? '').trim().replace(',', '.');
+            // En algunos teclados, "7,5" en una casilla numérica llega como casilla vacía: no se borra nada.
+            if (inputEl && inputEl.validity && inputEl.validity.badInput) {
+                showToast('No se entendió la nota. Escríbela con punto, por ejemplo 7.5. No se cambió nada.', 'error');
+                inputEl.value = (previous === undefined || previous === null) ? '' : previous;
+                inputEl.classList.add('ring-2', 'ring-crimson-600', 'bg-red-50');
+                setTimeout(() => inputEl.classList.remove('ring-2', 'ring-crimson-600', 'bg-red-50'), 2500);
+                return { ok: false };
+            }
             if (trimmed === '') return { ok: true, value: '' };
             const num = Number(trimmed);
             let msg = '';
@@ -4163,21 +4277,13 @@
             if (unitLabel) matches = matches.filter(src => itemHasUnit(src, unitLabel));
             if (matches.length === 0) return null;
             if (matches.length === 1) return matches[0];
-            return [...matches].sort((a, b) => {
-                const ta = Date.parse(a.updatedAt || 0) || 0;
-                const tb = Date.parse(b.updatedAt || 0) || 0;
-                return tb - ta;
-            })[0];
+            return [...matches].sort((a, b) => itemSentMs(b) - itemSentMs(a))[0];
         }
 
         // Revisión antes de generar consolidado o tarjetas: cuadros que no encajan en ninguna área y
         // áreas con más de un cuadro (solo se usa el más reciente). Devuelve false si el guía cancela.
         function confirmAreaSourcesBeforeExport(receivedList, unitLabels, students) {
-            const fmtDate = (iso) => {
-                const d = new Date(iso || 0);
-                return Number.isNaN(d.getTime()) || !iso ? 'sin fecha' : d.toLocaleString('es-GT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-            };
-            const who = (it) => `"${(it.courseName || '').trim()}" de ${it.senderName || 'maestro sin nombre'} (enviado ${fmtDate(it.updatedAt)})`;
+            const who = (it) => `"${(it.courseName || '').trim()}" de ${it.senderName || 'maestro sin nombre'} (enviado ${sentAtOf(it) || 'sin fecha'})`;
             const lines = [];
             const unassigned = receivedList.filter(it => courseAreaIndex(it.courseName) < 0);
             unassigned.forEach(it => lines.push(`• NO SE INCLUYE: ${who(it)}. El nombre del curso no corresponde a ningún área.`));
@@ -5989,7 +6095,7 @@
         // Los cursos cuyo nombre no corresponde a ninguna área se muestran aparte, avisando que no salen
         // en el consolidado ni en las tarjetas.
         function evCourseSlots(sec) {
-            const newest = (list) => list.slice().sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0))[0] || null;
+            const newest = (list) => list.slice().sort((a, b) => itemSentMs(b) - itemSentMs(a))[0] || null;
             const slots = [];
             CNB_AREAS.forEach((areaName) => {
                 const items = sec.items.filter(it => matchesAreaCourseName(it.courseName, areaName));
@@ -6059,7 +6165,7 @@
 
         function evFindItem(sec, courseKey) {
             const same = sec.items.filter(it => evCourseKey(it.courseName) === courseKey)
-                .sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0));
+                .sort((a, b) => itemSentMs(b) - itemSentMs(a));
             return same.find(it => itemHasUnit(it, evUnit)) || same[0] || null;
         }
 
