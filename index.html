@@ -627,6 +627,12 @@
                             </div>
                         </div>
                     </div>
+                    <div id="gradebookSaveBar" class="hidden flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                        <span id="gradebookSaveHint" class="text-[11px] font-semibold text-slate-600 min-w-0">Tus notas están guardadas en la nube.</span>
+                        <button type="button" id="gradebookSaveBtn" onclick="saveGradebookNow()" class="shrink-0 px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="save" class="w-4 h-4"></i><span id="gradebookSaveLabel">GUARDADO ✓</span>
+                        </button>
+                    </div>
                     <div id="unsentChangesBanner" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                         <span class="font-bold flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i> Cambiaste notas después de enviar este cuadro. El guía todavía tiene la versión anterior.</span>
                         <button type="button" onclick="sendGradebookToGuide()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold">Reenviar al guía</button>
@@ -1285,7 +1291,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
@@ -2767,6 +2773,12 @@
                 return 'error';
             }
             if (!serverData) return 'same';
+            return applyServerGradebook(cls, serverData);
+        }
+
+        // Compara la versión de la nube con la de este aparato y, si solo cambió en otro aparato, la carga.
+        function applyServerGradebook(cls, serverData) {
+            const docId = privateDocId(cls.id);
             let base = null;
             try { base = privateSavedState.gb[docId] ? JSON.parse(privateSavedState.gb[docId]).data : null; } catch (_) { base = null; }
             const serverSig = gradebookSignature(serverData);
@@ -2786,6 +2798,8 @@
             if (gradebookSaveTimer) { clearTimeout(gradebookSaveTimer); gradebookSaveTimer = null; }
             myGradebooksByClass[cls.id] = serverData;
             privateSavedState.gb[privateDocId(cls.id)] = JSON.stringify({ classId: cls.id, data: serverData });
+            gbConflictNotice = false;
+            setGradebookSaveState('saved');
             const sheets = serverData.sheets || {};
             if (!sheets[activeSheetId]) activeSheetId = serverData.activeSheetId && sheets[serverData.activeSheetId] ? serverData.activeSheetId : Object.keys(sheets)[0];
             renderGradesUI();
@@ -2819,8 +2833,96 @@
             el.classList.toggle('hidden', !show);
         }
 
+        // ===== Botón GUARDAR: estado del guardado en la nube =====
+        // 'saved' en la nube • 'dirty' hay cambios sin guardar • 'saving' guardando • 'error' no se guardó
+        let gbSaveState = 'saved';
+        let gbEditSeq = 0;
+        let gbConflictNotice = false;
+        function setGradebookSaveState(st) {
+            gbSaveState = st;
+            renderGradebookSaveState();
+        }
+        function renderGradebookSaveState() {
+            const btn = document.getElementById('gradebookSaveBtn');
+            const label = document.getElementById('gradebookSaveLabel');
+            const hint = document.getElementById('gradebookSaveHint');
+            if (!btn || !label || !hint) return;
+            const looks = {
+                dirty: ['bg-amber-500 hover:bg-amber-600', 'GUARDAR', 'Hay cambios sin guardar. Toca GUARDAR (también se guardan solos en un momento).'],
+                saving: ['bg-slate-500', 'GUARDANDO…', 'Guardando en la nube…'],
+                saved: ['bg-emerald-700 hover:bg-emerald-800', 'GUARDADO ✓', 'Tus notas están en la nube y llegan a tus otros aparatos.'],
+                error: ['bg-crimson-600 hover:bg-crimson-700', 'NO SE GUARDÓ', 'Sin conexión: tus cambios todavía NO están en la nube. Toca para intentar de nuevo.']
+            }[gbSaveState] || [];
+            btn.className = `shrink-0 px-4 py-2 rounded-lg ${looks[0]} text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm`;
+            label.textContent = looks[1];
+            hint.textContent = gbConflictNotice
+                ? 'Tu cuadro cambió en otro aparato mientras tenías cambios sin guardar aquí. Revisa las notas antes de enviar.'
+                : looks[2];
+            hint.className = `text-[11px] font-semibold min-w-0 ${gbSaveState === 'error' || gbConflictNotice ? 'text-crimson-700' : gbSaveState === 'dirty' ? 'text-amber-800' : 'text-slate-600'}`;
+        }
+        window.saveGradebookNow = async () => {
+            if (gradebookSaveTimer) { clearTimeout(gradebookSaveTimer); gradebookSaveTimer = null; }
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                setGradebookSaveState('error');
+                showToast('Sin conexión a internet: NO se guardó. Toca GUARDAR cuando tengas internet.', 'error');
+                return;
+            }
+            const ok = await window.saveCurrentGradebookToCloud(false);
+            if (ok) {
+                gbConflictNotice = false;
+                renderGradebookSaveState();
+                showToast('Guardado en la nube. Tus otros aparatos ya tienen estas notas.', 'success');
+            } else {
+                showToast('No se pudo guardar. Revisa tu conexión y toca GUARDAR de nuevo.', 'error');
+            }
+        };
+        // Avisar si se cierra la aplicación con notas sin guardar
+        window.addEventListener('beforeunload', (e) => {
+            if (gbSaveState === 'dirty' || gbSaveState === 'saving' || gbSaveState === 'error') {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        // Los otros aparatos reciben los cambios al momento: se escucha el documento de notas de la sección abierta.
+        let gbLiveUnsub = null;
+        let gbLiveKey = null;
+        function stopGradebookLiveSync() {
+            if (gbLiveUnsub) { try { gbLiveUnsub(); } catch (_) {} }
+            gbLiveUnsub = null;
+            gbLiveKey = null;
+        }
+        function ensureGradebookLiveSync(cls) {
+            if (!cls || !currentUser || !cloudDataLoaded) return;
+            const key = `${currentUser.uid}/${privateDocId(cls.id)}`;
+            if (gbLiveKey === key) return;
+            stopGradebookLiveSync();
+            gbLiveKey = key;
+            const classId = cls.id;
+            try {
+                gbLiveUnsub = onSnapshot(doc(db, "docentes", currentUser.uid, PRIVATE_GB_COL, privateDocId(classId)), (snap) => {
+                    if (!snap || snap.metadata.hasPendingWrites || snap.metadata.fromCache || !snap.exists()) return;
+                    const data = snap.data() && snap.data().data;
+                    const active = getActiveClass();
+                    if (!data || typeof data !== 'object' || !active || active.id !== classId) return;
+                    const res = applyServerGradebook(active, data);
+                    if (res === 'adopted') {
+                        showToast('Tu cuadro se actualizó con cambios hechos en otro aparato.', 'info');
+                    } else if (res === 'conflict' && !gbConflictNotice) {
+                        gbConflictNotice = true;
+                        renderGradebookSaveState();
+                        showToast('Tu cuadro cambió en otro aparato y aquí tienes cambios sin guardar. Revisa antes de enviar.', 'error');
+                    }
+                }, () => {});
+            } catch (_) {
+                gbLiveKey = null;
+            }
+        }
+
         function scheduleSaveGradebook() {
             if (loadedReadOnlyItem || !cloudDataLoaded) return;
+            gbEditSeq++;
+            if (gbSaveState !== 'saving') setGradebookSaveState('dirty');
             if (gradebookSaveTimer) clearTimeout(gradebookSaveTimer);
             gradebookSaveTimer = setTimeout(() => {
                 window.saveCurrentGradebookToCloud(false);
@@ -2829,6 +2931,16 @@
 
         window.saveCurrentGradebookToCloud = async (notify = false, deleteOpts = null) => {
             if (!canWritePrivateCloudData()) return false;
+            const seqAtStart = gbEditSeq;
+            setGradebookSaveState('saving');
+            // Sin internet la escritura queda esperando: a los 12 s se muestra "NO SE GUARDÓ" (si luego entra, pasa a GUARDADO)
+            const watchdog = setTimeout(() => { if (gbSaveState === 'saving') setGradebookSaveState('error'); }, 12000);
+            const finish = (ok) => {
+                clearTimeout(watchdog);
+                if (!ok) { setGradebookSaveState('error'); return; }
+                gbConflictNotice = false;
+                setGradebookSaveState(gbEditSeq === seqAtStart ? 'saved' : 'dirty');
+            };
             try {
                 const shownName = document.getElementById('currentTeacherName')?.textContent?.trim() || currentUser.displayName || '';
                 // Cada sección se guarda en su propio documento (docentes/{uid}/notas/{clase});
@@ -2841,9 +2953,11 @@
                     myGradebooksByClass,
                     receivedGradebooksByClass
                 });
+                finish(true);
                 if (notify) showToast('Punteos guardados en la nube.', 'success');
                 return true;
             } catch (err) {
+                finish(false);
                 if (notify) showToast('Error al guardar punteos: ' + (err.code || err.message), 'error');
                 return false;
             }
@@ -3746,6 +3860,9 @@
             const gb = getOrCreateClassGradebook(cls.id);
             const unitObj = isReadOnlyMode ? getActiveReadOnlyUnitObj(loadedReadOnlyItem) : gb.units[activeGradeUnit];
             updateUnsentChangesBanner(cls, isReadOnlyMode || !showBottomTable);
+            document.getElementById('gradebookSaveBar')?.classList.toggle('hidden', isReadOnlyMode || !showBottomTable);
+            renderGradebookSaveState();
+            ensureGradebookLiveSync(cls);
             const unitSelect = document.getElementById('gradebookUnitSelect');
             if (unitSelect) unitSelect.value = activeGradeUnit;
             document.getElementById('gradebookUnitSelectWrap')?.classList.toggle('hidden', isReadOnlyMode);
@@ -7252,6 +7369,7 @@
 
         window.logoutTeacher = async () => {
             cloudDataLoaded = false;
+            stopGradebookLiveSync();
             currentTeacherIsComision = false;
             currentTeacherIsEvaluacion = false;
             evData = null;
