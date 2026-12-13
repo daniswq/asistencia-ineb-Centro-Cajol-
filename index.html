@@ -6053,7 +6053,8 @@
                 if (total) bySection.push({ sec, rows: secRows, total });
             });
             const courses = Array.from(byCourse.values()).map(c => ({ course: c.course, ...evGradeStats(c.grades) })).filter(c => c.n)
-                .sort((a, b) => a.avg - b.avg);
+                .sort((a, b) => b.avg - a.avg);
+            bySection.forEach(b => b.rows.sort((x, y) => y.avg - x.avg));
             return { courses, bySection };
         }
 
@@ -6079,7 +6080,7 @@
 
         function evRenderStats() {
             const st = evComputeStats();
-            const secSummary = st.bySection.map(b => ({ label: evSectionLabel(b.sec.cls), ...b.total }));
+            const secSummary = st.bySection.map(b => ({ label: evSectionLabel(b.sec.cls), ...b.total })).sort((a, b) => b.avg - a.avg);
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     ${evUnitSelectHtml('evSetUnit(this.value)')}
@@ -6089,7 +6090,7 @@
                     <button type="button" onclick="evDownloadStatsExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
                 </div>
                 ${st.courses.length === 0 ? `<p class="text-slate-500 py-4 text-center">No hay notas de ${escapeAttr(evUnit)} en los cuadros recibidos.</p>` : `
-                <h4 class="font-bold text-navy-900 mt-1 mb-1">Por curso (de menor a mayor promedio)</h4>
+                <h4 class="font-bold text-navy-900 mt-1 mb-1">Por curso (de mayor a menor promedio)</h4>
                 ${evStatsTable(st.courses, 'Curso', 'course')}
                 <h4 class="font-bold text-navy-900 mt-3 mb-1">Por sección</h4>
                 ${evStatsTable(secSummary, 'Sección', 'label')}
@@ -6353,7 +6354,7 @@
             const fmt = (r, label, extra = '') => [label, extra, r.n, evFormatGrade(r.avg), r.ap, r.rep, `${r.pct}%`, evFormatGrade(r.max), evFormatGrade(r.min)];
             return {
                 courses: st.courses.map(r => fmt(r, r.course)),
-                sections: st.bySection.map(b => fmt(b.total, evSectionLabel(b.sec.cls))),
+                sections: st.bySection.slice().sort((a, b) => b.total.avg - a.total.avg).map(b => fmt(b.total, evSectionLabel(b.sec.cls))),
                 detail: st.bySection.flatMap(b => b.rows.map(r => fmt(r, `${evSectionLabel(b.sec.cls)} — ${r.course}`, r.teacher)))
             };
         }
