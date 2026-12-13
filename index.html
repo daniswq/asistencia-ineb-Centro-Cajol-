@@ -1283,7 +1283,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocs, getDocsFromServer, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
@@ -2952,6 +2952,10 @@
                 showToast('Sal del modo solo lectura para enviar tu propio cuadro.', 'error');
                 return;
             }
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                showToast('Sin conexión a internet: el cuadro NO se envió. Conéctate y vuelve a enviarlo.', 'error');
+                return;
+            }
             try {
                 await window.saveCurrentGradebookToCloud(false);
             } catch (_) {}
@@ -3095,6 +3099,45 @@
         // Devuelve true si la lista de cuadros recibidos cambió. Si ya hay una consulta en curso para
         // la misma sección, se reutiliza en lugar de repetirla.
         const receivedLoadsInFlight = {};
+        const receivedFreshAt = {};
+
+        // Fecha y hora de envío de un cuadro (de una unidad si se indica), p. ej. "12/12 10:30".
+        function sentAtOf(item, unit) {
+            if (!item) return '';
+            let iso = '';
+            if (unit && item.unidadesEnviadas && typeof item.unidadesEnviadas === 'object') {
+                const k = Object.keys(item.unidadesEnviadas).find(x => normalizeUnitName(x) === unit);
+                if (k) iso = item.unidadesEnviadas[k];
+            }
+            if (!iso) iso = item.updatedAt || '';
+            const d = new Date(iso);
+            if (!iso || Number.isNaN(d.getTime())) return '';
+            const sameYear = d.getFullYear() === new Date().getFullYear();
+            return d.toLocaleString('es-GT', { day: '2-digit', month: '2-digit', ...(sameYear ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
+        }
+        function sentAtLine(item, unit) {
+            const t = sentAtOf(item, unit);
+            return t ? `<div class="mt-0.5 leading-none" title="Último envío del maestro"><span class="inline-block text-[10px] font-bold text-navy-900 bg-white/90 border border-slate-300 px-1.5 py-0.5 rounded whitespace-nowrap">Enviado ${escapeAttr(t)}</span></div>` : '';
+        }
+
+        // Antes de generar consolidado o tarjetas: los cuadros deben venir del servidor en este momento.
+        // Sin conexión NO se genera, para no imprimir notas viejas guardadas en el teléfono.
+        async function ensureFreshReceivedForExport(cls) {
+            const offlineMsg = 'Sin conexión a internet: no se puede asegurar que las notas estén actualizadas. Conéctate y vuelve a intentarlo.';
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                showToast(offlineMsg, 'error');
+                return false;
+            }
+            const started = Date.now();
+            showToast('Descargando los cuadros más recientes...', 'info');
+            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
+            if (!(receivedFreshAt[cls.id] >= started)) {
+                showToast(offlineMsg, 'error');
+                return false;
+            }
+            return true;
+        }
+
         function loadReceivedGradebooksForClass(cls, force = false) {
             if (!cls) return Promise.resolve(false);
             const targetDocId = cls._docId || cls.id;
@@ -3103,7 +3146,10 @@
             const run = (async () => {
                 const before = receivedGradebooksByClass[cls.id];
                 try {
-                    const snap = await getDocs(collection(db, "aulas_catalogo", targetDocId, "cuadros_enviados"));
+                    // Con force se exige el servidor: getDocs sin conexión devolvería en silencio una copia vieja.
+                    const ref = collection(db, "aulas_catalogo", targetDocId, "cuadros_enviados");
+                    const snap = force ? await getDocsFromServer(ref) : await getDocs(ref);
+                    if (snap.metadata && snap.metadata.fromCache) throw new Error('offline');
                     const items = [];
                     snap.forEach((d) => {
                         const raw = d.data();
@@ -3112,6 +3158,7 @@
                         }
                     });
                     receivedGradebooksByClass[cls.id] = items;
+                    receivedFreshAt[cls.id] = Date.now();
                     try {
                         return !Array.isArray(before) || JSON.stringify(before) !== JSON.stringify(items);
                     } catch (_) {
@@ -3282,7 +3329,28 @@
             renderGradesUI();
         };
 
-        window.updateStudentActivityScore = (studentId, actIndex, rawVal) => {
+        // Valida lo que escribió el maestro. Si no es válido NO se cambia nada: se avisa, se deja la nota
+        // que había y se marca la casilla en rojo, para que lo que se guarda sea siempre lo que el maestro ve.
+        function validateGradeInput(rawVal, maxAllowed, label, inputEl, previous) {
+            const trimmed = String(rawVal ?? '').trim().replace(',', '.');
+            if (trimmed === '') return { ok: true, value: '' };
+            const num = Number(trimmed);
+            let msg = '';
+            if (!Number.isFinite(num)) msg = `"${trimmed}" no es un número válido.`;
+            else if (num < 0) msg = 'La nota no puede ser negativa.';
+            else if (num > maxAllowed) msg = `El máximo de ${label} es ${maxAllowed}. Escribiste ${trimmed}; no se guardó.`;
+            if (!msg) return { ok: true, value: num };
+            showToast(msg, 'error');
+            if (inputEl) {
+                inputEl.value = (previous === undefined || previous === null) ? '' : previous;
+                inputEl.classList.add('ring-2', 'ring-crimson-600', 'bg-red-50');
+                setTimeout(() => inputEl.classList.remove('ring-2', 'ring-crimson-600', 'bg-red-50'), 2500);
+                try { inputEl.focus(); inputEl.select(); } catch (_) {}
+            }
+            return { ok: false };
+        }
+
+        window.updateStudentActivityScore = (studentId, actIndex, rawVal, inputEl) => {
             if (loadedReadOnlyItem) return;
             const cls = getActiveClass();
             if (!cls) return;
@@ -3294,15 +3362,10 @@
             unitObj.scores[studentId].studentId = studentId;
             if (!Array.isArray(unitObj.scores[studentId].acts)) unitObj.scores[studentId].acts = Array(10).fill('');
             const maxAllowed = Number(unitObj.activities[actIndex]?.max) || 0;
-            const trimmed = String(rawVal ?? '').trim();
-            if (trimmed === '') {
-                unitObj.scores[studentId].acts[actIndex] = '';
-            } else {
-                let num = parseFloat(trimmed);
-                if (!Number.isFinite(num) || num < 0) num = 0;
-                if (num > maxAllowed) num = maxAllowed;
-                unitObj.scores[studentId].acts[actIndex] = num;
-            }
+            const actName = (unitObj.activities[actIndex]?.name || `la actividad ${actIndex + 1}`);
+            const checked = validateGradeInput(rawVal, maxAllowed, `"${actName}"`, inputEl, unitObj.scores[studentId].acts[actIndex]);
+            if (!checked.ok) return;
+            unitObj.scores[studentId].acts[actIndex] = checked.value;
             const { zona, total } = computeStudentGradeTotals(unitObj, studentObj || { id: studentId });
             const zonaEl = document.getElementById(`gradeZona_${studentId}`);
             const totalEl = document.getElementById(`gradeTotal_${studentId}`);
@@ -3315,7 +3378,7 @@
             scheduleSaveGradebook();
         };
 
-        window.updateStudentExamScore = (studentId, rawVal) => {
+        window.updateStudentExamScore = (studentId, rawVal, inputEl) => {
             if (loadedReadOnlyItem) return;
             const cls = getActiveClass();
             if (!cls) return;
@@ -3326,15 +3389,9 @@
             if (studentObj?.name) unitObj.scores[studentId].studentName = studentObj.name;
             unitObj.scores[studentId].studentId = studentId;
             const maxExam = Number(unitObj.examMax) || 30;
-            const trimmed = String(rawVal ?? '').trim();
-            if (trimmed === '') {
-                unitObj.scores[studentId].exam = '';
-            } else {
-                let num = parseFloat(trimmed);
-                if (!Number.isFinite(num) || num < 0) num = 0;
-                if (num > maxExam) num = maxExam;
-                unitObj.scores[studentId].exam = num;
-            }
+            const checked = validateGradeInput(rawVal, maxExam, 'la evaluación', inputEl, unitObj.scores[studentId].exam);
+            if (!checked.ok) return;
+            unitObj.scores[studentId].exam = checked.value;
             const { zona, total } = computeStudentGradeTotals(unitObj, studentObj || { id: studentId });
             const zonaEl = document.getElementById(`gradeZona_${studentId}`);
             const totalEl = document.getElementById(`gradeTotal_${studentId}`);
@@ -3396,8 +3453,23 @@
                 const max = Math.max(0, parseFloat(document.getElementById(`cfgActMax_${i}`).value) || 0);
                 nextActs.push({ name, max });
             }
+            const nextExamMax = Math.max(0, parseFloat(document.getElementById('configExamMaxInput').value) || 0);
+            // No se permite bajar un máximo por debajo de notas ya escritas: la nota quedaría mayor que el máximo.
+            const over = [];
+            Object.values(unitObj.scores || {}).forEach((sc) => {
+                if (!sc || typeof sc !== 'object') return;
+                const who = sc.studentName || sc.studentId || 'un alumno';
+                (Array.isArray(sc.acts) ? sc.acts : []).forEach((v, i) => {
+                    if (v !== '' && v !== null && v !== undefined && Number(v) > nextActs[i].max) over.push(`${who}: ${nextActs[i].name} tiene ${v} (nuevo máximo ${nextActs[i].max})`);
+                });
+                if (sc.exam !== '' && sc.exam !== null && sc.exam !== undefined && Number(sc.exam) > nextExamMax) over.push(`${who}: evaluación tiene ${sc.exam} (nuevo máximo ${nextExamMax})`);
+            });
+            if (over.length) {
+                alert(`No se guardaron los cambios: hay ${over.length} nota(s) mayores que el nuevo máximo.\n\n${over.slice(0, 8).join('\n')}${over.length > 8 ? '\n…' : ''}\n\nCorrige esas notas primero o deja un máximo mayor.`);
+                return;
+            }
             unitObj.activities = nextActs;
-            unitObj.examMax = Math.max(0, parseFloat(document.getElementById('configExamMaxInput').value) || 0);
+            unitObj.examMax = nextExamMax;
             window.closeActivitiesConfigModal();
             renderGradesUI();
             await window.saveCurrentGradebookToCloud(true);
@@ -3512,8 +3584,13 @@
                         <div class="relative flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
-                                <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
-                                <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
+                                        <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                                    </div>
+                                    ${sentAtLine(it)}
+                                </div>
                                 ${getSentUnitsOfItem(it).map(u => `<span class="hidden sm:inline text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded shrink-0">${escapeAttr(u.split(' ')[0])}</span>`).join('')}
                             </div>
                             <div class="relative shrink-0">
@@ -3547,7 +3624,8 @@
                 roBanner.classList.toggle('hidden', !isReadOnlyMode);
                 if (isReadOnlyMode) {
                     document.getElementById('loadedReadOnlyTitle').textContent = loadedReadOnlyItem.courseName || 'Cuadro Enviado';
-                    document.getElementById('loadedReadOnlySender').textContent = `Docente: ${loadedReadOnlyItem.senderName || 'Docente'}`;
+                    const roSent = sentAtOf(loadedReadOnlyItem, activeGradeUnit);
+                    document.getElementById('loadedReadOnlySender').textContent = `Docente: ${loadedReadOnlyItem.senderName || 'Docente'}${roSent ? ` • ${activeGradeUnit} enviada el ${roSent}` : ''}`;
                 }
             }
             const gb = getOrCreateClassGradebook(cls.id);
@@ -3628,7 +3706,7 @@
                                 data-grade-row="${rowIdx}" data-grade-col="${idx}"
                                 onclick="event.stopPropagation()"
                                 onkeydown="handleGradeCellKeydown(event, ${rowIdx}, ${idx})"
-                                onchange="updateStudentActivityScore('${jsSid}', ${idx}, this.value)"
+                                onchange="updateStudentActivityScore('${jsSid}', ${idx}, this.value, this)"
                                 class="grade-grid-input w-11 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
                         </td>
                     `;
@@ -3647,7 +3725,7 @@
                                 data-grade-row="${rowIdx}" data-grade-col="10"
                                 onclick="event.stopPropagation()"
                                 onkeydown="handleGradeCellKeydown(event, ${rowIdx}, 10)"
-                                onchange="updateStudentExamScore('${jsSid}', this.value)"
+                                onchange="updateStudentExamScore('${jsSid}', this.value, this)"
                                 class="grade-grid-input w-12 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
                         </td>
                         <td id="gradeTotal_${domSid}" class="py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}">${total}</td>
@@ -4175,7 +4253,7 @@
                 showToast('Solo el maestro guía de esta sección puede generar el consolidado de notas.', 'error');
                 return null;
             }
-            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
+            if (!(await ensureFreshReceivedForExport(cls))) return null;
             let receivedList = getGuideOnlyReceivedList(cls);
             if (unitArg) receivedList = getUnitFolderItems(cls, receivedList, targetUnit);
             if (receivedList.length === 0) {
@@ -4690,8 +4768,13 @@
                         <div data-folder-item="${escapeAttr(unit + '|' + id)}" data-folder-new="${isNew ? '1' : ''}" onclick="tapUnitFolderItem('${jsUnit}', '${jsId}')" title="Clic para seleccionar, doble clic para abrir el cuadro" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${folderItemStateClass(unit, id, isNew)}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
-                                <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
-                                <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="font-bold text-navy-900 truncate">${escapeAttr(it.courseName)}</span>
+                                        <span class="text-slate-500 truncate">• ${escapeAttr(it.senderName)}</span>
+                                    </div>
+                                    ${sentAtLine(it, unit)}
+                                </div>
                                 ${isNew ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
@@ -4975,7 +5058,7 @@
                 showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
                 return;
             }
-            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
+            if (!(await ensureFreshReceivedForExport(cls))) return;
             const receivedList = getGuideOnlyReceivedList(cls);
             if (receivedList.length === 0) {
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
@@ -5007,7 +5090,7 @@
                 showToast('Solo el maestro guía de esta sección puede generar tarjetas desde Cuadro cursos.', 'error');
                 return;
             }
-            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
+            if (!(await ensureFreshReceivedForExport(cls))) return;
             const receivedList = getGuideOnlyReceivedList(cls);
             if (receivedList.length === 0) {
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
@@ -6005,10 +6088,11 @@
             if (status) status.textContent = 'Cargando...';
             evLoading = (async () => {
                 try {
+                    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('sin conexión a internet');
                     const classes = catalogClasses.slice();
                     await Promise.all(classes.map(c => c._studentsLoaded === false ? ensureClassStudentsLoaded(c).catch(() => false) : null));
                     const sections = await Promise.all(classes.map(async (cls) => {
-                        const snap = await getDocs(collection(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados"));
+                        const snap = await getDocsFromServer(collection(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados"));
                         const items = [];
                         snap.forEach(d => {
                             const raw = d.data();
@@ -6026,11 +6110,14 @@
                         ? cfgSnap.data().cursos.filter(x => typeof x === 'string' && x.trim()) : [];
                     evRecRecords = {};
                     if (recSnap) recSnap.forEach(d => { evRecRecords[d.id] = { ...d.data(), id: d.id }; });
-                    evData = { sections, loadedAt: new Date() };
+                    evData = { sections, loadedAt: new Date(), stale: false };
                     const total = sections.reduce((n, s) => n + s.items.length, 0);
                     if (status) status.textContent = `${sections.length} secciones • ${total} cuadros recibidos • actualizado ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`;
                 } catch (err) {
-                    if (status) status.textContent = 'No se pudieron cargar los datos: ' + (err.code || err.message);
+                    if (evData) evData.stale = true;
+                    if (status) status.innerHTML = evData
+                        ? `<span class="font-bold text-crimson-700">⚠ Sin conexión: estos datos son de las ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })} y pueden no estar actualizados. No se pueden descargar reportes hasta actualizar.</span>`
+                        : 'No se pudieron cargar los datos: ' + escapeAttr(err.code || err.message);
                     if (body && !evData) body.innerHTML = `<p class="text-crimson-700 py-6 text-center">No se pudieron cargar los cuadros (${escapeAttr(err.code || err.message)}). Revisa tu conexión y que las reglas estén publicadas.</p>`;
                 } finally {
                     evLoading = null;
@@ -6109,7 +6196,7 @@
                 <tr class="border-b border-slate-200">
                     <td class="sticky left-0 bg-white px-2 py-1.5 font-bold text-navy-900 whitespace-nowrap border-r border-slate-200">${escapeAttr(evSectionLabel(r.sec.cls))}</td>
                     ${r.cells.map((c, i) => {
-                        const t = c.item ? `${courses[i].name} — ${c.item.senderName || ''}` : `${courses[i].name}: no ha enviado cuadro`;
+                        const t = c.item ? `${courses[i].name} — ${c.item.senderName || ''}${sentAtOf(c.item, evUnit) ? ' • enviado ' + sentAtOf(c.item, evUnit) : ''}` : `${courses[i].name}: no ha enviado cuadro`;
                         if (c.state === 'ok') return `<td class="text-center bg-emerald-50" title="${escapeAttr(t)}"><span class="inline-block w-6 h-6 leading-6 rounded-full bg-emerald-600 text-white font-extrabold">✓</span></td>`;
                         if (c.state === 'sinUnidad') return `<td class="text-center bg-amber-50" title="${escapeAttr(t + ' (sin ' + evUnit + ')')}"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-navy-950 font-extrabold text-[10px]">Sin ${escapeAttr(evShortUnit(evUnit).split(' ')[0])}</span></td>`;
                         return `<td class="text-center bg-red-50" title="${escapeAttr(t)}"><span class="inline-block w-6 h-6 leading-6 rounded-full bg-crimson-600 text-white font-extrabold">✗</span></td>`;
@@ -6538,6 +6625,15 @@
             return s ? '_' + evFileSafe(evSectionLabel(s.cls)) : '';
         }
 
+        // Los reportes de la comisión solo se descargan con datos recién traídos del servidor.
+        function evDataFreshOk() {
+            if (!evData || evData.stale || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+                showToast('Sin conexión: los datos pueden no estar actualizados. Conéctate y vuelve a abrir Evaluación antes de descargar.', 'error');
+                return false;
+            }
+            return true;
+        }
+
         window.evDownloadDeliveryPdf = () => {
             const { courses, rows } = evDeliveryMatrix();
             const out = [];
@@ -6637,6 +6733,11 @@
                 rows
             }]);
         };
+
+        ['evDownloadDeliveryPdf', 'evDownloadRiskPdf', 'evDownloadRiskExcel', 'evDownloadStatsPdf', 'evDownloadStatsExcel', 'evDownloadRecupActa', 'evDownloadRecupExcel'].forEach((name) => {
+            const fn = window[name];
+            if (typeof fn === 'function') window[name] = (...args) => (evDataFreshOk() ? fn(...args) : undefined);
+        });
 
         window.setTeacherEvaluacion = async (uid, value) => {
             if (!isAdminUser() || uid === ADMIN_UID) return;
