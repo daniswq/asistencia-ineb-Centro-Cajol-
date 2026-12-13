@@ -82,6 +82,8 @@
             -webkit-font-smoothing: antialiased;
         }
         body.bg-slate-50 { background: var(--paper); }
+        [data-folder-item].fi-dark .fi-text, [data-folder-item].fi-dark .fi-pill { color: #fff; }
+        [data-folder-item].fi-dark .fi-pill { border-color: rgba(255,255,255,.6); }
         /* PC: textos y espacios un poco más grandes, proporcionales en todo el diseño */
         @media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
             html { font-size: 17.6px; }
@@ -3117,7 +3119,7 @@
         }
         function sentAtLine(item, unit, dark = false) {
             const t = sentAtOf(item, unit);
-            const pill = dark ? 'text-white border border-white/60' : 'text-navy-900 bg-white/90 border border-slate-300';
+            const pill = dark ? 'fi-pill text-navy-900 border border-slate-400' : 'text-navy-900 bg-white/90 border border-slate-300';
             return t ? `<div class="mt-0.5 leading-none" title="Último envío del maestro"><span class="inline-block text-[10px] font-bold ${pill} px-1.5 py-0.5 rounded whitespace-nowrap">Enviado ${escapeAttr(t)}</span></div>` : '';
         }
 
@@ -4702,10 +4704,11 @@
         // Cuadros en carpetas: un toque selecciona, doble toque/doble clic abre (Android, iOS y PC)
         let selectedFolderItemKey = '';
         let lastFolderTap = { key: '', time: 0 };
-        // Tarjetas de la carpeta: fondo oscuro con letras blancas
-        const FOLDER_ITEM_SELECTED = 'bg-sky-800 border-2 border-sky-300 ring-2 ring-sky-400/40';
-        const FOLDER_ITEM_NEW = 'bg-crimson-700 border border-red-300';
-        const FOLDER_ITEM_NORMAL = 'bg-navy-700 border border-navy-700 hover:border-slate-400';
+        // Fondos de siempre. En la tarjeta "nueva" (fondo oscuro) las letras van blancas (clase fi-dark);
+        // en las de fondo claro (normal y seleccionada) se quedan oscuras para que se puedan leer.
+        const FOLDER_ITEM_SELECTED = 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200';
+        const FOLDER_ITEM_NEW = 'bg-red-50/40 border border-red-300 fi-dark';
+        const FOLDER_ITEM_NORMAL = 'bg-white border border-slate-200 hover:border-slate-400';
         function folderItemStateClass(unit, id, isNew) {
             if (selectedFolderItemKey === unit + '|' + id) return FOLDER_ITEM_SELECTED;
             return isNew ? FOLDER_ITEM_NEW : FOLDER_ITEM_NORMAL;
@@ -4769,13 +4772,13 @@
                         return `
                         <div data-folder-item="${escapeAttr(unit + '|' + id)}" data-folder-new="${isNew ? '1' : ''}" onclick="tapUnitFolderItem('${jsUnit}', '${jsId}')" title="Clic para seleccionar, doble clic para abrir el cuadro" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${folderItemStateClass(unit, id, isNew)}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white" style="background-color: ${color};"></span>
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                 <div class="min-w-0 flex-1">
-                                    <div class="font-bold text-white leading-tight break-words">${escapeAttr(it.courseName)}</div>
+                                    <div class="fi-text font-bold text-navy-900 leading-tight break-words">${escapeAttr(it.courseName)}</div>
                                     ${sentAtLine(it, unit, true)}
-                                    ${it.senderName ? `<div class="text-[10px] font-semibold text-white/85 truncate mt-0.5">${escapeAttr(it.senderName)}</div>` : ''}
+                                    ${it.senderName ? `<div class="fi-text text-[10px] font-semibold text-slate-600 truncate mt-0.5">${escapeAttr(it.senderName)}</div>` : ''}
                                 </div>
-                                ${isNew ? '<span class="text-[10px] font-extrabold bg-white text-crimson-700 px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
+                                ${isNew ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <div class="relative" onclick="event.stopPropagation()">
