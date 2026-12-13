@@ -2585,12 +2585,14 @@
 
         // Todas las salidas (pantalla, PDF y Excel) muestran la nota exacta, con hasta 2 decimales,
         // y aprueban con el mismo criterio: nota >= 60. Así nunca aparece "60" en un lado y 59.5 en otro.
-        function roundGrade2(v) {
-            return Math.round(Number(v) * 100) / 100;
+        // Regla del instituto: las notas y promedios van sin decimales; .5 o más sube (59.5 → 60).
+        // Primero se limpia a 2 decimales para que errores de coma flotante (59.4999…) no cambien el resultado.
+        function roundGrade(v) {
+            return Math.round(Math.round(Number(v) * 100) / 100);
         }
         function formatGradeValue(v) {
             if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return '';
-            return String(roundGrade2(v));
+            return String(roundGrade(v));
         }
 
         function gradeNameDistance(a, b) {
@@ -2711,7 +2713,7 @@
                 }
             }
             zona = Math.round(zona * 100) / 100;
-            const total = Math.round((zona + exam) * 100) / 100;
+            const total = roundGrade(zona + exam);
             return { zona, exam, total, hasAnyScore };
         }
 
@@ -3796,7 +3798,7 @@
                 const examVal = stScores.exam !== '' && stScores.exam !== undefined && stScores.exam !== null && !Number.isNaN(parseFloat(stScores.exam))
                     ? parseFloat(stScores.exam) : 0;
                 row.getCell(15).value = examVal;
-                row.getCell(16).value = { formula: `N${rIdx}+O${rIdx}` };
+                row.getCell(16).value = { formula: `ROUND(N${rIdx}+O${rIdx},0)` };
                 const { total } = computeStudentGradeTotals(unitObj, s);
                 for (let c = 1; c <= 16; c++) {
                     const cell = row.getCell(c);
@@ -4370,11 +4372,11 @@
                 [2, 3].forEach(c => { row.getCell(c).font = { name: 'Calibri', size: 11, color: BLACK }; });
                 rw.scores.forEach((v, i) => {
                     const c = row.getCell(4 + i);
-                    c.value = v === null ? null : roundGrade2(v);
-                    c.font = { name: 'Calibri', size: 11, color: (!rw.retired && v !== null && roundGrade2(v) < 60) ? { argb: 'FFFF0000' } : BLACK };
+                    c.value = v === null ? null : roundGrade(v);
+                    c.font = { name: 'Calibri', size: 11, color: (!rw.retired && v !== null && roundGrade(v) < 60) ? { argb: 'FFFF0000' } : BLACK };
                 });
                 const n = row.getCell(14);
-                n.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:M${rNum}),2),"")`, result: rw.avg === null ? '' : roundGrade2(rw.avg) };
+                n.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:M${rNum}),0),"")`, result: rw.avg === null ? '' : roundGrade(rw.avg) };
                 n.numFmt = 'General';
                 n.font = { name: 'Calibri', size: 11, color: WHITE };
                 n.fill = rw.retired ? RED_FILL : NAVY;
@@ -4505,7 +4507,7 @@
                 rw.scores.forEach((v, i) => {
                     const c = 3 + i;
                     box(colX[c], y, colW[c], rowH, fill);
-                    txt(fmt(v), colX[c], y, colW[c], rowH, { size: fontRow, color: (!rw.retired && v !== null && roundGrade2(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
+                    txt(fmt(v), colX[c], y, colW[c], rowH, { size: fontRow, color: (!rw.retired && v !== null && roundGrade(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
                 });
                 const last = colW.length - 1;
                 box(colX[last], y, colW[last], rowH, rw.retired ? [255, 0, 0] : NAVY);
@@ -4819,7 +4821,9 @@
                 });
                 return { area: areaName, units, final: avgOf(units) };
             });
-            const unitTotals = [0, 1, 2, 3].map(i => avgOf(rows.map(r => r.units[i])));
+            // Cada promedio se redondea igual que en el Excel (el total general promedia los ya redondeados).
+            rows.forEach(r => { if (r.final !== null) r.final = roundGrade(r.final); });
+            const unitTotals = [0, 1, 2, 3].map(i => { const a = avgOf(rows.map(r => r.units[i])); return a === null ? null : roundGrade(a); });
             return { rows, unitTotals, grand: avgOf(unitTotals) };
         }
 
@@ -4937,7 +4941,7 @@
                     cellText(r.area, colX[1], y, colW[1], H_ROW, { align: 'left', size: 9 });
                     r.units.forEach((v, u) => {
                         box(colX[2 + u], y, colW[2 + u], H_ROW);
-                        cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && roundGrade2(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
+                        cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && roundGrade(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
                     });
                     box(colX[6], y, colW[6], H_ROW);
                     cellText(fmt(r.final), colX[6], y, colW[6], H_ROW, { bold: true, size: 9.5 });
@@ -5133,9 +5137,9 @@
                     unitVals.forEach((uv, uIdx) => {
                         const cell = row.getCell(4 + uIdx);
                         const isNum = typeof uv === 'number' && !Number.isNaN(uv);
-                        cell.value = isNum ? roundGrade2(uv) : null;
+                        cell.value = isNum ? roundGrade(uv) : null;
                         if (isNum) unitColumnValues[uIdx].push(uv);
-                        cell.font = { name: 'Calibri', size: 12, color: isNum && roundGrade2(uv) < 60 ? RED : BLACK };
+                        cell.font = { name: 'Calibri', size: 12, color: isNum && roundGrade(uv) < 60 ? RED : BLACK };
                         cell.alignment = { horizontal: 'center', vertical: 'middle' };
                         cell.fill = WHITE_FILL;
                         cell.border = allBorders;
@@ -5143,7 +5147,7 @@
                     const rowAvg = avgOf(unitVals);
                     if (rowAvg !== '') finalValues.push(rowAvg);
                     const finalCell = row.getCell(8);
-                    finalCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),2),"")`, result: rowAvg === '' ? '' : roundGrade2(rowAvg) };
+                    finalCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),0),"")`, result: rowAvg === '' ? '' : roundGrade(rowAvg) };
                     finalCell.numFmt = 'General';
                     finalCell.font = { name: 'Calibri Light', size: 12, bold: true, color: BLACK };
                     finalCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -5163,9 +5167,9 @@
                 const unitTotals = [];
                 ['D', 'E', 'F', 'G'].forEach((colLet, uIdx) => {
                     const res = avgOf(unitColumnValues[uIdx]);
-                    if (res !== '') unitTotals.push(res);
+                    if (res !== '') unitTotals.push(roundGrade(res));
                     const cell = sheet.getCell(`${colLet}${totRow}`);
-                    cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${areasStartRow}:${colLet}${areasEndRow}),2),"")`, result: res === '' ? '' : roundGrade2(res) };
+                    cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${areasStartRow}:${colLet}${areasEndRow}),0),"")`, result: res === '' ? '' : roundGrade(res) };
                     cell.numFmt = 'General';
                     cell.font = { name: 'Calibri Light', size: 12, bold: true, color: WHITE };
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -5174,7 +5178,7 @@
                 });
                 const grandCell = sheet.getCell(`H${totRow}`);
                 const grandRes = avgOf(unitTotals);
-                grandCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${totRow}:G${totRow}),2),"")`, result: grandRes === '' ? '' : roundGrade2(grandRes) };
+                grandCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${totRow}:G${totRow}),0),"")`, result: grandRes === '' ? '' : roundGrade(grandRes) };
                 grandCell.numFmt = 'General';
                 grandCell.font = { name: 'Calibri Light', size: 12, color: WHITE };
                 grandCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -6198,7 +6202,7 @@
                         const it = slot.pick(evUnit);
                         const g = evStudentUnitGrade(it, evUnit, st);
                         if (!g) return;
-                        if (roundGrade2(g.total) < EV_MIN_PASS || !g.hasAnyScore) lost.push({ course: (it.courseName || '').trim() + (slot.inOfficial ? '' : ' (fuera del consolidado)'), total: g.total, sinNota: !g.hasAnyScore });
+                        if (roundGrade(g.total) < EV_MIN_PASS || !g.hasAnyScore) lost.push({ course: (it.courseName || '').trim() + (slot.inOfficial ? '' : ' (fuera del consolidado)'), total: g.total, sinNota: !g.hasAnyScore });
                     });
                     if (lost.length >= evMinLost) out.push({ sec, st, lost });
                 });
@@ -6242,10 +6246,10 @@
         function evGradeStats(list) {
             const vals = list.filter(g => g && g.hasAnyScore).map(g => g.total);
             if (vals.length === 0) return null;
-            const ap = vals.filter(v => roundGrade2(v) >= EV_MIN_PASS).length;
+            const ap = vals.filter(v => roundGrade(v) >= EV_MIN_PASS).length;
             return {
                 n: vals.length,
-                avg: roundGrade2(vals.reduce((a, b) => a + b, 0) / vals.length),
+                avg: roundGrade(vals.reduce((a, b) => a + b, 0) / vals.length),
                 ap, rep: vals.length - ap,
                 pct: Math.round((ap / vals.length) * 1000) / 10,
                 max: Math.max(...vals), min: Math.min(...vals)
@@ -6338,9 +6342,9 @@
                     const rows = [];
                     students.forEach(st => {
                         const g = evRecBase === 'promedio' ? evStudentSlotAverage(slot, st) : evStudentUnitGrade(it, evRecBase, st);
-                        if (!g || (g.hasAnyScore && roundGrade2(g.total) >= EV_MIN_PASS)) return;
+                        if (!g || (g.hasAnyScore && roundGrade(g.total) >= EV_MIN_PASS)) return;
                         const id = evRecId(sec.cls, st, course, evRecBase);
-                        rows.push({ st, nota: roundGrade2(g.total), sinNota: !g.hasAnyScore, id, rec: evRecRecords[id] || null });
+                        rows.push({ st, nota: roundGrade(g.total), sinNota: !g.hasAnyScore, id, rec: evRecRecords[id] || null });
                     });
                     if (rows.length) groups.push({ cls: sec.cls, course, teacher: it.senderName || '', rows });
                 });
