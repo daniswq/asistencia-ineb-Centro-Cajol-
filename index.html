@@ -7494,26 +7494,74 @@
                     : pending
                         ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded">Sin acceso</span>'
                         : '<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Aprobado</span>';
-                const action = isAdmin ? '' : pending
+                // Insignias visibles (para saber de un vistazo en qué comisión está)
+                const chips = (isAdmin || pending) ? '' :
+                    (r.comisionEmergencia ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded">Emergencia</span>' : '') +
+                    (r.comisionEvaluacion ? '<span class="text-[10px] font-extrabold bg-navy-900 text-white px-1.5 py-0.5 rounded">Evaluación</span>' : '');
+                const approveBtn = (!isAdmin && pending)
                     ? `<button type="button" onclick="setTeacherApproval('${jsUid}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Aprobar</button>`
-                    : `<button type="button" onclick="setTeacherApproval('${jsUid}', false)" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700 text-[11px] font-bold">Quitar acceso</button>`;
-                const comisionBtn = (isAdmin || pending) ? '' : (r.comisionEmergencia
-                    ? `<button type="button" onclick="setTeacherComision('${jsUid}', false)" class="px-2 py-1 rounded-lg bg-crimson-600 text-white text-[10px] font-bold" title="Quitar de la Comisión de Emergencia">Emergencia ✓</button>`
-                    : `<button type="button" onclick="setTeacherComision('${jsUid}', true)" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 text-[10px] font-bold" title="Agregar a la Comisión de Emergencia">Emergencia</button>`)
-                    + (r.comisionEvaluacion
-                    ? `<button type="button" onclick="setTeacherEvaluacion('${jsUid}', false)" class="px-2 py-1 rounded-lg bg-navy-900 text-white text-[10px] font-bold" title="Quitar de la Comisión de Evaluación">Evaluación ✓</button>`
-                    : `<button type="button" onclick="setTeacherEvaluacion('${jsUid}', true)" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 text-[10px] font-bold" title="Agregar a la Comisión de Evaluación">Evaluación</button>`);
+                    : '';
+                const dots = isAdmin ? '' : `<button type="button" onclick="openTeacherActionMenu('${jsUid}', event)" class="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-navy-900" title="Opciones" aria-label="Opciones"><i data-lucide="more-vertical" class="w-4 h-4"></i></button>`;
                 return `
                 <div class="flex items-center justify-between gap-2 border ${pending && !isAdmin ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-white'} rounded-lg px-3 py-2">
                     <div class="min-w-0">
                         <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
                         <div class="text-slate-500 truncate">${escapeAttr(r.email || r.uid)}</div>
                     </div>
-                    <div class="flex flex-wrap justify-end items-center gap-1.5 shrink-0">${status}${comisionBtn}${action}${isAdmin ? '' : `<button type="button" onclick="deleteTeacherRecord('${jsUid}')" class="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-crimson-700" title="Eliminar maestro y sus datos"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`}</div>
+                    <div class="flex flex-wrap justify-end items-center gap-1.5 shrink-0">${status}${chips}${approveBtn}${dots}</div>
                 </div>`;
             }).join('');
             lucide.createIcons();
         }
+
+        // Menú de tres puntos de cada maestro: comisiones, acceso y eliminar
+        function closeTeacherActionMenu() {
+            document.getElementById('teacherActionMenu')?.remove();
+        }
+        window.closeTeacherActionMenu = closeTeacherActionMenu;
+        window.openTeacherActionMenu = (uid, ev) => {
+            if (ev) ev.stopPropagation();
+            const wasOpenFor = document.getElementById('teacherActionMenu')?.dataset.uid;
+            closeTeacherActionMenu();
+            if (wasOpenFor === uid) return;
+            const r = teacherAccessRows.find(x => x.uid === uid);
+            if (!r || uid === ADMIN_UID) return;
+            const pending = r.aprobado === false;
+            const jsUid = escapeJsSingle(uid);
+            const item = (onclick, icon, label, cls) => `<button type="button" onclick="closeTeacherActionMenu(); ${onclick}" class="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2 ${cls}"><i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${label}</span></button>`;
+            const parts = [];
+            if (!pending) {
+                parts.push(r.comisionEmergencia
+                    ? item(`setTeacherComision('${jsUid}', false)`, 'siren', 'Quitar de Comisión de Emergencia', 'text-navy-900')
+                    : item(`setTeacherComision('${jsUid}', true)`, 'siren', 'Agregar a Comisión de Emergencia', 'text-navy-900'));
+                parts.push(r.comisionEvaluacion
+                    ? item(`setTeacherEvaluacion('${jsUid}', false)`, 'clipboard-check', 'Quitar de Comisión de Evaluación', 'text-navy-900')
+                    : item(`setTeacherEvaluacion('${jsUid}', true)`, 'clipboard-check', 'Agregar a Comisión de Evaluación', 'text-navy-900'));
+                parts.push('<div class="border-t border-slate-200 my-1"></div>');
+                parts.push(item(`setTeacherApproval('${jsUid}', false)`, 'user-x', 'Quitar acceso', 'text-crimson-700'));
+            } else {
+                parts.push(item(`setTeacherApproval('${jsUid}', true)`, 'user-check', 'Aprobar', 'text-emerald-700'));
+            }
+            parts.push(item(`deleteTeacherRecord('${jsUid}')`, 'trash-2', 'Eliminar maestro', 'text-crimson-700'));
+            const menu = document.createElement('div');
+            menu.id = 'teacherActionMenu';
+            menu.dataset.uid = uid;
+            menu.className = 'fixed z-[70] w-64 bg-white rounded-xl shadow-2xl border border-slate-200 py-1 text-xs font-bold';
+            menu.innerHTML = `<div class="px-3 py-2 text-[11px] font-semibold text-slate-500 truncate border-b border-slate-100">${escapeAttr(r.name || r.email || '')}</div>${parts.join('')}`;
+            menu.addEventListener('click', e => e.stopPropagation());
+            document.body.appendChild(menu);
+            const btn = ev && ev.currentTarget ? ev.currentTarget : null;
+            const rect = btn ? btn.getBoundingClientRect() : { right: window.innerWidth - 8, bottom: 80, top: 80 };
+            const mh = menu.offsetHeight, mw = menu.offsetWidth;
+            let top = rect.bottom + 4;
+            if (top + mh > window.innerHeight - 8) top = Math.max(8, rect.top - mh - 4);
+            const left = Math.max(8, Math.min(rect.right - mw, window.innerWidth - mw - 8));
+            menu.style.top = `${top}px`;
+            menu.style.left = `${left}px`;
+            lucide.createIcons();
+        };
+        document.addEventListener('click', () => closeTeacherActionMenu());
+        document.addEventListener('scroll', () => closeTeacherActionMenu(), true);
 
         // Elimina de Firestore el registro del maestro con su asistencia y notas.
         // La cuenta de inicio de sesión solo se puede borrar en Firebase → Authentication.
