@@ -3496,19 +3496,9 @@
             }
         };
 
-        window.downloadSentGradebookExcel = async (payloadId) => {
-            const cls = getActiveClass();
-            if (!cls || !isCurrentUserGuide(cls)) return;
-            const items = getGuideOnlyReceivedList(cls);
-            const item = items.find(x => x.id === payloadId);
-            if (!item) return;
-            await exportGradebookDataToExcel(cls, {
-                courseName: item.courseName || 'ÁREA / CURSO',
-                teacherName: item.senderName || 'Docente',
-                unitName: activeGradeUnit,
-                unitObj: getActiveReadOnlyUnitObj(item)
-            });
-        };
+        // Los cuadros que envían los maestros solo se descargan en PDF: un Excel se podría modificar y
+        // presentarse como si fuera el cuadro del maestro.
+        window.downloadSentGradebookExcel = (payloadId) => window.downloadSentGradebookPdf(payloadId);
 
         window.downloadSentGradebookPdf = async (payloadId) => {
             const cls = getActiveClass();
@@ -3846,8 +3836,8 @@
                                     <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                                 </button>
                                 <div id="sentItemMenu_${escapeAttr(it.id)}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-40 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
-                                    <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); downloadSentGradebookExcel('${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-700 flex items-center gap-2">
-                                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar
+                                    <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); downloadSentGradebookPdf('${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Descargar PDF
                                     </button>
                                     <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); loadSentGradebookReadOnly('${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
                                         <i data-lucide="eye" class="w-3.5 h-3.5"></i> Cargar Cuadro
@@ -4347,12 +4337,9 @@
             const cls = getActiveClass();
             if (!cls) return;
             if (loadedReadOnlyItem) {
-                await exportGradebookDataToExcel(cls, {
-                    courseName: loadedReadOnlyItem.courseName || 'ÁREA / CURSO',
-                    teacherName: loadedReadOnlyItem.senderName || 'Docente',
-                    unitName: activeGradeUnit,
-                    unitObj: getActiveReadOnlyUnitObj(loadedReadOnlyItem)
-                });
+                // Cuadro de otro maestro (solo lectura): únicamente en PDF
+                showToast('Los cuadros enviados por los maestros solo se descargan en PDF.', 'info');
+                await window.exportGradesToPdf();
                 return;
             }
             const gb = getOrCreateClassGradebook(cls.id);
@@ -5027,9 +5014,6 @@
                                         <i data-lucide="more-vertical" class="w-3.5 h-3.5"></i>
                                     </button>
                                     <div id="sentItemMenu_${menuKey}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
-                                        <button type="button" onclick="${closeMenus} downloadCuadroFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-700 flex items-center gap-2">
-                                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Descargar Excel
-                                        </button>
                                         <button type="button" onclick="${closeMenus} downloadCuadroPdfFromUnitFolder('${jsUnit}', '${jsId}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
                                             <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Descargar PDF
                                         </button>
@@ -5123,7 +5107,7 @@
 
         window.downloadCuadroFromUnitFolder = (unit, id) => {
             activeGradeUnit = unit;
-            window.downloadSentGradebookExcel(id);
+            window.downloadSentGradebookPdf(id);
         };
 
         window.downloadCuadroPdfFromUnitFolder = (unit, id) => {
