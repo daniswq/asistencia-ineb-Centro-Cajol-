@@ -2554,8 +2554,8 @@
 
         function getActiveReadOnlyUnitObj(item) {
             const units = (item && item.units) || {};
-            const matchedKey = Object.keys(units).find(k => normalizeUnitName(k) === activeGradeUnit);
-            const uObj = (matchedKey && units[matchedKey]) || units[activeGradeUnit] || {};
+            const matchedKey = units[activeGradeUnit] ? activeGradeUnit : Object.keys(units).find(k => normalizeUnitName(k) === activeGradeUnit);
+            const uObj = (matchedKey && units[matchedKey]) || {};
             const acts = Array.isArray(uObj.activities) && uObj.activities.length === 10
                 ? uObj.activities.map((def, i) => ({
                     name: uObj.activities[i]?.name || DEFAULT_ACTIVITIES[i].name,
@@ -2589,7 +2589,6 @@
             const targetIdNum = normalizeNumericClave(targetIdTrim);
             const targetCodeNorm = normalizeText(student.studentCode || '');
             const targetNormName = normalizeText(student.name || '');
-            const targetNameTokens = targetNormName.split(' ').filter(Boolean);
             for (const key of Object.keys(scores)) {
                 const entry = scores[key];
                 if (!entry || typeof entry !== 'object') continue;
@@ -2605,19 +2604,10 @@
                 if (targetCodeNorm && entryCodeNorm && targetCodeNorm === entryCodeNorm) {
                     return entry;
                 }
+                // Solo nombre completo idéntico: parecidos (mismo primer nombre y apellido) podían dar
+                // a un alumno la nota de otro, por ejemplo entre hermanos.
                 const entryName = normalizeText(entry.studentName || entry.name || entry.estudiante || '');
-                if (targetNormName && entryName) {
-                    if (entryName === targetNormName) return entry;
-                    const entryTokens = entryName.split(' ').filter(Boolean);
-                    if (
-                        targetNameTokens.length >= 2 &&
-                        entryTokens.length >= 2 &&
-                        targetNameTokens[0] === entryTokens[0] &&
-                        targetNameTokens[targetNameTokens.length - 1] === entryTokens[entryTokens.length - 1]
-                    ) {
-                        return entry;
-                    }
-                }
+                if (targetNormName && entryName && entryName === targetNormName) return entry;
             }
             return null;
         }
@@ -2908,7 +2898,7 @@
                 const prevSentUnits = prev && prev.unidadesEnviadas ? Object.keys(prev.unidadesEnviadas).map(normalizeUnitName) : [];
                 if (prev && prevSentUnits.includes(activeGradeUnit)) {
                     const findUnit = (units) => {
-                        const k = Object.keys(units || {}).find(x => normalizeUnitName(x) === activeGradeUnit);
+                        const k = (units && units[activeGradeUnit]) ? activeGradeUnit : Object.keys(units || {}).find(x => normalizeUnitName(x) === activeGradeUnit);
                         return (k && units[k] && units[k].scores) || {};
                     };
                     const oldScores = findUnit(prev.units);
@@ -3913,36 +3903,51 @@
             });
         };
 
-        function matchesAreaCourseName(courseName, areaName) {
-            const cNorm = normalizeText(courseName || '');
-            const aNorm = normalizeText(areaName || '');
-            if (!cNorm || !aNorm) return false;
-            if (cNorm === aNorm) return true;
-            const rules = [
-                { area: /matematic/, course: /^matematic/ },
-                { area: /cultura.*idioma|idioma.*maya|garifuna|xinca/, course: /cultura|maya|garifuna|xinca|idioma/ },
-                { area: /espanol|l2/, course: /espanol|idioma espanol|\bl2\b/ },
-                { area: /extranjer|ingles|l3/, course: /extranjer|ingles|\bl3\b/ },
-                { area: /ciencias naturales|naturales/, course: /ciencias naturales|^naturales\b/ },
-                { area: /ciencias sociales|sociales|ciudadana/, course: /ciencias sociales|formacion ciudadana|^sociales\b/ },
-                { area: /artistica|expresion artistica/, course: /artistica|expresion artistica|musical|artes visuales|teatro|danza/ },
-                { area: /emprendimiento/, course: /emprendimiento/ },
-                { area: /tecnologia|tic|aprendizaje y la comunicacion/, course: /tecnologia|\btic\b|aprendizaje y la comunicacion/ },
-                { area: /educacion fisica|fisica/, course: /educacion fisica|^fisica\b/ }
-            ];
-            for (const r of rules) {
-                if (r.area.test(aNorm) && r.course.test(cNorm)) {
-                    return true;
-                }
+        // Cada curso recibido pertenece a UNA sola área del consolidado/tarjetas.
+        // Las reglas usan palabras completas y van de la más específica a la más general, para que
+        // por ejemplo "Matemáticas" no caiga en Tecnología (TIC) ni "Interculturalidad" en Idiomas Mayas.
+        const COURSE_AREA_RULES = [
+            [8, /\btecnologia\b|\btac\b|\btic\b|\bcomputacion\b|\binformatica\b|\baprendizaje y (la )?comunicacion\b/],
+            [9, /\beducacion fisica\b|^fisica\b|\bed fisica\b/],
+            [6, /\bartistica\b|\bmusica(l)?\b|\bartes visuales\b|\bteatro\b|\bdanza\b/],
+            [7, /\bemprendimiento\b|\bproductividad\b/],
+            [5, /\bsociales\b|\bformacion ciudadana\b|\bciudadana\b/],
+            [4, /\bnaturales\b/],
+            [3, /\bextranjer[oa]\b|\bingles\b|\bl3\b/],
+            [1, /\bculturas?\b|\bmayas?\b|\bgarifunas?\b|\bxincas?\b|\bk ?iche\b|\bmam\b|\bkaqchikel\b/],
+            [2, /\bespanol\b|\bcastellano\b|\bl1\b|\bl2\b|\bcomunicacion y lenguaje\b/],
+            [0, /\bmatematicas?\b/]
+        ];
+
+        function courseAreaIndex(courseName) {
+            const c = normalizeText(courseName || '');
+            if (!c) return -1;
+            const exact = CNB_AREAS.findIndex(a => normalizeText(a) === c);
+            if (exact >= 0) return exact;
+            for (const [idx, re] of COURSE_AREA_RULES) {
+                if (re.test(c)) return idx;
             }
-            return false;
+            return -1;
         }
 
-        function getReceivedCoursebookForArea(receivedList, areaName) {
+        function matchesAreaCourseName(courseName, areaName) {
+            const areaIdx = CNB_AREAS.indexOf(areaName);
+            const target = areaIdx >= 0 ? areaIdx : courseAreaIndex(areaName);
+            return target >= 0 && courseAreaIndex(courseName) === target;
+        }
+
+        function itemHasUnit(src, unitLabel) {
+            return Boolean(getUnitObjByName(src, unitLabel));
+        }
+
+        // Cuadro que se usa para un área. Si se indica la unidad, solo cuentan los cuadros que traen
+        // esa unidad; si hay varios, se usa el enviado más recientemente.
+        function getReceivedCoursebookForArea(receivedList, areaName, unitLabel = null) {
             if (!Array.isArray(receivedList) || receivedList.length === 0) return null;
-            const matches = receivedList.filter(
+            let matches = receivedList.filter(
                 (src) => src && Boolean((src.courseName || '').trim()) && matchesAreaCourseName(src.courseName, areaName)
             );
+            if (unitLabel) matches = matches.filter(src => itemHasUnit(src, unitLabel));
             if (matches.length === 0) return null;
             if (matches.length === 1) return matches[0];
             return [...matches].sort((a, b) => {
@@ -3950,6 +3955,30 @@
                 const tb = Date.parse(b.updatedAt || 0) || 0;
                 return tb - ta;
             })[0];
+        }
+
+        // Revisión antes de generar consolidado o tarjetas: cuadros que no encajan en ninguna área y
+        // áreas con más de un cuadro (solo se usa el más reciente). Devuelve false si el guía cancela.
+        function confirmAreaSourcesBeforeExport(receivedList, unitLabels) {
+            const fmtDate = (iso) => {
+                const d = new Date(iso || 0);
+                return Number.isNaN(d.getTime()) || !iso ? 'sin fecha' : d.toLocaleString('es-GT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            };
+            const who = (it) => `"${(it.courseName || '').trim()}" de ${it.senderName || 'maestro sin nombre'} (enviado ${fmtDate(it.updatedAt)})`;
+            const lines = [];
+            const unassigned = receivedList.filter(it => courseAreaIndex(it.courseName) < 0);
+            unassigned.forEach(it => lines.push(`• NO SE INCLUYE: ${who(it)}. El nombre del curso no corresponde a ningún área.`));
+            CNB_AREAS.forEach((areaName) => {
+                unitLabels.forEach((u) => {
+                    const cands = receivedList.filter(it => matchesAreaCourseName(it.courseName, areaName) && itemHasUnit(it, u));
+                    if (cands.length < 2) return;
+                    const used = getReceivedCoursebookForArea(receivedList, areaName, u);
+                    const others = cands.filter(it => it !== used);
+                    lines.push(`• ${areaName} (${u}): hay ${cands.length} cuadros. Se usa ${who(used)}. Se ignora: ${others.map(who).join('; ')}.`);
+                });
+            });
+            if (lines.length === 0) return true;
+            return confirm(`Revisa antes de generar:\n\n${lines.join('\n\n')}\n\nSi algo no es correcto, cancela y pide al maestro que corrija el nombre del curso o borra el cuadro repetido en Cuadro cursos.\n\n¿Generar de todos modos?`);
         }
 
         function hasStudentScoreInUnit(unitObj, student) {
@@ -3966,8 +3995,11 @@
             return hasAct || hasExam;
         }
 
+        // Si el cuadro trae la misma unidad con dos nombres (p. ej. uno antiguo), se usa la clave exacta,
+        // que es la que se actualiza en cada reenvío.
         function getUnitObjByName(courseSrc, unitLabel) {
             if (!courseSrc || !courseSrc.units || typeof courseSrc.units !== 'object') return null;
+            if (courseSrc.units[unitLabel]) return courseSrc.units[unitLabel];
             const foundKey = Object.keys(courseSrc.units).find(k => normalizeUnitName(k) === unitLabel);
             return foundKey ? courseSrc.units[foundKey] : null;
         }
@@ -3996,7 +4028,7 @@
                 showToast('Solo el maestro guía de esta sección puede generar el consolidado de notas.', 'error');
                 return null;
             }
-            await loadReceivedGradebooksForClass(cls).catch(() => {});
+            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
             let receivedList = getGuideOnlyReceivedList(cls);
             if (unitArg) receivedList = getUnitFolderItems(cls, receivedList, targetUnit);
             if (receivedList.length === 0) {
@@ -4005,8 +4037,9 @@
                     : 'No hay cuadros en "Cuadro cursos" para generar el consolidado.', 'error');
                 return null;
             }
+            if (!confirmAreaSourcesBeforeExport(receivedList, [targetUnit])) return null;
             const sources = CNB_AREAS.map(areaName => {
-                const src = getReceivedCoursebookForArea(receivedList, areaName);
+                const src = getReceivedCoursebookForArea(receivedList, areaName, targetUnit);
                 return src ? getUnitObjByName(src, targetUnit) : null;
             });
             const rows = (cls.students || []).map((st) => {
@@ -4627,8 +4660,8 @@
                 return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
             };
             const rows = CNB_AREAS.map((areaName) => {
-                const src = getReceivedCoursebookForArea(receivedList, areaName);
                 const units = UNIT_KEYS.map((uLabel) => {
+                    const src = getReceivedCoursebookForArea(receivedList, areaName, uLabel);
                     if (!src) return null;
                     const uObj = getUnitObjByName(src, uLabel);
                     if (!uObj || !hasStudentScoreInUnit(uObj, st)) return null;
@@ -4786,12 +4819,13 @@
                 showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
                 return;
             }
-            await loadReceivedGradebooksForClass(cls).catch(() => {});
+            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
             const receivedList = getGuideOnlyReceivedList(cls);
             if (receivedList.length === 0) {
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
                 return;
             }
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS)) return;
             const students = cls.students || [];
             if (students.length === 0) {
                 showToast('Esta sección no tiene alumnos.', 'error');
@@ -4817,12 +4851,13 @@
                 showToast('Solo el maestro guía de esta sección puede generar tarjetas desde Cuadro cursos.', 'error');
                 return;
             }
-            await loadReceivedGradebooksForClass(cls).catch(() => {});
+            await loadReceivedGradebooksForClass(cls, true).catch(() => {});
             const receivedList = getGuideOnlyReceivedList(cls);
             if (receivedList.length === 0) {
                 showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
                 return;
             }
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS)) return;
             const headerAsset = (await loadImageAssetWithRatio('encabezado-tarjeta.png')) || (await loadImageAssetWithRatio('encabezado1.png'));
             const workbook = new ExcelJS.Workbook();
             // Diseño de la plantilla oficial "TARJETA 2DO B 2026" con márgenes mínimos: hoja oficio (Folio 8.5x13),
@@ -4927,8 +4962,8 @@
                     const rNum = areasStartRow + aIdx;
                     const row = sheet.getRow(rNum);
                     row.height = 15.75;
-                    const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName);
                     const unitVals = UNIT_KEYS.map((uLabel) => {
+                        const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName, uLabel);
                         if (!matchingSrc) return '';
                         const targetUnitObj = getUnitObjByName(matchingSrc, uLabel);
                         if (!targetUnitObj || !hasStudentScoreInUnit(targetUnitObj, st)) return '';
@@ -5708,7 +5743,7 @@
 
         function evUnitObj(item, unit) {
             const units = (item && item.units) || {};
-            const key = Object.keys(units).find(k => normalizeUnitName(k) === unit);
+            const key = units[unit] ? unit : Object.keys(units).find(k => normalizeUnitName(k) === unit);
             const uObj = (key && units[key]) || {};
             return { scores: uObj.scores && typeof uObj.scores === 'object' ? uObj.scores : {} };
         }
