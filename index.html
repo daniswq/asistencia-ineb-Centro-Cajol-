@@ -3115,9 +3115,10 @@
             const sameYear = d.getFullYear() === new Date().getFullYear();
             return d.toLocaleString('es-GT', { day: '2-digit', month: '2-digit', ...(sameYear ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
         }
-        function sentAtLine(item, unit) {
+        function sentAtLine(item, unit, dark = false) {
             const t = sentAtOf(item, unit);
-            return t ? `<div class="mt-0.5 leading-none" title="Último envío del maestro"><span class="inline-block text-[10px] font-bold text-navy-900 bg-white/90 border border-slate-300 px-1.5 py-0.5 rounded whitespace-nowrap">Enviado ${escapeAttr(t)}</span></div>` : '';
+            const pill = dark ? 'text-white border border-white/60' : 'text-navy-900 bg-white/90 border border-slate-300';
+            return t ? `<div class="mt-0.5 leading-none" title="Último envío del maestro"><span class="inline-block text-[10px] font-bold ${pill} px-1.5 py-0.5 rounded whitespace-nowrap">Enviado ${escapeAttr(t)}</span></div>` : '';
         }
 
         // Antes de generar consolidado o tarjetas: los cuadros deben venir del servidor en este momento.
@@ -4701,10 +4702,13 @@
         // Cuadros en carpetas: un toque selecciona, doble toque/doble clic abre (Android, iOS y PC)
         let selectedFolderItemKey = '';
         let lastFolderTap = { key: '', time: 0 };
-        const FOLDER_ITEM_SELECTED = 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200';
+        // Tarjetas de la carpeta: fondo oscuro con letras blancas
+        const FOLDER_ITEM_SELECTED = 'bg-sky-800 border-2 border-sky-300 ring-2 ring-sky-400/40';
+        const FOLDER_ITEM_NEW = 'bg-crimson-700 border border-red-300';
+        const FOLDER_ITEM_NORMAL = 'bg-navy-700 border border-navy-700 hover:border-slate-400';
         function folderItemStateClass(unit, id, isNew) {
             if (selectedFolderItemKey === unit + '|' + id) return FOLDER_ITEM_SELECTED;
-            return isNew ? 'bg-red-50/40 border border-red-300' : 'bg-white border border-slate-200 hover:border-slate-400';
+            return isNew ? FOLDER_ITEM_NEW : FOLDER_ITEM_NORMAL;
         }
         window.tapUnitFolderItem = (unit, id) => {
             const key = unit + '|' + id;
@@ -4716,8 +4720,8 @@
                 document.querySelectorAll('[data-folder-item]').forEach(el => {
                     const sel = el.dataset.folderItem === key;
                     const isNewEl = el.dataset.folderNew === '1';
-                    el.classList.remove(...FOLDER_ITEM_SELECTED.split(' '), 'bg-white', 'border', 'border-slate-200', 'hover:border-slate-400', 'bg-red-50/40', 'border-red-300');
-                    const cls = sel ? FOLDER_ITEM_SELECTED : (isNewEl ? 'bg-red-50/40 border border-red-300' : 'bg-white border border-slate-200 hover:border-slate-400');
+                    el.classList.remove(...FOLDER_ITEM_SELECTED.split(' '), ...FOLDER_ITEM_NEW.split(' '), ...FOLDER_ITEM_NORMAL.split(' '));
+                    const cls = sel ? FOLDER_ITEM_SELECTED : (isNewEl ? FOLDER_ITEM_NEW : FOLDER_ITEM_NORMAL);
                     el.classList.add(...cls.split(' '));
                 });
             }
@@ -4765,13 +4769,13 @@
                         return `
                         <div data-folder-item="${escapeAttr(unit + '|' + id)}" data-folder-new="${isNew ? '1' : ''}" onclick="tapUnitFolderItem('${jsUnit}', '${jsId}')" title="Clic para seleccionar, doble clic para abrir el cuadro" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${folderItemStateClass(unit, id, isNew)}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white" style="background-color: ${color};"></span>
                                 <div class="min-w-0 flex-1">
-                                    <div class="font-bold text-navy-900 leading-tight break-words">${escapeAttr(it.courseName)}</div>
-                                    ${sentAtLine(it, unit)}
-                                    ${it.senderName ? `<div class="text-[10px] font-bold text-navy-800 truncate mt-0.5">${escapeAttr(it.senderName)}</div>` : ''}
+                                    <div class="font-bold text-white leading-tight break-words">${escapeAttr(it.courseName)}</div>
+                                    ${sentAtLine(it, unit, true)}
+                                    ${it.senderName ? `<div class="text-[10px] font-semibold text-white/85 truncate mt-0.5">${escapeAttr(it.senderName)}</div>` : ''}
                                 </div>
-                                ${isNew ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
+                                ${isNew ? '<span class="text-[10px] font-extrabold bg-white text-crimson-700 px-1.5 py-0.5 rounded shrink-0 animate-pulse">NUEVO</span>' : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <div class="relative" onclick="event.stopPropagation()">
