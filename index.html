@@ -7187,6 +7187,28 @@
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
 
+        // Carlito: letra libre con las mismas medidas que Calibri (la del modelo de Excel)
+        const evFontCache = {};
+        async function evAddCalibriLikeFont(pdf) {
+            try {
+                for (const [file, style] of [['Carlito-Regular.ttf', 'normal'], ['Carlito-Bold.ttf', 'bold']]) {
+                    if (!evFontCache[file]) {
+                        const resp = await fetch('vendor/fonts/' + file);
+                        if (!resp.ok) throw new Error('fuente');
+                        const bytes = new Uint8Array(await resp.arrayBuffer());
+                        let bin = '';
+                        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+                        evFontCache[file] = btoa(bin);
+                    }
+                    pdf.addFileToVFS(file, evFontCache[file]);
+                    pdf.addFont(file, 'Carlito', style);
+                }
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
         window.evDownloadStatsPdf = async () => {
             const d = evStatsModelData();
             if (!d) return;
@@ -7195,23 +7217,28 @@
             const hdr = await loadImageAsDataUrl('encabezado1.png');
             // Carta horizontal, mismos márgenes y proporciones del modelo de Excel
             const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const PW = 792, PH = 612, ML = 17, MT = 30, MB = 40;
-            const W = PW - ML * 2;
+            // Igual que el Excel impreso: carta horizontal al 80 %, márgenes del modelo
+            const PW = 792, PH = 612, ML = 0.23622047244094491 * 72, MT = 0.74803149606299213 * 72, MB = 0.74803149606299213 * 72;
+            const FOOT_Y = PH - 0.31496062992125984 * 72;
             const widths = [4.42578125, 57.42578125, 42.42578125, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625];
             const px = widths.map(w => Math.floor(w * 7 + 5));
             const totalPx = px.reduce((a, b) => a + b, 0);
-            const k = W / totalPx;                       // puntos por píxel de Excel
-            const colW = px.map(v => v * k);
+            const k = 0.75 * 0.8;                        // alto: puntos por píxel de Excel al 80 %
+            const W = 747;                               // ancho de la tabla impresa del modelo (en puntos)
+            const kx = W / totalPx;
+            const colW = px.map(v => v * kx);
             const colX = colW.reduce((acc, w, i) => { acc.push(i ? acc[i - 1] + colW[i - 1] : ML); return acc; }, []);
             const f = k / 0.75;                          // escala de letra y alto respecto al Excel al 100 %
-            const CAL = 0.9;                             // Helvetica es más ancha que Calibri
+            // Letra Carlito (mismas medidas que Calibri, la del modelo); si no carga, Helvetica un poco más chica
+            const FONT = (await evAddCalibriLikeFont(pdf)) ? 'Carlito' : 'helvetica';
+            const CAL = FONT === 'Carlito' ? 1 : 0.9;
             const NAVY = [11, 31, 63], DARK = [0, 32, 96];
             const rowH = (pt) => pt * f;
             let y = MT;
             const line = (x1, y1, x2, y2) => pdf.line(x1, y1, x2, y2);
             const rect = (x, yy, w, h, fill) => { if (fill) { pdf.setFillColor(...fill); pdf.rect(x, yy, w, h, 'F'); } pdf.rect(x, yy, w, h, 'S'); };
             const text = (s, x, yy, w, h, o = {}) => {
-                pdf.setFont('helvetica', o.bold ? 'bold' : 'normal');
+                pdf.setFont(FONT, o.bold ? 'bold' : 'normal');
                 let size = (o.size || 9) * CAL;
                 // que ninguna palabra se corte: se achica la letra hasta que la palabra más larga quepa
                 if (o.wrap) {
@@ -7223,7 +7250,9 @@
                 pdf.setTextColor(...(o.color || [0, 0, 0]));
                 const lines = o.wrap ? pdf.splitTextToSize(String(s), w - 4) : [String(s)];
                 const lh = (o.size || 9) * 1.05;
-                const startY = yy + h / 2 - ((lines.length - 1) * lh) / 2 + (o.size || 9) * 0.35;
+                const startY = o.valign === 'bottom'
+                    ? yy + h - (o.size || 9) * 0.25 - (lines.length - 1) * lh
+                    : yy + h / 2 - ((lines.length - 1) * lh) / 2 + (o.size || 9) * 0.35;
                 lines.forEach((ln, i) => {
                     if (o.align === 'left') pdf.text(ln, x + 3, startY + i * lh);
                     else pdf.text(ln, x + w / 2, startY + i * lh, { align: 'center' });
@@ -7233,12 +7262,12 @@
             pdf.setLineWidth(0.5);
             // Encabezado (filas 1 a 6 del modelo)
             // En el modelo la imagen va de la columna A hasta casi el final de la J y baja 142 px
-            const imgW = (totalPx - (px[9] - 588191 / 9525)) * k, imgH = 142 * k;
+            const imgW = (totalPx - (px[9] - 588191 / 9525)) * kx, imgH = 142 * k;
             if (hdr) { try { pdf.addImage(hdr, 'PNG', ML, y, imgW, imgH, 'encabezadoEstadistica', 'FAST'); } catch (_) {} }
             y += rowH(15) * 5 + rowH(17.25);
             // Título (fila 7)
             const h7 = rowH(17.25);
-            text(d.title, colX[1], y + h7 * 0.22, colW.slice(1).reduce((a, b) => a + b, 0), h7 * 0.78, { bold: true, size: 13 * f, color: NAVY });
+            text(d.title, colX[1], y, colW.slice(1).reduce((a, b) => a + b, 0), h7, { bold: true, size: 13 * f, color: NAVY, valign: 'bottom' });
             line(colX[1], y + h7, ML + W, y + h7);
             line(ML + W, y, ML + W, y + h7);
             y += h7;
@@ -7247,8 +7276,8 @@
             const wAC = colW[0] + colW[1] + colW[2];
             rect(ML, y, wAC, h8);
             rect(ML + wAC, y, W - wAC, h8);
-            text(d.grade, ML, y, wAC, h8, { bold: true, size: 11 * f });
-            text(d.section, ML + wAC, y, W - wAC, h8, { size: 11 * f });
+            text(d.grade, ML, y, wAC, h8, { bold: true, size: 11 * f, valign: 'bottom' });
+            text(d.section, ML + wAC, y, W - wAC, h8, { size: 11 * f, valign: 'bottom' });
             y += h8;
             // Encabezados (fila 9)
             const h9 = rowH(24);
@@ -7264,13 +7293,13 @@
                 const pages = pdf.getNumberOfPages();
                 for (let pg = 1; pg <= pages; pg++) {
                     pdf.setPage(pg);
-                    pdf.setFontSize(8.5);
+                    pdf.setFontSize(9 * CAL);
                     pdf.setTextColor(0, 0, 0);
-                    pdf.setFont('helvetica', 'bold');
-                    pdf.text(EV_FOOTER_TEXT, ML, PH - 18);
-                    pdf.setFont('helvetica', 'normal');
-                    pdf.text(`Fecha: ${d.date}`, PW / 2, PH - 18, { align: 'center' });
-                    pdf.text(`Página ${pg} de ${pages}`, PW - ML, PH - 18, { align: 'right' });
+                    pdf.setFont(FONT, 'bold');
+                    pdf.text(EV_FOOTER_TEXT, ML, FOOT_Y);
+                    pdf.setFont(FONT, 'normal');
+                    pdf.text(`Fecha: ${d.date}`, PW / 2, FOOT_Y, { align: 'center' });
+                    pdf.text(`Página ${pg} de ${pages}`, PW - ML, FOOT_Y, { align: 'right' });
                 }
             };
             d.rows.forEach((r) => {
