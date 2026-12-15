@@ -7109,7 +7109,7 @@
             const hdr = await loadImageAsDataUrl('encabezado1.png');
             if (hdr) {
                 const imgId = wb.addImage({ base64: hdr, extension: 'png' });
-                ws.addImage(imgId, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: 0, nativeRowOff: 0 }, br: { nativeCol: 9, nativeColOff: 588191, nativeRow: 6, nativeRowOff: 180975 }, editAs: 'oneCell' });
+                ws.addImage(imgId, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: 0, nativeRowOff: 0 }, br: { nativeCol: 10, nativeColOff: 0, nativeRow: 6, nativeRowOff: 180975 }, editAs: 'oneCell' });
             }
             // Título
             ws.mergeCells('B7:J7');
@@ -7240,7 +7240,7 @@
             pdf.setLineWidth(0.5);
             // Encabezado (filas 1 a 6 del modelo)
             // En el modelo la imagen va de la columna A hasta casi el final de la J y baja 142 px
-            const imgW = (totalPx - (px[9] - 588191 / 9525)) * kx, imgH = 142 * k;
+            const imgW = W, imgH = 142 * k;   // al ras: de A hasta el borde derecho de J
             if (hdr) { try { pdf.addImage(hdr, 'PNG', ML, y, imgW, imgH, 'encabezadoEstadistica', 'FAST'); } catch (_) {} }
             y += rowH(15) * 5 + rowH(17.25);
             // Título (fila 7)
