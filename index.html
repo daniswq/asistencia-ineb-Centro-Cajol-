@@ -7118,6 +7118,12 @@
             t.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF0B1F3F' } };
             t.alignment = { horizontal: 'center' };
             for (let c = 2; c <= 10; c++) ws.getRow(7).getCell(c).border = { bottom: thin, ...(c === 10 ? { right: thin } : {}) };
+            // Líneas a los lados del encabezado (filas 1 a 7) para cerrar el cuadro hasta la tabla
+            for (let r = 1; r <= 7; r++) {
+                const left = ws.getRow(r).getCell(1);
+                left.border = { ...(left.border || {}), left: thin };
+                if (r < 7) { const right = ws.getRow(r).getCell(10); right.border = { ...(right.border || {}), right: thin }; }
+            }
             // Grado y sección
             ws.mergeCells('A8:C8');
             ws.mergeCells('D8:J8');
@@ -7247,7 +7253,8 @@
             const h7 = rowH(17.25);
             text(d.title, colX[1], y, colW.slice(1).reduce((a, b) => a + b, 0), h7, { bold: true, size: 13 * f, color: NAVY, valign: 'bottom' });
             line(colX[1], y + h7, ML + W, y + h7);
-            line(ML + W, y, ML + W, y + h7);
+            line(ML + W, MT, ML + W, y + h7);   // líneas a los lados, desde el encabezado hasta la tabla
+            line(ML, MT, ML, y + h7);
             y += h7;
             // Grado y sección (fila 8)
             const h8 = rowH(15);
@@ -7325,7 +7332,7 @@
             EV_RISK_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
             const thin = { style: 'thin', color: { argb: 'FF000000' } };
             const box = { top: thin, left: thin, bottom: thin, right: thin };
-            for (let r = 1; r <= 7; r++) { ws.getRow(r).height = 15; ws.getRow(r).getCell(6).border = { right: thin }; }
+            for (let r = 1; r <= 7; r++) { ws.getRow(r).height = 15; ws.getRow(r).getCell(6).border = { right: thin }; ws.getRow(r).getCell(1).border = { left: thin }; }
             // Encabezado del instituto: de la esquina de A1 hasta el borde derecho de F (al ras de la tabla)
             const hdr = await loadImageAsDataUrl('encabezado1.png');
             if (hdr) {
@@ -7345,6 +7352,8 @@
             st.alignment = { horizontal: 'center' };
             ws.getRow(8).getCell(6).border = { right: thin };
             ws.getRow(9).getCell(6).border = { right: thin };
+            ws.getRow(8).getCell(1).border = { left: thin };
+            ws.getRow(9).getCell(1).border = { left: thin };
             const hr = ws.getRow(10);
             hr.height = 30;
             EV_RISK_HEAD.forEach((label, i) => {
@@ -7447,6 +7456,7 @@
             if (hdr) { try { pdf.addImage(hdr, 'PNG', ML, y, W, (6 * 20 + 182938 / 9525) * k, 'encabezadoRiesgo', 'FAST'); } catch (_) {} }
             const h8 = 18.75 * f, h9 = 15 * f, h10 = 30 * f;
             pdf.line(RIGHT, y, RIGHT, y + rowsTop + h8 + h9);
+            pdf.line(ML, y, ML, y + rowsTop + h8 + h9);
             y += rowsTop;
             cellText(d.title, ML, y, W, h8, { bold: true, size: 14 * f, color: NAVY, valign: 'bottom' });
             y += h8;
