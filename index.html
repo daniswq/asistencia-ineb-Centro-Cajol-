@@ -7061,28 +7061,6 @@
             }, `Entrega_cuadros_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
         };
 
-        function evRiskRows() {
-            return evRiskView.map(r => [evSectionLabel(r.sec.cls), r.st.id, r.st.name, r.lost.length,
-                r.lost.map(l => `${l.course} (${l.sinNota ? 'sin nota' : evFormatGrade(l.total)})`).join(', ')]);
-        }
-
-        window.evDownloadRiskPdf = () => {
-            evMakePdf({
-                title: `ALUMNOS EN RIESGO — ${evUnit.toUpperCase()}`,
-                subtitle: `Nota menor de ${EV_MIN_PASS} en ${evMinLost} o más cursos • ${evRiskView.length} alumnos`,
-                orientation: 'landscape',
-                columns: [{ label: 'Sección', w: 14, align: 'left' }, { label: 'Clave', w: 6 }, { label: 'Alumno', w: 26, align: 'left' }, { label: 'Cursos', w: 7 }, { label: 'Cursos perdidos (nota)', w: 47, align: 'left' }],
-                rows: evRiskRows(),
-                signatures: ['Comisión de Evaluación', 'Director(a)']
-            }, `Alumnos_en_riesgo_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
-        };
-
-        window.evDownloadRiskExcel = () => evDownloadExcel(`Alumnos_en_riesgo_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`, [{
-            name: 'En riesgo', title: `Alumnos en riesgo — ${evUnit} (nota menor de ${EV_MIN_PASS})`,
-            columns: [{ label: 'Sección', width: 18 }, { label: 'Clave', width: 8 }, { label: 'Alumno', width: 36 }, { label: 'Cursos perdidos', width: 10 }, { label: 'Detalle', width: 80 }],
-            rows: evRiskRows()
-        }]);
-
         // ===== Estadística de rendimiento: modelo oficial de la comisión (igual en Excel y PDF) =====
         const EV_FOOTER_TEXT = 'COMISIÓN DE EVALUACIÓN - INEB CENTRO CAJOLÁ';
 
@@ -7314,6 +7292,206 @@
             if (d.rows.length === 0) text(`No hay notas de ${evUnit} en los cuadros recibidos.`, ML, y, W, hr, { size: 10 });
             footer();
             pdf.save(`Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
+        };
+
+        // ===== Alumnos en riesgo: modelo oficial de la comisión (igual en Excel y PDF) =====
+        // Columnas del modelo (ancho de Excel) y su ancho en píxeles; el encabezado cubre exactamente A:F
+        const EV_RISK_WIDTHS = [4.5703125, 25.140625, 8, 36, 10, 80];
+        const EV_RISK_HEAD = ['', 'Sección', 'Clave', 'Alumno', 'Cursos perdidos', 'Detalle'];
+
+        function evRiskModelData() {
+            return {
+                title: `Alumnos en riesgo — ${evUnit}`,
+                subtitle: `Nota menor de ${EV_MIN_PASS} en ${evMinLost} o más cursos • ${evRiskView.length} alumnos`,
+                date: new Date().toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+                rows: evRiskView.map((r, i) => ({
+                    num: i + 1, sec: evSectionLabel(r.sec.cls), clave: String(r.st.id ?? ''), name: r.st.name || '', count: r.lost.length,
+                    parts: r.lost.map(l => ({ course: l.course, note: l.sinNota ? 'sin nota' : evFormatGrade(l.total) }))
+                }))
+            };
+        }
+
+        window.evDownloadRiskExcel = async () => {
+            if (!(await ensureExcelJs())) return;
+            const d = evRiskModelData();
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('En riesgo', {
+                pageSetup: {
+                    orientation: 'portrait', paperSize: 1, scale: 62,
+                    margins: { left: 0.25, right: 0.25, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 }
+                },
+                headerFooter: { oddFooter: `&L&"Calibri,Bold"&9${EV_FOOTER_TEXT}&C&"Calibri"&9Fecha: ${d.date}&R&"Calibri"&9Página &P de &N` }
+            });
+            EV_RISK_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+            const thin = { style: 'thin', color: { argb: 'FF000000' } };
+            const box = { top: thin, left: thin, bottom: thin, right: thin };
+            for (let r = 1; r <= 7; r++) { ws.getRow(r).height = 15; ws.getRow(r).getCell(6).border = { right: thin }; }
+            // Encabezado del instituto: de la esquina de A1 hasta el borde derecho de F (al ras de la tabla)
+            const hdr = await loadImageAsDataUrl('encabezado1.png');
+            if (hdr) {
+                const imgId = wb.addImage({ base64: hdr, extension: 'png' });
+                ws.addImage(imgId, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: 0, nativeRowOff: 0 }, br: { nativeCol: 6, nativeColOff: 0, nativeRow: 6, nativeRowOff: 182938 }, editAs: 'oneCell' });
+            }
+            ws.mergeCells('A8:F8');
+            ws.getRow(8).height = 18.75;
+            const t = ws.getCell('A8');
+            t.value = d.title;
+            t.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF0B1F3F' } };
+            t.alignment = { horizontal: 'center' };
+            ws.mergeCells('A9:F9');
+            const st = ws.getCell('A9');
+            st.value = d.subtitle;
+            st.font = { name: 'Calibri', size: 11 };
+            st.alignment = { horizontal: 'center' };
+            ws.getRow(8).getCell(6).border = { right: thin };
+            ws.getRow(9).getCell(6).border = { right: thin };
+            const hr = ws.getRow(10);
+            hr.height = 30;
+            EV_RISK_HEAD.forEach((label, i) => {
+                const c = hr.getCell(i + 1);
+                if (i === 0) { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF002060' } }; return; }
+                c.value = label;
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
+                c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                c.border = box;
+            });
+            d.rows.forEach((r, k) => {
+                const row = ws.getRow(11 + k);
+                const detailLen = r.parts.reduce((n, p) => n + p.course.length + p.note.length + 5, 0);
+                row.height = 15 * Math.max(1, Math.ceil(detailLen / 92));
+                const vals = [r.num, r.sec, r.clave, r.name, r.count, null];
+                vals.forEach((v, i) => {
+                    const c = row.getCell(i + 1);
+                    c.border = box;
+                    c.font = { name: 'Calibri', size: 11 };
+                    c.alignment = (i === 1 || i === 3) ? { horizontal: 'left', vertical: 'middle' } : { horizontal: 'center', vertical: 'middle' };
+                    if (i < 5) c.value = v;
+                });
+                const det = row.getCell(6);
+                det.value = { richText: r.parts.flatMap((p, j) => [
+                    { font: { name: 'Calibri', size: 11, bold: true }, text: p.course },
+                    { font: { name: 'Calibri', size: 11 }, text: ` (${p.note})${j < r.parts.length - 1 ? ', ' : ''}` }
+                ]) };
+                det.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+            });
+            ws.pageSetup.printArea = `A1:F${Math.max(11, 10 + d.rows.length)}`;
+            const buf = await wb.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = `Alumnos_en_riesgo_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`;
+            document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        };
+
+        window.evDownloadRiskPdf = async () => {
+            const d = evRiskModelData();
+            let JsPDF;
+            try { JsPDF = await loadJsPdf(); } catch (err) { showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error'); return; }
+            const hdr = await loadImageAsDataUrl('encabezado1.png');
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+            const FONT = (await evAddCalibriLikeFont(pdf)) ? 'Carlito' : 'helvetica';
+            const CAL = FONT === 'Carlito' ? 1 : 0.9;
+            const PW = 612, PH = 792, ML = 0.25 * 72, MT = 0.75 * 72, MB = 0.75 * 72, FOOT_Y = PH - 0.3 * 72;
+            const px = EV_RISK_WIDTHS.map(w => Math.floor(w * 7 + 5));
+            const totalPx = px.reduce((a, b) => a + b, 0);
+            // Igual que el Excel impreso al 62 % (escala del modelo)
+            const W = 563;                               // ancho de la tabla impresa del modelo (en puntos)
+            const kx = W / totalPx;                      // ancho: puntos por píxel
+            const k = 0.75 * 0.62;                       // alto: puntos por píxel
+            const f = k / 0.75;                          // escala de letra respecto al Excel al 100 %
+            const colW = px.map(v => v * kx);
+            const colX = colW.reduce((acc, w, i) => { acc.push(i ? acc[i - 1] + colW[i - 1] : ML); return acc; }, []);
+            const NAVY = [11, 31, 63], DARK = [0, 32, 96];
+            const RIGHT = ML + W;
+            pdf.setDrawColor(0, 0, 0);
+            pdf.setLineWidth(0.5);
+            const setF = (bold, size) => { pdf.setFont(FONT, bold ? 'bold' : 'normal'); pdf.setFontSize(size * CAL); };
+            const rect = (x, yy, w, h, fill) => { if (fill) { pdf.setFillColor(...fill); pdf.rect(x, yy, w, h, 'F'); } pdf.rect(x, yy, w, h, 'S'); };
+            const cellText = (s, x, yy, w, h, o = {}) => {
+                setF(o.bold, o.size || 11 * f);
+                pdf.setTextColor(...(o.color || [0, 0, 0]));
+                let size = (o.size || 11 * f) * CAL;
+                const lines = o.wrap ? pdf.splitTextToSize(String(s), w - 4) : [String(s)];
+                const lh = size * 1.18;
+                const y0 = o.valign === 'bottom' ? yy + h - size * 0.28 - (lines.length - 1) * lh : yy + h / 2 - ((lines.length - 1) * lh) / 2 + size * 0.35;
+                lines.forEach((ln, i) => {
+                    if (o.align === 'left') pdf.text(ln, x + 2.5, y0 + i * lh);
+                    else pdf.text(ln, x + w / 2, y0 + i * lh, { align: 'center' });
+                });
+            };
+            // Detalle: curso en negrita y nota normal, partiendo en líneas como Excel
+            const layoutDetail = (parts, maxW, size) => {
+                const words = [];
+                parts.forEach((p, j) => {
+                    p.course.split(/\s+/).filter(Boolean).forEach(wd => words.push({ t: wd, b: true }));
+                    words.push({ t: `(${p.note})${j < parts.length - 1 ? ',' : ''}`, b: false });
+                });
+                const wOf = (wd) => { setF(wd.b, size / CAL); return pdf.getTextWidth(wd.t); };
+                setF(false, size / CAL);
+                const space = pdf.getTextWidth(' ');
+                const lines = [[]];
+                let cur = 0;
+                words.forEach(wd => {
+                    const ww = wOf(wd);
+                    const add = (lines[lines.length - 1].length ? space : 0) + ww;
+                    if (cur + add > maxW && lines[lines.length - 1].length) { lines.push([]); cur = 0; }
+                    const line = lines[lines.length - 1];
+                    line.push({ ...wd, x: cur + (line.length ? space : 0), w: ww });
+                    cur += (line.length > 1 ? space : 0) + ww;
+                });
+                return lines;
+            };
+            let y = MT;
+            // Filas 1 a 7: encabezado (de A hasta el borde derecho de F) y línea derecha
+            const rowsTop = 15 * 7 * f;
+            if (hdr) { try { pdf.addImage(hdr, 'PNG', ML, y, W, (6 * 20 + 182938 / 9525) * k, 'encabezadoRiesgo', 'FAST'); } catch (_) {} }
+            const h8 = 18.75 * f, h9 = 15 * f, h10 = 30 * f;
+            pdf.line(RIGHT, y, RIGHT, y + rowsTop + h8 + h9);
+            y += rowsTop;
+            cellText(d.title, ML, y, W, h8, { bold: true, size: 14 * f, color: NAVY, valign: 'bottom' });
+            y += h8;
+            cellText(d.subtitle, ML, y, W, h9, { size: 11 * f, valign: 'bottom' });
+            y += h9;
+            const header = () => {
+                EV_RISK_HEAD.forEach((label, i) => {
+                    if (i === 0) { pdf.setFillColor(...DARK); pdf.rect(colX[0], y, colW[0], h10, 'F'); return; }
+                    rect(colX[i], y, colW[i], h10, NAVY);
+                    cellText(label, colX[i], y, colW[i], h10, { bold: true, size: 11 * f, color: [255, 255, 255], wrap: true });
+                });
+                y += h10;
+            };
+            header();
+            const fs = 11 * f * CAL;
+            d.rows.forEach((r) => {
+                const lines = layoutDetail(r.parts, colW[5] - 5, fs);
+                const h = 15 * f * Math.max(1, lines.length);
+                if (y + h > PH - MB) { pdf.addPage(); y = MT; header(); }
+                [r.num, r.sec, r.clave, r.name, r.count].forEach((v, i) => {
+                    rect(colX[i], y, colW[i], h);
+                    cellText(v, colX[i], y, colW[i], h, { size: 11 * f, align: (i === 1 || i === 3) ? 'left' : 'center' });
+                });
+                rect(colX[5], y, colW[5], h);
+                pdf.setTextColor(0, 0, 0);
+                const lh = 15 * f;
+                const top = y + h / 2 - (lines.length * lh) / 2;
+                lines.forEach((ln, li) => ln.forEach(wd => {
+                    setF(wd.b, fs / CAL);
+                    pdf.text(wd.t, colX[5] + 2.5 + wd.x, top + li * lh + lh / 2 + fs * 0.35);
+                }));
+                y += h;
+            });
+            if (d.rows.length === 0) cellText('No hay alumnos en riesgo con este filtro.', ML, y, W, 15 * f, { size: 11 * f });
+            const pages = pdf.getNumberOfPages();
+            for (let pg = 1; pg <= pages; pg++) {
+                pdf.setPage(pg);
+                pdf.setTextColor(0, 0, 0);
+                setF(true, 9);
+                pdf.text(EV_FOOTER_TEXT, ML, FOOT_Y);
+                setF(false, 9);
+                pdf.text(`Fecha: ${d.date}`, PW / 2, FOOT_Y, { align: 'center' });
+                pdf.text(`Página ${pg} de ${pages}`, PW - ML, FOOT_Y, { align: 'right' });
+            }
+            pdf.save(`Alumnos_en_riesgo_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
         };
 
         function evTopRows() {
