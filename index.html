@@ -68,7 +68,8 @@
         })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+    <!-- Excel y PDF se guardan dentro de la app (carpeta vendor) para no depender de un servidor externo que algunas redes o antivirus bloquean -->
+    <script src="vendor/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"></script>
     <style>
         :root {
             --navy: #0B1F3F; --navy-deep: #071429; --burgundy: #8C1D2F; --brass: #B08D4C;
@@ -3364,21 +3365,25 @@
         // Antes de generar consolidado o tarjetas: los cuadros deben venir del servidor en este momento.
         // Sin conexión NO se genera, para no imprimir notas viejas guardadas en el teléfono.
         async function ensureFreshReceivedForExport(cls) {
-            const offlineMsg = 'Sin conexión a internet: no se puede asegurar que las notas estén actualizadas. Conéctate y vuelve a intentarlo.';
-            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                showToast(offlineMsg, 'error');
-                return false;
-            }
             const started = Date.now();
             showToast('Descargando los cuadros más recientes...', 'info');
             await loadReceivedGradebooksForClass(cls, true).catch(() => {});
             if (!(receivedFreshAt[cls.id] >= started)) {
-                showToast(offlineMsg, 'error');
+                showToast(firestoreFetchErrorMessage(receivedLastError[cls.id], 'No se pudieron descargar los cuadros más recientes, así que no se generó (para no imprimir notas viejas).'), 'error');
                 return false;
             }
             return true;
         }
 
+        // Mensaje claro cuando falla una lectura del servidor: solo dice "sin internet" si de verdad es eso.
+        function firestoreFetchErrorMessage(err, what) {
+            const code = (err && (err.code || err.message)) || '';
+            const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || /unavailable|offline|network/i.test(code);
+            if (offline) return `${what} Parece que no hay conexión con el servidor. Si sí tienes internet, recarga la página (Ctrl + F5) e intenta de nuevo.`;
+            return `${what} Error: ${code || 'desconocido'}. Recarga la página (Ctrl + F5) e intenta de nuevo.`;
+        }
+
+        const receivedLastError = {};
         function loadReceivedGradebooksForClass(cls, force = false) {
             if (!cls) return Promise.resolve(false);
             const targetDocId = cls._docId || cls.id;
@@ -3400,12 +3405,15 @@
                     });
                     receivedGradebooksByClass[cls.id] = items;
                     receivedFreshAt[cls.id] = Date.now();
+                    receivedLastError[cls.id] = null;
                     try {
                         return !Array.isArray(before) || JSON.stringify(before) !== JSON.stringify(items);
                     } catch (_) {
                         return true;
                     }
-                } catch (_) {
+                } catch (err) {
+                    receivedLastError[cls.id] = err;
+                    console.warn('No se pudieron leer los cuadros recibidos:', err);
                     receivedGradebooksByClass[cls.id] = receivedGradebooksByClass[cls.id] || [];
                     return false;
                 }
@@ -3986,6 +3994,7 @@
         }
 
         async function exportGradebookDataToExcel(cls, { courseName, teacherName, unitName, unitObj }) {
+            if (!(await ensureExcelJs())) return;
             const courseUpper = String(courseName || 'ÁREA / CURSO').toUpperCase();
             const teacherUpper = String(teacherName || 'DOCENTE').toUpperCase();
             const unitUpper = String(unitName || 'PRIMERA UNIDAD').toUpperCase();
@@ -4168,7 +4177,7 @@
             try {
                 JsPDF = await loadJsPdf();
             } catch (_) {
-                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
                 return;
             }
             const courseUpper = String(courseName || 'ÁREA / CURSO').toUpperCase();
@@ -4529,6 +4538,7 @@
         }
 
         window.exportConsolidatedGradesToExcel = async (unitArg) => {
+            if (!(await ensureExcelJs())) return;
             const data = await prepareConsolidatedData(unitArg);
             if (!data) return;
             const { cls, roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
@@ -4836,7 +4846,7 @@
             try {
                 JsPDF = await loadJsPdf();
             } catch (_) {
-                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
                 return;
             }
             const data = await prepareConsolidatedData(unitArg);
@@ -5145,21 +5155,58 @@
                 .replace(/\bBASICO\b/, 'BÁSICO');
         }
 
+        // Carga un script probando varias direcciones: primero la copia de la app y, si falla, los servidores externos.
+        function loadScriptFromSources(sources, isReady) {
+            return new Promise((resolve, reject) => {
+                let i = 0;
+                const next = () => {
+                    if (isReady()) { resolve(); return; }
+                    if (i >= sources.length) { reject(new Error('no se pudo cargar')); return; }
+                    const src = sources[i++];
+                    const sc = document.createElement('script');
+                    sc.src = src.url;
+                    if (src.integrity) sc.integrity = src.integrity;
+                    if (/^https?:/.test(src.url)) sc.crossOrigin = 'anonymous';
+                    sc.onload = () => (isReady() ? resolve() : next());
+                    sc.onerror = () => { sc.remove(); next(); };
+                    document.head.appendChild(sc);
+                };
+                next();
+            });
+        }
+
+        const JSPDF_SRI = 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';
+        const EXCELJS_SRI = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';
         let jsPdfLoadingPromise = null;
         function loadJsPdf() {
             if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
             if (!jsPdfLoadingPromise) {
-                jsPdfLoadingPromise = new Promise((resolve, reject) => {
-                    const sc = document.createElement('script');
-                    sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
-                    sc.integrity = 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';
-                    sc.crossOrigin = 'anonymous';
-                    sc.onload = () => (window.jspdf && window.jspdf.jsPDF) ? resolve(window.jspdf.jsPDF) : reject(new Error('jsPDF'));
-                    sc.onerror = () => { jsPdfLoadingPromise = null; reject(new Error('No se pudo cargar el generador de PDF')); };
-                    document.head.appendChild(sc);
-                });
+                jsPdfLoadingPromise = loadScriptFromSources([
+                    { url: 'vendor/jspdf.umd.min.js', integrity: JSPDF_SRI },
+                    { url: 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js', integrity: JSPDF_SRI },
+                    { url: 'https://unpkg.com/jspdf@4.2.1/dist/jspdf.umd.min.js', integrity: JSPDF_SRI }
+                ], () => Boolean(window.jspdf && window.jspdf.jsPDF))
+                    .then(() => window.jspdf.jsPDF)
+                    .catch((err) => { jsPdfLoadingPromise = null; throw err; });
             }
             return jsPdfLoadingPromise;
+        }
+
+        // Excel: normalmente ya viene cargado con la página; si no, se intenta de nuevo (copia de la app y servidores externos).
+        let excelJsLoadingPromise = null;
+        async function ensureExcelJs() {
+            if (typeof window.ExcelJS !== 'undefined') return true;
+            if (!excelJsLoadingPromise) {
+                excelJsLoadingPromise = loadScriptFromSources([
+                    { url: 'vendor/exceljs.min.js?r=' + Date.now(), integrity: EXCELJS_SRI },
+                    { url: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', integrity: EXCELJS_SRI },
+                    { url: 'https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js', integrity: EXCELJS_SRI }
+                ], () => typeof window.ExcelJS !== 'undefined').finally(() => { excelJsLoadingPromise = null; });
+            }
+            try { await excelJsLoadingPromise; return true; } catch (_) {
+                showToast('No se pudo abrir la herramienta para hacer el Excel. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
+                return false;
+            }
         }
 
         async function loadImageAsDataUrl(path) {
@@ -5283,7 +5330,7 @@
             try {
                 JsPDF = await loadJsPdf();
             } catch (err) {
-                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
                 return;
             }
             if (!(await ensureFreshReceivedForExport(cls))) return;
@@ -5312,6 +5359,7 @@
         };
 
         window.exportReportCardsToExcel = async () => {
+            if (!(await ensureExcelJs())) return;
             const cls = getActiveClass();
             if (!cls) return;
             if (!isCurrentUserGuide(cls)) {
@@ -6320,7 +6368,6 @@
             if (status) status.textContent = 'Cargando...';
             evLoading = (async () => {
                 try {
-                    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('sin conexión a internet');
                     const classes = catalogClasses.slice();
                     await Promise.all(classes.map(c => c._studentsLoaded === false ? ensureClassStudentsLoaded(c).catch(() => false) : null));
                     const sections = await Promise.all(classes.map(async (cls) => {
@@ -6341,9 +6388,10 @@
                     const total = sections.reduce((n, s) => n + s.items.length, 0);
                     if (status) status.textContent = `${sections.length} secciones • ${total} cuadros recibidos • actualizado ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`;
                 } catch (err) {
-                    if (evData) evData.stale = true;
+                    console.warn('Evaluación: no se pudieron cargar los datos:', err);
+                    if (evData) { evData.stale = true; evData.staleError = err; }
                     if (status) status.innerHTML = evData
-                        ? `<span class="font-bold text-crimson-700">⚠ Sin conexión: estos datos son de las ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })} y pueden no estar actualizados. No se pueden descargar reportes hasta actualizar.</span>`
+                        ? `<span class="font-bold text-crimson-700">⚠ No se pudo actualizar (${escapeAttr(err.code || err.message || 'error')}): estos datos son de las ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}. No se pueden descargar reportes hasta actualizar con ↻.</span>`
                         : 'No se pudieron cargar los datos: ' + escapeAttr(err.code || err.message);
                     if (body && !evData) body.innerHTML = `<p class="text-crimson-700 py-6 text-center">No se pudieron cargar los cuadros (${escapeAttr(err.code || err.message)}). Revisa tu conexión y que las reglas estén publicadas.</p>`;
                 } finally {
@@ -6583,7 +6631,7 @@
                     const grades = students.map(st => evStudentUnitGrade(it, evUnit, st));
                     const s = evGradeStats(grades);
                     if (!s) return;
-                    secRows.push({ course: (it.courseName || '').trim(), teacher: it.senderName || '', ...s });
+                    secRows.push({ course: (it.courseName || '').trim(), area: slot.area || null, teacher: it.senderName || '', ...s });
                     grades.forEach(g => secAll.push(g));
                     const k = slot.area ? 'area:' + slot.area : 'curso:' + evCourseKey(it.courseName);
                     if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim() || slot.area, grades: [] });
@@ -6886,7 +6934,7 @@
 
         // ---------- Exportaciones ----------
         async function evDownloadExcel(fileName, sheets) {
-            if (typeof ExcelJS === 'undefined') { showToast('No se pudo cargar el generador de Excel. Revisa tu conexión.', 'error'); return; }
+            if (!(await ensureExcelJs())) return;
             const wb = new ExcelJS.Workbook();
             sheets.forEach(sh => {
                 const ws = wb.addWorksheet(sh.name.slice(0, 31));
@@ -6973,7 +7021,7 @@
 
         async function evMakePdf(opts, fileName) {
             let JsPDF;
-            try { JsPDF = await loadJsPdf(); } catch (err) { showToast('No se pudo preparar el PDF. Revisa tu conexión.', 'error'); return; }
+            try { JsPDF = await loadJsPdf(); } catch (err) { showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error'); return; }
             const hdr = await loadImageAsDataUrl('encabezado1.png');
             evDrawTablePdf(JsPDF, hdr, opts).save(fileName);
         }
@@ -6989,8 +7037,8 @@
 
         // Los reportes de la comisión solo se descargan con datos recién traídos del servidor.
         function evDataFreshOk() {
-            if (!evData || evData.stale || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-                showToast('Sin conexión: los datos pueden no estar actualizados. Conéctate y vuelve a abrir Evaluación antes de descargar.', 'error');
+            if (!evData || evData.stale) {
+                showToast(firestoreFetchErrorMessage(evData && evData.staleError, 'No se pudieron actualizar los datos, así que no se descarga el reporte (para no usar notas viejas). Toca el botón ↻ de Evaluación.'), 'error');
                 return false;
             }
             return true;
@@ -7035,40 +7083,208 @@
             rows: evRiskRows()
         }]);
 
-        function evStatsRowsFlat() {
+        // ===== Estadística de rendimiento: modelo oficial de la comisión (igual en Excel y PDF) =====
+        const EV_FOOTER_TEXT = 'COMISIÓN DE EVALUACIÓN - INEB CENTRO CAJOLÁ';
+
+        function evStatsModelData() {
+            const sec = evSectionFilter && evData ? evData.sections.find(x => x.cls.id === evSectionFilter) : null;
+            if (!sec) { showToast('Seleccione un grado primero.', 'error'); return null; }
             const st = evComputeStats();
-            const fmt = (r, label, extra = '') => [label, extra, r.n, `${r.pct}%`, r.ap, r.rep, evFormatGrade(r.avg), evFormatGrade(r.max), evFormatGrade(r.min)];
+            const block = st.bySection[0];
+            const areaIdx = (r) => (r.area ? CNB_AREAS.indexOf(r.area) : 99);
+            const rows = (block ? block.rows.slice() : [])
+                .sort((a, b) => (b.pct - a.pct) || (b.avg - a.avg) || (areaIdx(a) - areaIdx(b)))
+                .map((r, i) => ({ num: i + 1, name: r.area || r.course, teacher: r.teacher || '', n: r.n, pct: r.pct, ap: r.ap, rep: r.rep, avg: roundGrade(r.avg), max: roundGrade(r.max), min: roundGrade(r.min) }));
+            const cls = sec.cls;
             return {
-                courses: st.courses.map(r => fmt(r, r.course)),
-                sections: st.bySection.slice().sort((a, b) => (b.total.pct - a.total.pct) || (b.total.avg - a.total.avg)).map(b => fmt(b.total, evSectionLabel(b.sec.cls))),
-                detail: st.bySection.flatMap(b => b.rows.map(r => fmt(r, `${evSectionLabel(b.sec.cls)} — ${r.course}`, r.teacher)))
+                title: `ESTADISTICA DE RENDIMIENTO - ${evUnit.toUpperCase()}`,
+                grade: reportCardGradeText(cls).replace(/\s*-\s*SECCI[OÓ]N.*$/i, '').trim(),
+                section: `SECCION: "${String(cls.section || '').replace(/^secci[oó]n\s*/i, '').trim().toUpperCase()}"`,
+                date: new Date().toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+                rows
             };
         }
 
-        const EV_STATS_COLS_PDF = [{ label: 'Curso / Sección', w: 28, align: 'left' }, { label: 'Maestro', w: 18, align: 'left' }, { label: 'Alumnos evaluados', w: 8 }, { label: '% que ganó', w: 8 }, { label: 'Aprobaron (60 o más)', w: 9 }, { label: 'Reprobaron', w: 8 }, { label: 'Nota media', w: 8 }, { label: 'Nota más alta', w: 7 }, { label: 'Nota más baja', w: 7 }];
+        const EV_STATS_HEAD = ['', 'Curso / Sección', 'Maestro', 'Alumnos', '% que ganó', 'Aprobaron (60 o más)', 'Reprobaron', 'Nota media', 'Nota más alta', 'Nota más baja'];
 
-        window.evDownloadStatsPdf = () => {
-            const s = evStatsRowsFlat();
-            const rows = [['POR CURSO', '', '', '', '', '', '', '', ''], ...s.courses, ['POR SECCIÓN', '', '', '', '', '', '', '', ''], ...s.sections, ['DETALLE POR SECCIÓN Y CURSO', '', '', '', '', '', '', '', ''], ...s.detail];
-            const headIdx = new Set([0, s.courses.length + 1, s.courses.length + s.sections.length + 2]);
-            evMakePdf({
-                title: `ESTADÍSTICAS DE RENDIMIENTO — ${evUnit.toUpperCase()}`,
-                subtitle: (() => { const sm = evStatsSummary(evComputeStats()); return sm
-                    ? `En total ganó el ${sm.pct}% de los alumnos (${sm.ap} de ${sm.notas}) • Más alumnos ganados: ${sm.best.course} (${sm.best.pct}%) • Necesita más atención: ${sm.worst.course} (${sm.worst.pct}%) • Aprobado = ${EV_MIN_PASS} o más`
-                    : `Aprobado = ${EV_MIN_PASS} o más`; })(),
-                orientation: 'landscape', columns: EV_STATS_COLS_PDF, rows,
-                rowFill: (i) => headIdx.has(i) ? [226, 232, 240] : (i % 2 ? [246, 248, 251] : null)
-            }, `Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
+        window.evDownloadStatsExcel = async () => {
+            if (!(await ensureExcelJs())) return;
+            const d = evStatsModelData();
+            if (!d) return;
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('Por curso', {
+                views: [{ showGridLines: true }],
+                pageSetup: {
+                    orientation: 'landscape', paperSize: 1, scale: 80, horizontalCentered: false,
+                    margins: { left: 0.23622047244094491, right: 0.23622047244094491, top: 0.74803149606299213, bottom: 0.74803149606299213, header: 0.31496062992125984, footer: 0.31496062992125984 }
+                },
+                headerFooter: { oddFooter: `&L&"Calibri,Bold"&9${EV_FOOTER_TEXT}&C&"Calibri"&9Fecha: ${d.date}&R&"Calibri"&9Página &P de &N` }
+            });
+            [4.42578125, 57.42578125, 42.42578125, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+            const thin = { style: 'thin', color: { argb: 'FF000000' } };
+            const box = { top: thin, left: thin, bottom: thin, right: thin };
+            const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
+            for (let r = 1; r <= 5; r++) ws.getRow(r).height = 15;
+            ws.getRow(6).height = 17.25;
+            ws.getRow(7).height = 17.25;
+            // Encabezado del instituto (misma imagen y tamaño del modelo)
+            const hdr = await loadImageAsDataUrl('encabezado1.png');
+            if (hdr) {
+                const imgId = wb.addImage({ base64: hdr, extension: 'png' });
+                ws.addImage(imgId, { tl: { nativeCol: 0, nativeColOff: 0, nativeRow: 0, nativeRowOff: 0 }, br: { nativeCol: 9, nativeColOff: 588191, nativeRow: 6, nativeRowOff: 180975 }, editAs: 'oneCell' });
+            }
+            // Título
+            ws.mergeCells('B7:J7');
+            const t = ws.getCell('B7');
+            t.value = d.title;
+            t.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF0B1F3F' } };
+            t.alignment = { horizontal: 'center' };
+            for (let c = 2; c <= 10; c++) ws.getRow(7).getCell(c).border = { bottom: thin, ...(c === 10 ? { right: thin } : {}) };
+            // Grado y sección
+            ws.mergeCells('A8:C8');
+            ws.mergeCells('D8:J8');
+            const g = ws.getCell('A8');
+            g.value = d.grade;
+            g.font = { name: 'Calibri', size: 11, bold: true };
+            g.alignment = { horizontal: 'center' };
+            const sc = ws.getCell('D8');
+            sc.value = d.section;
+            sc.font = { name: 'Calibri', size: 11 };
+            sc.alignment = { horizontal: 'center' };
+            for (let c = 1; c <= 10; c++) ws.getRow(8).getCell(c).border = box;
+            // Encabezados de la tabla
+            const hr = ws.getRow(9);
+            hr.height = 24;
+            EV_STATS_HEAD.forEach((label, i) => {
+                const cell = hr.getCell(i + 1);
+                cell.value = label || null;
+                if (i === 0) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF002060' } }; return; }
+                cell.fill = NAVY;
+                cell.font = { name: 'Calibri', size: i <= 2 ? 11 : 9, bold: true, color: { argb: 'FFFFFFFF' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                cell.border = box;
+            });
+            // Filas
+            d.rows.forEach((r, k) => {
+                const row = ws.getRow(10 + k);
+                row.height = 22.5;
+                const vals = [r.num, r.name, r.teacher, r.n, r.pct / 100, r.ap, r.rep, r.avg, r.max, r.min];
+                vals.forEach((v, i) => {
+                    const cell = row.getCell(i + 1);
+                    cell.value = v;
+                    cell.border = box;
+                    if (i <= 1) cell.font = { name: 'Calibri', size: 12 };
+                    else cell.font = { name: 'Calibri', size: 11 };
+                    cell.alignment = i === 1 || i === 2 ? { horizontal: 'left', vertical: 'middle', wrapText: i === 2 } : { horizontal: 'center', vertical: 'middle' };
+                    if (i === 4) cell.numFmt = '0%';
+                });
+            });
+            ws.pageSetup.printArea = `A1:J${Math.max(10, 9 + d.rows.length)}`;
+            const buf = await wb.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = `Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`;
+            document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
 
-        window.evDownloadStatsExcel = () => {
-            const s = evStatsRowsFlat();
-            const columns = [{ label: 'Curso / Sección', width: 40 }, { label: 'Maestro', width: 28 }, { label: 'Alumnos evaluados', width: 11 }, { label: '% que ganó', width: 11 }, { label: 'Aprobaron (60 o más)', width: 13 }, { label: 'Reprobaron', width: 11 }, { label: 'Nota media', width: 10 }, { label: 'Nota más alta', width: 10 }, { label: 'Nota más baja', width: 10 }];
-            evDownloadExcel(`Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`, [
-                { name: 'Por curso', title: `Por curso — ${evUnit}`, columns, rows: s.courses },
-                { name: 'Por sección', title: `Por sección — ${evUnit}`, columns, rows: s.sections },
-                { name: 'Detalle', title: `Por sección y curso — ${evUnit}`, columns, rows: s.detail }
-            ]);
+        window.evDownloadStatsPdf = async () => {
+            const d = evStatsModelData();
+            if (!d) return;
+            let JsPDF;
+            try { JsPDF = await loadJsPdf(); } catch (err) { showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error'); return; }
+            const hdr = await loadImageAsDataUrl('encabezado1.png');
+            // Carta horizontal, mismos márgenes y proporciones del modelo de Excel
+            const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
+            const PW = 792, PH = 612, ML = 17, MT = 30, MB = 40;
+            const W = PW - ML * 2;
+            const widths = [4.42578125, 57.42578125, 42.42578125, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625, 9.140625];
+            const px = widths.map(w => Math.floor(w * 7 + 5));
+            const totalPx = px.reduce((a, b) => a + b, 0);
+            const k = W / totalPx;                       // puntos por píxel de Excel
+            const colW = px.map(v => v * k);
+            const colX = colW.reduce((acc, w, i) => { acc.push(i ? acc[i - 1] + colW[i - 1] : ML); return acc; }, []);
+            const f = k / 0.75;                          // escala de letra y alto respecto al Excel al 100 %
+            const CAL = 0.9;                             // Helvetica es más ancha que Calibri
+            const NAVY = [11, 31, 63], DARK = [0, 32, 96];
+            const rowH = (pt) => pt * f;
+            let y = MT;
+            const line = (x1, y1, x2, y2) => pdf.line(x1, y1, x2, y2);
+            const rect = (x, yy, w, h, fill) => { if (fill) { pdf.setFillColor(...fill); pdf.rect(x, yy, w, h, 'F'); } pdf.rect(x, yy, w, h, 'S'); };
+            const text = (s, x, yy, w, h, o = {}) => {
+                pdf.setFont('helvetica', o.bold ? 'bold' : 'normal');
+                let size = (o.size || 9) * CAL;
+                // que ninguna palabra se corte: se achica la letra hasta que la palabra más larga quepa
+                if (o.wrap) {
+                    const longest = String(s).split(/\s+/).reduce((m, wd) => (wd.length > m.length ? wd : m), '');
+                    while (size > 5 && pdf.getStringUnitWidth(longest) * size > w - 4) size -= 0.25;
+                }
+                pdf.setFontSize(size);
+                o = { ...o, size };
+                pdf.setTextColor(...(o.color || [0, 0, 0]));
+                const lines = o.wrap ? pdf.splitTextToSize(String(s), w - 4) : [String(s)];
+                const lh = (o.size || 9) * 1.05;
+                const startY = yy + h / 2 - ((lines.length - 1) * lh) / 2 + (o.size || 9) * 0.35;
+                lines.forEach((ln, i) => {
+                    if (o.align === 'left') pdf.text(ln, x + 3, startY + i * lh);
+                    else pdf.text(ln, x + w / 2, startY + i * lh, { align: 'center' });
+                });
+            };
+            pdf.setDrawColor(0, 0, 0);
+            pdf.setLineWidth(0.5);
+            // Encabezado (filas 1 a 6 del modelo)
+            // En el modelo la imagen va de la columna A hasta casi el final de la J y baja 142 px
+            const imgW = (totalPx - (px[9] - 588191 / 9525)) * k, imgH = 142 * k;
+            if (hdr) { try { pdf.addImage(hdr, 'PNG', ML, y, imgW, imgH, 'encabezadoEstadistica', 'FAST'); } catch (_) {} }
+            y += rowH(15) * 5 + rowH(17.25);
+            // Título (fila 7)
+            const h7 = rowH(17.25);
+            text(d.title, colX[1], y + h7 * 0.22, colW.slice(1).reduce((a, b) => a + b, 0), h7 * 0.78, { bold: true, size: 13 * f, color: NAVY });
+            line(colX[1], y + h7, ML + W, y + h7);
+            line(ML + W, y, ML + W, y + h7);
+            y += h7;
+            // Grado y sección (fila 8)
+            const h8 = rowH(15);
+            const wAC = colW[0] + colW[1] + colW[2];
+            rect(ML, y, wAC, h8);
+            rect(ML + wAC, y, W - wAC, h8);
+            text(d.grade, ML, y, wAC, h8, { bold: true, size: 11 * f });
+            text(d.section, ML + wAC, y, W - wAC, h8, { size: 11 * f });
+            y += h8;
+            // Encabezados (fila 9)
+            const h9 = rowH(24);
+            EV_STATS_HEAD.forEach((label, i) => {
+                if (i === 0) { pdf.setFillColor(...DARK); pdf.rect(colX[0], y, colW[0], h9, 'F'); return; }
+                rect(colX[i], y, colW[i], h9, NAVY);
+                text(label, colX[i], y, colW[i], h9, { bold: true, size: (i <= 2 ? 11 : 9) * f, color: [255, 255, 255], wrap: true });
+            });
+            y += h9;
+            // Filas (22.5 de alto)
+            const hr = rowH(22.5);
+            const footer = () => {
+                const pages = pdf.getNumberOfPages();
+                for (let pg = 1; pg <= pages; pg++) {
+                    pdf.setPage(pg);
+                    pdf.setFontSize(8.5);
+                    pdf.setTextColor(0, 0, 0);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text(EV_FOOTER_TEXT, ML, PH - 18);
+                    pdf.setFont('helvetica', 'normal');
+                    pdf.text(`Fecha: ${d.date}`, PW / 2, PH - 18, { align: 'center' });
+                    pdf.text(`Página ${pg} de ${pages}`, PW - ML, PH - 18, { align: 'right' });
+                }
+            };
+            d.rows.forEach((r) => {
+                if (y + hr > PH - MB) { pdf.addPage(); y = MT; }
+                const vals = [r.num, r.name, r.teacher, r.n, `${r.pct}%`, r.ap, r.rep, r.avg, r.max, r.min];
+                vals.forEach((v, i) => {
+                    rect(colX[i], y, colW[i], hr);
+                    text(v, colX[i], y, colW[i], hr, { size: (i <= 1 ? 12 : 11) * f, align: i === 1 || i === 2 ? 'left' : 'center', wrap: i === 1 || i === 2 });
+                });
+                y += hr;
+            });
+            if (d.rows.length === 0) text(`No hay notas de ${evUnit} en los cuadros recibidos.`, ML, y, W, hr, { size: 10 });
+            footer();
+            pdf.save(`Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
         };
 
         function evTopRows() {
@@ -9191,7 +9407,7 @@
             try {
                 JsPDF = await loadJsPdf();
             } catch (_) {
-                showToast('No se pudo preparar el PDF. Revisa tu conexión a internet e intenta de nuevo.', 'error');
+                showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
                 return;
             }
             const selMonthEl = document.getElementById('exportMonthSelector');
@@ -9396,6 +9612,7 @@
         };
 
         window.exportToExcel = async () => {
+            if (!(await ensureExcelJs())) return;
             const cls = getActiveClass();
             if (!cls) return;
             const selMonthEl = document.getElementById('exportMonthSelector');
