@@ -825,7 +825,7 @@
                 <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega</button>
                 <button type="button" id="evTabRiesgo" onclick="setEvaluationTab('riesgo')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">En riesgo</button>
                 <button type="button" id="evTabStats" onclick="setEvaluationTab('stats')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Estadísticas</button>
-                <button type="button" id="evTabTop" onclick="setEvaluationTab('top')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold leading-tight">Mejores alumnos</button>
+                <button type="button" id="evTabTop" onclick="setEvaluationTab('top')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold leading-tight">Alumnos distinguidos</button>
             </div>
             <div id="evBody" class="overflow-y-auto px-3 sm:px-4 py-3 min-h-0 flex-1 text-xs"></div>
         </div>
@@ -6768,7 +6768,7 @@
                 <div class="space-y-2">${(st.bySection[0] ? st.bySection[0].rows : []).map(r => evStatCard(r, r.course, r.teacher)).join('')}</div>`}`;
         }
 
-        // ---------- 4. Mejores alumnos (abanderados) ----------
+        // ---------- 4. Alumnos distinguidos (abanderados) ----------
         function evTopBaseLabel() {
             return evTopBase === 'promedio' ? 'todas las unidades' : `la ${evTopBase}`;
         }
@@ -7522,19 +7522,19 @@
             const t = evTopTitleParts();
             const showSec = !evSectionFilter;
             evMakePdf({
-                title: 'MEJORES ALUMNOS — CUADRO DE HONOR',
+                title: 'ALUMNOS DISTINGUIDOS — CUADRO DE HONOR',
                 subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase} • ${t.limit} • Nota = (suma de los ${EV_TOP_DIVISOR} cursos ÷ ${EV_TOP_DIVISOR}) por unidad, ÷ número de unidades • Solo alumnos que no han perdido ningún curso`,
                 columns: [{ label: 'Puesto', w: 7 }, { label: 'Alumno', w: 34, align: 'left' }, ...(showSec ? [{ label: 'Sección', w: 14 }] : []), { label: 'Nota', w: 9 }, { label: 'Desempate', w: 9 }, { label: 'Cursos', w: 7 }, { label: 'Nota más baja', w: 22, align: 'left' }, { label: 'Observación', w: 18, align: 'left' }],
                 rows: evTopRows(),
                 signatures: ['Comisión de Evaluación', 'Director(a)']
-            }, `Mejores_alumnos_${evFileSafe(evTopBase === 'promedio' ? 'Todas_las_unidades' : evTopBase)}${evSecFileTag()}.pdf`);
+            }, `Alumnos_distinguidos_${evFileSafe(evTopBase === 'promedio' ? 'Todas_las_unidades' : evTopBase)}${evSecFileTag()}.pdf`);
         };
 
         window.evDownloadTopExcel = () => {
             const t = evTopTitleParts();
             const showSec = !evSectionFilter;
-            evDownloadExcel(`Mejores_alumnos_${evFileSafe(evTopBase === 'promedio' ? 'Todas_las_unidades' : evTopBase)}${evSecFileTag()}.xlsx`, [{
-                name: 'Mejores alumnos', title: `Mejores alumnos — ${t.scope} — según ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase}`,
+            evDownloadExcel(`Alumnos_distinguidos_${evFileSafe(evTopBase === 'promedio' ? 'Todas_las_unidades' : evTopBase)}${evSecFileTag()}.xlsx`, [{
+                name: 'Alumnos distinguidos', title: `Alumnos distinguidos — ${t.scope} — según ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase}`,
                 columns: [{ label: 'Puesto', width: 8 }, { label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Nota', width: 10 }, { label: 'Desempate', width: 11 }, { label: 'Cursos', width: 8 }, { label: 'Nota más baja', width: 34 }, { label: 'Observación', width: 28 }],
                 rows: evTopRows()
             }, {
