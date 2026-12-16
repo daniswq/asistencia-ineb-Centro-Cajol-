@@ -6769,23 +6769,19 @@
         }
 
         // ---------- 4. Mejores alumnos (abanderados) ----------
-        // Unidad por defecto: la más reciente que ya tiene cuadros enviados
-        function evTopDefaultUnit() {
-            const secs = evData ? evData.sections : [];
-            for (let i = UNIT_KEYS.length - 1; i >= 0; i--) {
-                if (secs.some(sec => sec.items.some(it => itemHasUnit(it, UNIT_KEYS[i])))) return UNIT_KEYS[i];
-            }
-            return UNIT_KEYS[0];
-        }
-
         function evTopBaseLabel() {
-            return evTopBase === 'promedio' ? 'promedio general de la tarjeta (todas las unidades)' : `consolidado de la ${evTopBase}`;
+            return evTopBase === 'promedio' ? 'todas las unidades' : `la ${evTopBase}`;
         }
 
-        // Mismo cálculo que el consolidado (una unidad) y la tarjeta (todas las unidades):
-        // solo las 10 áreas oficiales, con el cuadro que usa el consolidado para cada área.
+        const EV_TOP_DIVISOR = CNB_AREAS.length;   // 10 cursos por grado
+
+        // Nota para abanderados (regla del instituto):
+        // 1) En cada unidad se suman las notas de los 10 cursos y se divide entre 10 (curso sin nota = 0).
+        // 2) Los resultados de las unidades que ya aparecen (con cuadros enviados en la sección) se suman
+        //    y se dividen entre cuántas unidades son (1, 2, 3 o 4).
+        // Se usan las 10 áreas oficiales, con el mismo cuadro que usan el consolidado y la tarjeta.
         function evComputeTop() {
-            if (!evTopBase) evTopBase = evTopDefaultUnit();
+            if (!evTopBase) evTopBase = 'promedio';
             const avgOf = (vals) => {
                 const nums = vals.filter(v => typeof v === 'number' && !Number.isNaN(v));
                 return nums.length ? nums.reduce((x, y) => x + y, 0) / nums.length : null;
@@ -6793,9 +6789,10 @@
             let list = [];
             evFilteredSections().forEach(sec => {
                 const slots = evCourseSlots(sec).filter(slot => slot.inOfficial);
-                const unitsInUse = evTopBase === 'promedio' ? UNIT_KEYS : [evTopBase];
+                // Unidades que ya aparecen en esta sección (algún curso oficial ya envió esa unidad)
+                const unitsInUse = (evTopBase === 'promedio' ? UNIT_KEYS : [evTopBase]).filter(u => slots.some(slot => slot.pick(u)));
                 const active = slots.filter(slot => unitsInUse.some(u => slot.pick(u)));
-                if (active.length === 0) return;
+                if (active.length === 0 || unitsInUse.length === 0) return;
                 (sec.cls.students || []).filter(st => st.active !== false).forEach(st => {
                     // nota de cada área en cada unidad (igual que la columna del consolidado)
                     const perArea = active.map(slot => {
@@ -6813,15 +6810,13 @@
                     });
                     const courses = perArea.filter(c => c.nota !== null);
                     if (courses.length === 0) return;
-                    let exact;
-                    if (evTopBase === 'promedio') {
-                        // Tarjeta: promedio de cada unidad (redondeado) y luego el promedio de esos promedios
-                        const unitTotals = UNIT_KEYS.map((u, i) => { const a = avgOf(perArea.map(c => c.units[i])); return a === null ? null : roundGrade(a); });
-                        exact = avgOf(unitTotals);
-                    } else {
-                        // Consolidado: promedio de las notas de las áreas en esa unidad
-                        exact = avgOf(courses.map(c => c.nota));
-                    }
+                    // Cada unidad: suma de las notas de los cursos ÷ 10. Luego: suma de unidades ÷ número de unidades.
+                    const unitResults = UNIT_KEYS.map((u, i) => {
+                        if (!unitsInUse.includes(u)) return null;
+                        const sum = perArea.reduce((acc, c) => acc + (typeof c.units[i] === 'number' ? roundGrade(c.units[i]) : 0), 0);
+                        return { unit: u, sum, value: sum / EV_TOP_DIVISOR };
+                    }).filter(Boolean);
+                    const exact = unitResults.reduce((acc, r) => acc + r.value, 0) / unitResults.length;
                     const low = courses.reduce((m, c) => (c.nota < m.nota ? c : m), courses[0]);
                     // Cursos perdidos: nota menor de 60 en la unidad elegida o, con "todas las unidades",
                     // en cualquiera de las unidades (regla del instituto para abanderados).
@@ -6835,9 +6830,10 @@
                         }
                     });
                     list.push({
-                        st, sec, courses, exact, avg: roundGrade(exact), low, failed,
+                        st, sec, courses, exact, avg: roundGrade(exact), low, failed, unitResults,
                         lost: failed.length,
-                        missing: active.length - courses.length
+                        // cursos (de los 10) a los que les falta nota en alguna de las unidades usadas: cuentan como 0
+                        missing: EV_TOP_DIVISOR - perArea.filter(c => unitsInUse.every(u => typeof c.units[UNIT_KEYS.indexOf(u)] === 'number')).length
                     });
                 });
             });
@@ -6855,6 +6851,10 @@
             return { list, excluded };
         }
 
+        function evFormatSum(v) {
+            return String(Math.round(v * 100) / 100);
+        }
+
         function evTopAvgText(r) {
             return evFormatGrade(r.avg);
         }
@@ -6865,7 +6865,7 @@
 
         function evTopNotes(r) {
             const out = [];
-            if (r.missing) out.push(`⚠️ Sin nota en ${r.missing} curso${r.missing > 1 ? 's' : ''}`);
+            if (r.missing) out.push(`⚠️ Sin nota en ${r.missing} curso${r.missing > 1 ? 's' : ''} (cuenta como 0)`);
             return out;
         }
 
@@ -6892,11 +6892,15 @@
                         </div>
                         <div class="shrink-0 text-center rounded-lg px-2.5 py-1 bg-navy-900 text-white">
                             <div class="text-lg font-extrabold leading-none">${evTopAvgText(r)}</div>
-                            <div class="text-[9px] font-bold leading-tight">promedio</div>
+                            <div class="text-[9px] font-bold leading-tight">nota</div>
                             ${r.tie ? `<div class="text-[9px] leading-tight opacity-80">desempate ${evTopExactText(r)}</div>` : ''}
                         </div>
                     </summary>
-                    <div class="px-3 pb-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] border-t border-slate-100 pt-2">
+                    <div class="px-3 pt-2 text-[11px] text-navy-900 border-t border-slate-100 space-y-0.5">
+                        ${r.unitResults.map(u => `<div>${escapeAttr(u.unit)}: suma <b>${evFormatSum(u.sum)}</b> ÷ ${EV_TOP_DIVISOR} = <b>${evFormatSum(u.value)}</b></div>`).join('')}
+                        <div class="font-bold">Nota: (${r.unitResults.map(u => evFormatSum(u.value)).join(' + ')}) ÷ ${r.unitResults.length} = ${evFormatSum(r.exact)}</div>
+                    </div>
+                    <div class="px-3 pb-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] pt-1.5">
                         ${r.courses.slice().sort((a, b) => b.nota - a.nota).map(c => `<div class="flex justify-between gap-2"><span class="truncate">${escapeAttr(c.name)}</span><b class="${c.nota < EV_MIN_PASS ? 'text-crimson-700' : 'text-navy-900'}">${evFormatGrade(c.nota)}</b></div>`).join('')}
                     </div>
                 </details>`;
@@ -6905,8 +6909,8 @@
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     <label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Según</span>
                         <select onchange="evSetTopBase(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">
-                            ${UNIT_KEYS.map(u => `<option value="${u}" ${u === evTopBase ? 'selected' : ''}>${u}</option>`).join('')}
-                            <option value="promedio" ${evTopBase === 'promedio' ? 'selected' : ''}>Todas las unidades (tarjeta)</option>
+                            <option value="promedio" ${evTopBase === 'promedio' ? 'selected' : ''}>Todas las unidades</option>
+                            ${UNIT_KEYS.map(u => `<option value="${u}" ${u === evTopBase ? 'selected' : ''}>Solo ${u}</option>`).join('')}
                         </select></label>
                     ${evSectionSelectHtml()}
                     <label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Mostrar</span>
@@ -6917,7 +6921,7 @@
                     <button type="button" onclick="evDownloadTopPdf()" class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</button>
                     <button type="button" onclick="evDownloadTopExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
                 </div>
-                <p class="text-[11px] text-slate-600 mb-2">🏅 Alumnos con el <b>promedio más alto</b> ${evSectionFilter ? 'de esta sección' : 'de todo el instituto'}, según el ${escapeAttr(evTopBaseLabel())}. El promedio es el mismo que sale en ${evTopBase === 'promedio' ? 'el <b>promedio general de la tarjeta</b>' : 'la última columna del <b>consolidado</b>'}. Toque un alumno para ver la nota de cada curso.</p>
+                <p class="text-[11px] text-slate-600 mb-2">🏅 Alumnos con la <b>nota más alta</b> ${evSectionFilter ? 'de esta sección' : 'de todo el instituto'}, según ${escapeAttr(evTopBaseLabel())}. <b>Cómo se calcula:</b> en cada unidad se suman las notas de los ${EV_TOP_DIVISOR} cursos y se divide entre ${EV_TOP_DIVISOR}${evTopBase === 'promedio' ? '; luego se suman los resultados de las unidades que ya aparecen y se divide entre cuántas son (1, 2, 3 o 4)' : ''}. Un curso sin nota cuenta como 0. Toque un alumno para ver la cuenta.</p>
                 <div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 mb-2 text-[11px] text-navy-900">📌 <b>Regla del instituto:</b> solo puede ser abanderado el alumno que <b>no ha perdido ningún curso</b>${evTopBase === 'promedio' ? ' en ninguna unidad' : ''}. Aunque tenga el promedio más alto, si perdió un curso no aparece en esta lista.</div>
                 <div class="space-y-2">${cards || '<p class="text-slate-500 py-4 text-center">Ningún alumno ganó todos sus cursos con este filtro.</p>'}</div>
                 ${excluded.length ? `
@@ -6925,7 +6929,7 @@
                     <summary class="px-3 py-2 font-bold text-crimson-700 cursor-pointer text-[12px]">🚫 No pueden ser abanderados (${excluded.length}) — perdieron uno o más cursos</summary>
                     <div class="px-3 pb-2.5 space-y-1.5 text-[11px]">
                         ${excluded.map(r => `<div class="border-t border-red-100 pt-1.5">
-                            <div class="flex justify-between gap-2"><b class="text-navy-900">${escapeAttr(r.st.name)}</b><span class="text-slate-500 shrink-0">promedio ${evTopAvgText(r)}</span></div>
+                            <div class="flex justify-between gap-2"><b class="text-navy-900">${escapeAttr(r.st.name)}</b><span class="text-slate-500 shrink-0">nota ${evTopAvgText(r)}</span></div>
                             <div class="text-[10px] text-slate-500">${showSec ? escapeAttr(evSectionLabel(r.sec.cls)) + ' • ' : ''}Perdió: <span class="text-crimson-700 font-bold">${r.failed.map(f => `${escapeAttr(f.name)} (${escapeAttr(f.detail)})`).join(', ')}</span></div>
                         </div>`).join('')}
                     </div>
@@ -7519,8 +7523,8 @@
             const showSec = !evSectionFilter;
             evMakePdf({
                 title: 'MEJORES ALUMNOS — CUADRO DE HONOR',
-                subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'promedio de todas las unidades' : evTopBase} • ${t.limit} • Solo alumnos que no han perdido ningún curso`,
-                columns: [{ label: 'Puesto', w: 7 }, { label: 'Alumno', w: 34, align: 'left' }, ...(showSec ? [{ label: 'Sección', w: 14 }] : []), { label: 'Promedio', w: 9 }, { label: 'Desempate', w: 9 }, { label: 'Cursos', w: 7 }, { label: 'Nota más baja', w: 22, align: 'left' }, { label: 'Observación', w: 18, align: 'left' }],
+                subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase} • ${t.limit} • Nota = (suma de los ${EV_TOP_DIVISOR} cursos ÷ ${EV_TOP_DIVISOR}) por unidad, ÷ número de unidades • Solo alumnos que no han perdido ningún curso`,
+                columns: [{ label: 'Puesto', w: 7 }, { label: 'Alumno', w: 34, align: 'left' }, ...(showSec ? [{ label: 'Sección', w: 14 }] : []), { label: 'Nota', w: 9 }, { label: 'Desempate', w: 9 }, { label: 'Cursos', w: 7 }, { label: 'Nota más baja', w: 22, align: 'left' }, { label: 'Observación', w: 18, align: 'left' }],
                 rows: evTopRows(),
                 signatures: ['Comisión de Evaluación', 'Director(a)']
             }, `Mejores_alumnos_${evFileSafe(evTopBase === 'promedio' ? 'Todas_las_unidades' : evTopBase)}${evSecFileTag()}.pdf`);
@@ -7531,11 +7535,11 @@
             const showSec = !evSectionFilter;
             evDownloadExcel(`Mejores_alumnos_${evFileSafe(evTopBase === 'promedio' ? 'Todas_las_unidades' : evTopBase)}${evSecFileTag()}.xlsx`, [{
                 name: 'Mejores alumnos', title: `Mejores alumnos — ${t.scope} — según ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase}`,
-                columns: [{ label: 'Puesto', width: 8 }, { label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Promedio', width: 10 }, { label: 'Desempate', width: 11 }, { label: 'Cursos', width: 8 }, { label: 'Nota más baja', width: 34 }, { label: 'Observación', width: 28 }],
+                columns: [{ label: 'Puesto', width: 8 }, { label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Nota', width: 10 }, { label: 'Desempate', width: 11 }, { label: 'Cursos', width: 8 }, { label: 'Nota más baja', width: 34 }, { label: 'Observación', width: 28 }],
                 rows: evTopRows()
             }, {
                 name: 'No pueden ser abanderados', title: `Perdieron uno o más cursos (no pueden ser abanderados) — ${t.scope}`,
-                columns: [{ label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Promedio', width: 10 }, { label: 'Cursos perdidos', width: 60 }],
+                columns: [{ label: 'Alumno', width: 34 }, ...(showSec ? [{ label: 'Sección', width: 18 }] : []), { label: 'Nota', width: 10 }, { label: 'Cursos perdidos', width: 60 }],
                 rows: evTopExcluded.map(r => [r.st.name, ...(showSec ? [evSectionLabel(r.sec.cls)] : []), evTopAvgText(r), r.failed.map(f => `${f.name} (${f.detail})`).join(', ')])
             }]);
         };
