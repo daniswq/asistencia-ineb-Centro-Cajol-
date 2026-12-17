@@ -1072,84 +1072,80 @@
         </div>
     </div>
     <div id="guardianInfoModal" onclick="if(event.target === this) closeGuardianInfoModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
-            <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-3 min-w-0">
-                    <img id="guardianModalPhoto" src="" alt="Foto del alumno" class="w-14 h-14 rounded-2xl object-cover border-2 border-navy-900 shrink-0">
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span id="guardianModalCode" class="inline-block text-[11px] font-extrabold bg-navy-900 text-white px-2 py-0.5 rounded-md">Clave: —</span>
-                            <span id="guardianModalStudentCode" class="inline-block text-[11px] font-extrabold bg-slate-200 text-navy-900 px-2 py-0.5 rounded-md">Código: —</span>
-                        </div>
-                        <h3 id="guardianModalStudentName" class="font-extrabold text-navy-900 text-base leading-tight mt-1 break-words"></h3>
-                    </div>
-                </div>
-                <button type="button" onclick="closeGuardianInfoModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100 shrink-0" title="Cerrar">
+        <div class="bg-white rounded-3xl max-w-[340px] w-full shadow-2xl my-auto max-h-[90vh] overflow-y-auto overflow-x-hidden">
+            <div class="bg-navy-900 px-4 pt-3 pb-10 border-b-[3px] border-brass-500 flex items-center justify-end">
+                <button type="button" onclick="closeGuardianInfoModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center" title="Cerrar" aria-label="Cerrar">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Encargado Principal</p>
-                        <p id="guardianModalName" class="font-bold text-navy-900 text-sm mt-0.5 break-words">—</p>
-                        <p id="guardianModalPhone" class="font-mono font-bold text-slate-600 text-xs mt-0.5">—</p>
+            <div class="relative px-4 pb-4 -mt-8 space-y-3">
+                <div class="flex flex-col items-center gap-2 text-center">
+                    <img id="guardianModalPhoto" src="" alt="Foto del alumno" class="w-16 h-16 rounded-full object-cover bg-slate-100 border-[3px] border-white shadow-[0_0_0_2px_#B08D4C] shrink-0 mx-auto">
+                    <h3 id="guardianModalStudentName" class="font-bold text-navy-900 text-xl leading-tight break-words text-center"></h3>
+                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                        <span id="guardianModalCode" class="inline-block text-xs font-bold bg-navy-900 text-white px-2.5 py-1 rounded-full">Clave —</span>
+                        <span id="guardianModalStudentCode" class="inline-block text-xs font-semibold bg-slate-50 text-navy-900 border border-slate-200 px-2.5 py-1 rounded-full">—</span>
                     </div>
-                    <div id="guardianContactButtons" class="flex items-center gap-1.5 shrink-0">
-                        <a id="btnDirectCall" href="#" class="inline-flex items-center gap-1 py-2 px-2.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white font-bold text-[11px] shadow-sm transition-colors" title="Llamar Encargado Principal">
-                            <i data-lucide="phone-call" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
-                            <span>Llamar</span>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 mb-1">Encargados</p>
+                <div class="flex items-center gap-3 py-2 border-t border-slate-100">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-medium text-slate-500">Encargado principal</p>
+                        <p id="guardianModalName" class="font-semibold text-navy-900 text-sm leading-snug break-words">—</p>
+                        <p id="guardianModalPhone" class="text-[13px] text-slate-500 tabular-nums">—</p>
+                    </div>
+                    <div id="guardianContactButtons" class="flex items-center gap-2 shrink-0">
+                        <a id="btnDirectCall" href="#" class="w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors bg-white border border-slate-200 hover:bg-slate-50 text-navy-900" title="Llamar Encargado principal" aria-label="Llamar Encargado principal">
+                            <i data-lucide="phone" class="w-4 h-4"></i>
                         </a>
-                        <a id="btnWhatsAppContact" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition-colors" title="WhatsApp Encargado Principal">
-                            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-white shrink-0"></i>
-                            <span>WA</span>
+                        <a id="btnWhatsAppContact" href="#" target="_blank" rel="noopener noreferrer" class="w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors bg-emerald-50 hover:bg-emerald-100 text-emerald-700" title="WhatsApp Encargado principal" aria-label="WhatsApp Encargado principal">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i>
                         </a>
                     </div>
                 </div>
-                <p id="guardianNoPhoneHint" class="hidden text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg py-1.5 px-2.5 font-medium">
+                <p id="guardianNoPhoneHint" class="hidden text-amber-800 bg-amber-50 border border-amber-200 rounded-lg py-1.5 px-2.5 text-[11px] font-medium mt-1">
                     Sin teléfono de encargado principal registrado.
                 </p>
-                <div class="border-t border-slate-200 pt-2 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Encargado Secundario</p>
-                        <p id="guardianModal2Name" class="font-bold text-navy-900 text-sm mt-0.5 break-words">—</p>
-                        <p id="guardianModal2Phone" class="font-mono font-bold text-slate-600 text-xs mt-0.5">—</p>
+                <div class="flex items-center gap-3 py-2 border-t border-slate-100 border-b">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[11px] font-medium text-slate-500">Encargado secundario</p>
+                        <p id="guardianModal2Name" class="font-semibold text-navy-900 text-sm leading-snug break-words">—</p>
+                        <p id="guardianModal2Phone" class="text-[13px] text-slate-500 tabular-nums">—</p>
                     </div>
-                    <div id="guardian2ContactButtons" class="flex items-center gap-1.5 shrink-0">
-                        <a id="btnDirectCall2" href="#" class="inline-flex items-center gap-1 py-2 px-2.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white font-bold text-[11px] shadow-sm transition-colors" title="Llamar Encargado Secundario">
-                            <i data-lucide="phone-call" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
-                            <span>Llamar</span>
+                    <div id="guardian2ContactButtons" class="flex items-center gap-2 shrink-0">
+                        <a id="btnDirectCall2" href="#" class="w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors bg-white border border-slate-200 hover:bg-slate-50 text-navy-900" title="Llamar Encargado secundario" aria-label="Llamar Encargado secundario">
+                            <i data-lucide="phone" class="w-4 h-4"></i>
                         </a>
-                        <a id="btnWhatsAppContact2" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition-colors" title="WhatsApp Encargado Secundario">
-                            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-white shrink-0"></i>
-                            <span>WA</span>
+                        <a id="btnWhatsAppContact2" href="#" target="_blank" rel="noopener noreferrer" class="w-10 h-10 rounded-full inline-flex items-center justify-center transition-colors bg-emerald-50 hover:bg-emerald-100 text-emerald-700" title="WhatsApp Encargado secundario" aria-label="WhatsApp Encargado secundario">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i>
                         </a>
                     </div>
                 </div>
-                <p id="guardian2NoPhoneHint" class="hidden text-[11px] text-slate-500 bg-slate-100 border border-slate-200 rounded-lg py-1.5 px-2.5 font-medium">
+                <p id="guardian2NoPhoneHint" class="hidden text-slate-500 bg-slate-100 border border-slate-200 rounded-lg py-1.5 px-2.5 text-[11px] font-medium mt-1">
                     Sin teléfono de encargado secundario registrado.
                 </p>
-            </div>
-            <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 space-y-2 text-xs">
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-crimson-600">Ficha de Salud y Emergencia</p>
-                <div>
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Enfermedad o Discapacidad</p>
-                    <p id="guardianModalHealthCondition" class="font-bold text-navy-900 text-xs mt-0.5 break-words">—</p>
                 </div>
-                <div>
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Medicamentos para la Enfermedad</p>
-                    <p id="guardianModalHealthMedication" class="font-semibold text-navy-900 text-xs mt-0.5 break-words">—</p>
-                </div>
-                <div class="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/60">
-                    <div>
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Bomberos / Puesto de Salud</p>
-                        <p id="guardianModalEmergencyPhone" class="font-mono font-bold text-navy-900 text-xs mt-0.5">—</p>
+                <div class="space-y-2">
+                    <p class="text-xs font-semibold text-slate-500">Salud</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-50 rounded-xl px-3 py-2 min-w-0">
+                            <p class="text-[11px] text-slate-500 leading-tight">Enfermedad o discapacidad</p>
+                            <p id="guardianModalHealthCondition" class="font-semibold text-navy-900 text-sm mt-0.5 break-words">—</p>
+                        </div>
+                        <div class="bg-slate-50 rounded-xl px-3 py-2 min-w-0">
+                            <p class="text-[11px] text-slate-500 leading-tight">Medicamentos</p>
+                            <p id="guardianModalHealthMedication" class="font-semibold text-navy-900 text-sm mt-0.5 break-words">—</p>
+                        </div>
                     </div>
-                    <a id="btnEmergencyCall" href="#" class="hidden inline-flex items-center gap-1 py-1.5 px-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] shadow-sm transition-colors shrink-0">
-                        <i data-lucide="siren" class="w-3.5 h-3.5 text-white shrink-0"></i>
-                        <span id="btnEmergencyCallLabel">Emergencia</span>
-                    </a>
                 </div>
+                <a id="btnEmergencyCall" href="#" class="hidden w-full flex items-center justify-center gap-3 px-3.5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white shadow-sm transition-colors">
+                    <i data-lucide="siren" class="w-5 h-5 shrink-0"></i>
+                    <span class="text-left leading-tight">
+                        <span id="btnEmergencyCallLabel" class="block font-bold text-sm">Emergencia · Bomberos / Puesto de salud</span>
+                        <span id="guardianModalEmergencyPhone" class="block text-xs text-rose-100 tabular-nums">—</span>
+                    </span>
+                </a>
             </div>
         </div>
     </div>
@@ -5677,8 +5673,8 @@
             const s = cls.students.find(st => st.id === studentId);
             if (!s) return;
             document.getElementById('guardianModalPhoto').src = s.photo || 'logoineb.png';
-            document.getElementById('guardianModalCode').textContent = `Clave: ${s.id}`;
-            document.getElementById('guardianModalStudentCode').textContent = `Código: ${(s.studentCode || '—').trim() || '—'}`;
+            document.getElementById('guardianModalCode').textContent = `Clave ${s.id}`;
+            document.getElementById('guardianModalStudentCode').textContent = `Código ${(s.studentCode || '—').trim() || '—'}`;
             document.getElementById('guardianModalStudentName').textContent = s.name;
             document.getElementById('guardianModalName').textContent = (s.guardianName || '').trim() || 'No registrado';
             document.getElementById('guardianModalPhone').textContent = (s.guardianPhone || '').trim() || 'No registrado';
@@ -5724,7 +5720,7 @@
             const btnEmerg = document.getElementById('btnEmergencyCall');
             const emergLabel = document.getElementById('btnEmergencyCallLabel');
             btnEmerg.href = `tel:${fixedEmergencyPhone}`;
-            emergLabel.textContent = `Emergencia (${fixedEmergencyPhone})`;
+            emergLabel.textContent = 'Emergencia · Bomberos / Puesto de salud';
             btnEmerg.classList.remove('hidden');
             document.getElementById('guardianInfoModal').classList.remove('hidden');
             lucide.createIcons();
