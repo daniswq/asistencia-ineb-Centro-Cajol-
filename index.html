@@ -1073,21 +1073,20 @@
     </div>
     <div id="guardianInfoModal" onclick="if(event.target === this) closeGuardianInfoModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl max-w-[340px] w-full shadow-2xl my-auto max-h-[90vh] overflow-y-auto overflow-x-hidden">
-            <div class="bg-navy-900 px-4 pt-3 pb-10 border-b-[3px] border-brass-500 flex items-center justify-between">
-                <span class="text-[11px] font-semibold tracking-[0.12em] text-brass-400">FICHA DEL ALUMNO</span>
+            <div class="bg-navy-900 px-4 pt-3 pb-10 border-b-[3px] border-brass-500 flex items-center justify-end">
                 <button type="button" onclick="closeGuardianInfoModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center" title="Cerrar" aria-label="Cerrar">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
             <div class="relative px-4 pb-4 -mt-8 space-y-3">
-                <div class="flex items-end gap-3.5">
-                    <img id="guardianModalPhoto" src="" alt="Foto del alumno" class="w-16 h-16 rounded-full object-cover bg-slate-100 border-[3px] border-white shadow-[0_0_0_2px_#B08D4C] shrink-0">
-                    <div class="flex flex-wrap items-center gap-1.5 pb-1">
+                <div class="flex flex-col items-center gap-2 text-center">
+                    <img id="guardianModalPhoto" src="" alt="Foto del alumno" class="w-16 h-16 rounded-full object-cover bg-slate-100 border-[3px] border-white shadow-[0_0_0_2px_#B08D4C] shrink-0 mx-auto">
+                    <h3 id="guardianModalStudentName" class="font-bold text-navy-900 text-xl leading-tight break-words text-center"></h3>
+                    <div class="flex flex-wrap items-center justify-center gap-1.5">
                         <span id="guardianModalCode" class="inline-block text-xs font-bold bg-navy-900 text-white px-2.5 py-1 rounded-full">Clave —</span>
                         <span id="guardianModalStudentCode" class="inline-block text-xs font-semibold bg-slate-50 text-navy-900 border border-slate-200 px-2.5 py-1 rounded-full">—</span>
                     </div>
                 </div>
-                <h3 id="guardianModalStudentName" class="font-bold text-navy-900 text-xl leading-tight break-words"></h3>
                 <div>
                     <p class="text-xs font-semibold text-slate-500 mb-1">Encargados</p>
                 <div class="flex items-center gap-3 py-2 border-t border-slate-100">
