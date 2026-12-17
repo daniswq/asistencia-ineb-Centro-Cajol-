@@ -6,7 +6,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob: https://*.googleapis.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://raw.githubusercontent.com; worker-src 'self' blob:; frame-src https://ineb-cajola-asistencia.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Aula Virtual</title>
-    <meta name="theme-color" content="#8C1D2F">
+    <meta name="theme-color" content="#0B1F3F">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -98,36 +98,32 @@
         body .rounded-2xl { border-radius: 12px; }
         body .rounded-xl  { border-radius: 9px; }
         body .rounded-lg  { border-radius: 7px; }
-        /* Diseño "Moderno claro": cabecera blanca con franja roja, colores del instituto (rojo, azul marino y blanco) */
         body header.sticky {
-            background: #fff;
-            border-top: 4px solid var(--burgundy);
-            border-bottom: 1px solid var(--line);
-            box-shadow: 0 6px 18px -14px rgba(11,31,63,.35);
+            background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
+            border-bottom: 3px solid var(--brass);
+            box-shadow: 0 8px 22px -12px rgba(7,20,41,.65);
         }
-        body header select { border-color: #CBD2DF; }
-        body nav#mainTabs { border-top: 1px solid var(--line); }
+        body header .bg-navy-950 { background: rgba(7,20,41,.55); border-color: rgba(255,255,255,.08); }
+        body header .border-crimson-600 { border-color: var(--brass); }
+        body header select { border-color: rgba(255,255,255,.18); }
+        body nav.bg-white { border-bottom: 1px solid var(--line); }
         body .tab-btn { transition: color .15s, background-color .15s; letter-spacing: .01em; }
-        body .tab-btn.is-active { background: #FAFBFD; }
-        /* Teléfonos y tablets: las pestañas van abajo, al alcance del pulgar */
-        @media not all and (min-width: 640px) and (hover: hover) and (pointer: fine) {
-            body nav#mainTabs {
-                position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-                padding-bottom: env(safe-area-inset-bottom);
-                box-shadow: 0 -8px 20px -16px rgba(11,31,63,.45);
-            }
-            body .tab-btn { padding-top: 10px; padding-bottom: 10px; font-size: 11px; }
-            body .tab-btn.is-active { background: transparent; }
-            body #appContainer { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-            body #toastContainer { bottom: calc(84px + env(safe-area-inset-bottom)); }
-        }
-        /* PC: las pestañas siguen arriba, con línea roja en la activa */
-        @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
-            body nav#mainTabs { border-top: 0; border-bottom: 1px solid var(--line); }
-        }
+        body .tab-btn.border-crimson-600 { border-bottom-color: var(--brass); background: #FAFBFD; }
+        body .tab-btn i { color: var(--burgundy); }
         body .bg-white.rounded-2xl { border: 1px solid var(--line); box-shadow: var(--shadow); }
-        body #statPresent, body #statTotal, body #statAbsent, body #statPresentLegend { font-variant-numeric: tabular-nums; }
-        body #attendanceProgressBar { transition: width .4s ease; }
+        body #view-scanner .grid > div, body #view-scanner .grid > div p { text-transform: none; letter-spacing: .01em; }
+        body #view-scanner .grid > div > p:first-child { font-size: 12px; font-weight: 600; }
+        body #statTotal, body #statPresent, body #statAbsent {
+            font-family: 'Source Serif 4', Georgia, serif; font-weight: 600;
+            font-variant-numeric: tabular-nums; font-size: 1.6rem; line-height: 1.2;
+        }
+        body #view-scanner .grid > .bg-navy-900 {
+            background: linear-gradient(160deg, var(--navy) 0%, #14284F 100%);
+            border-bottom: 3px solid var(--brass);
+        }
+        body #view-scanner .grid > .bg-white { border: 1px solid var(--line); box-shadow: var(--shadow); }
+        body #view-scanner .grid > .border-navy-800\/20 { border-bottom: 3px solid #2F7D5B; }
+        body #view-scanner .grid > .border-crimson-600\/25 { border-bottom: 3px solid var(--burgundy); }
         body button { font-weight: 600; letter-spacing: .01em; transition: background-color .15s, box-shadow .15s, transform .1s; }
         body button:active:not(:disabled) { transform: translateY(1px); }
         body button.bg-crimson-600 { box-shadow: 0 1px 0 rgba(255,255,255,.14) inset, 0 6px 12px -6px rgba(140,29,47,.6); }
@@ -205,7 +201,7 @@
         body .fixed.inset-0.z-50 > .bg-white, body .fixed.inset-0.z-50 > form.bg-white {
             box-shadow: 0 30px 60px -20px rgba(7,20,41,.55);
         }
-        body footer { background: #fff; border-top: 1px solid var(--line); color: #475569; }
+        body footer { background: var(--navy-deep); border-top: 3px solid var(--brass); color: #AEB8CC; }
         @keyframes slideInUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         .toast-enter { animation: slideInUp .25s ease-out forwards; }
         body :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
@@ -292,17 +288,17 @@
         </div>
     </div>
     <div id="appContainer" class="hidden flex-1 flex flex-col w-full max-w-full overflow-x-clip">
-        <header class="bg-white text-navy-900 sticky top-0 z-30 w-full">
+        <header class="bg-navy-900 text-white sticky top-0 z-30 shadow-md border-b-4 border-crimson-600 w-full">
             <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div class="w-11 h-11 rounded-xl bg-white p-1 border-2 border-navy-900 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white p-1 border-2 border-crimson-600 flex items-center justify-center shrink-0 overflow-hidden">
                         <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
                     </div>
                     <div class="min-w-0">
-                        <h1 class="font-extrabold text-navy-900 text-[15px] sm:text-lg truncate">INEB Centro Cajolá</h1>
-                        <p class="text-xs text-slate-600 truncate flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                            <span id="currentTeacherName" class="font-medium text-slate-600 truncate"></span>
+                        <h1 class="font-extrabold text-white text-xs sm:text-lg tracking-wide truncate">INEB CENTRO CAJOLÁ</h1>
+                        <p class="text-[11px] text-slate-300 truncate flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                            <span id="currentTeacherName" class="font-bold text-white truncate"></span>
                         </p>
                     </div>
                 </div>
@@ -311,65 +307,66 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Instalar App</span>
                     </button>
-                    <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                    <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold bg-navy-800 text-amber-300 border border-amber-400/40">
                         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
                         <span id="aiStatusText">IA...</span>
                     </div>
-                    <button onclick="logoutTeacher()" class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 hover:bg-crimson-600 text-navy-900 hover:text-white transition-colors" title="Cerrar Sesión" aria-label="Cerrar sesión">
-                        <i data-lucide="log-out" class="w-5 h-5"></i>
+                    <button onclick="logoutTeacher()" class="p-2 rounded-xl bg-navy-800 hover:bg-crimson-600 text-slate-200 hover:text-white transition-colors" title="Cerrar Sesión">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
-            <div class="bg-white px-3 sm:px-4 pb-3 pt-0.5 w-full">
-                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
-                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                        <select id="activeClassSelector" onchange="handleClassChange()" class="bg-slate-50 text-navy-900 text-[15px] font-bold px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-navy-900 min-w-0 flex-1 sm:max-w-xs truncate">
+            <div class="bg-navy-950 border-t border-navy-800 px-3 sm:px-4 py-2 w-full">
+                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                        <i data-lucide="layers" class="w-4 h-4 text-crimson-600 shrink-0"></i>
+                        <select id="activeClassSelector" onchange="handleClassChange()" class="bg-navy-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-crimson-600 min-w-0 flex-1 sm:max-w-xs truncate">
                         </select>
-                        <button type="button" onclick="toggleGuideInfoPopover()" class="shrink-0 inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-navy-900 text-sm font-semibold px-3.5 py-2.5 rounded-xl border border-slate-300" title="Ver información del maestro guía">
-                            <i data-lucide="info" class="w-4 h-4"></i>
+                        <button type="button" onclick="toggleGuideInfoPopover()" class="shrink-0 inline-flex items-center gap-1 bg-navy-800 hover:bg-navy-700 text-slate-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-700" title="Ver información del maestro guía">
+                            <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-400"></i>
                             <span>Guía</span>
                         </button>
                     </div>
-                    <div class="flex items-stretch gap-2 w-full sm:w-auto shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none">
-                        <button onclick="openNewClassModal()" class="min-w-0 whitespace-nowrap text-xs font-bold bg-slate-100 hover:bg-slate-200 text-navy-900 px-2.5 sm:px-3 py-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 sm:gap-1.5 transition-all">
-                            <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">Nuevo grado</span>
+                    <div class="flex items-stretch gap-2 w-full sm:w-auto shrink-0">
+                        <button onclick="openNewClassModal()" class="flex-1 sm:flex-none min-w-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">Nuevo Grado / Sección (Guía)</span>
                         </button>
-                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden min-w-0 whitespace-nowrap text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 sm:gap-1.5 transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
+                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
                             <i data-lucide="siren" class="w-3.5 h-3.5 shrink-0"></i> Emergencia
                         </button>
-                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden min-w-0 whitespace-nowrap text-xs font-bold bg-white hover:bg-slate-50 text-navy-900 px-2.5 sm:px-3 py-3 sm:py-2 rounded-xl flex items-center justify-center gap-1 sm:gap-1.5 border-[1.5px] border-navy-900 transition-all" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
-                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5 shrink-0"></i> <span>Evaluación</span>
+                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-navy-800 hover:bg-navy-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 border border-brass-400/60 transition-all" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
+                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5 shrink-0 text-brass-400"></i> <span>Evaluación</span>
                         </button>
                     </div>
                 </div>
-                <div id="guideInfoBox" class="hidden max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto mt-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-600 flex items-center justify-between gap-2">
-                    <span class="truncate">Maestro Guía: <strong id="classGuideInfo" class="text-navy-900"></strong></span>
+                <div id="guideInfoBox" class="hidden max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto mt-2 bg-navy-900 border border-navy-700 rounded-xl px-3 py-2 text-xs text-slate-200 flex items-center justify-between gap-2">
+                    <span class="truncate">Maestro Guía: <strong id="classGuideInfo" class="text-white"></strong></span>
                     <div class="flex items-center gap-2 shrink-0">
                         <button type="button" id="btnEditGuideName" onclick="openEditGuideModal()" class="hidden inline-flex items-center gap-1 bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
                             <i data-lucide="pencil" class="w-3 h-3"></i>
                             <span>Editar</span>
                         </button>
-                        <button type="button" onclick="toggleGuideInfoPopover()" class="text-[11px] text-slate-500 hover:text-navy-900">Cerrar</button>
+                        <button type="button" onclick="toggleGuideInfoPopover()" class="text-[11px] text-slate-400 hover:text-white">Cerrar</button>
                     </div>
                 </div>
             </div>
-            <nav id="mainTabs" class="bg-white w-full" aria-label="Secciones">
+            <nav class="bg-white border-b border-slate-200 w-full">
                 <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-1.5 sm:px-4 grid grid-cols-4 gap-1">
-                    <button onclick="switchTab('scanner')" id="tab-scanner" class="tab-btn is-active flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-transparent sm:border-crimson-600 text-crimson-600 sm:text-navy-900 min-w-0">
-                        <i data-lucide="camera" class="w-5 h-5 sm:w-4 sm:h-4 shrink-0"></i>
-                        <span class="truncate">Escáner</span>
+                    <button onclick="switchTab('scanner')" id="tab-scanner" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0">
+                        <i data-lucide="camera" class="w-4 h-4 text-crimson-600 shrink-0"></i>
+                        <span class="truncate">1. Escáner</span>
                     </button>
                     <button onclick="switchTab('register')" id="tab-register" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
-                        <i data-lucide="user-plus" class="w-5 h-5 sm:w-4 sm:h-4 shrink-0"></i>
-                        <span class="truncate">Alumnos (<span id="badgeStudentCount">0</span>)</span>
+                        <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">2. Alumnos (<span id="badgeStudentCount">0</span>)</span>
                     </button>
                     <button onclick="switchTab('report')" id="tab-report" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
-                        <i data-lucide="file-spreadsheet" class="w-5 h-5 sm:w-4 sm:h-4 shrink-0"></i>
-                        <span class="truncate">Lista/Excel</span>
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">3. Lista/Excel</span>
                     </button>
                     <button onclick="switchTab('grades')" id="tab-grades" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
-                        <i data-lucide="clipboard-check" class="w-5 h-5 sm:w-4 sm:h-4 shrink-0"></i>
-                        <span class="truncate">Punteos</span>
+                        <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">4. Punteos</span>
                     </button>
                 </div>
             </nav>
@@ -385,24 +382,40 @@
             </div>
             <div id="workspaceViews" class="space-y-4 min-w-0">
                 <section id="view-scanner" class="space-y-4 min-w-0">
-                    <div class="bg-navy-900 text-white rounded-2xl p-4 space-y-3 shadow-sm">
-                        <p class="text-xs text-slate-300 font-medium">Asistencia de hoy</p>
-                        <div class="flex items-end gap-1.5">
-                            <span id="statPresent" class="text-4xl font-extrabold leading-none">0</span>
-                            <span class="text-base text-slate-300 pb-0.5">/ <span id="statTotal">0</span> alumnos</span>
+                    <div class="grid grid-cols-3 gap-2 sm:gap-4">
+                        <div class="bg-navy-900 text-white p-2.5 sm:p-3 rounded-2xl text-center">
+                            <p class="text-[10px] sm:text-[11px] text-slate-300 font-semibold uppercase">Alumnos</p>
+                            <p id="statTotal" class="text-lg sm:text-xl font-extrabold mt-0.5">0</p>
                         </div>
-                        <div id="attendanceProgress" class="h-2 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Porcentaje de asistencia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                            <div id="attendanceProgressBar" class="h-2 rounded-full bg-emerald-400" style="width: 0%"></div>
+                        <div class="bg-white p-2.5 sm:p-3 rounded-2xl border-2 border-navy-800/20 text-center">
+                            <p class="text-[10px] sm:text-[11px] text-navy-800 font-bold uppercase">Asistentes</p>
+                            <p id="statPresent" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5">0</p>
                         </div>
-                        <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                            <span class="flex items-center gap-1.5 text-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Asistentes <span id="statPresentLegend" class="font-bold">0</span></span>
-                            <span class="flex items-center gap-1.5 text-rose-200"><span class="w-2 h-2 rounded-full bg-rose-300"></span>Faltas <span id="statAbsent" class="font-bold">0</span></span>
+                        <div class="bg-white p-2.5 sm:p-3 rounded-2xl border-2 border-crimson-600/25 text-center">
+                            <p class="text-[10px] sm:text-[11px] text-crimson-600 font-bold uppercase">Faltas</p>
+                            <p id="statAbsent" class="text-lg sm:text-xl font-extrabold text-crimson-600 mt-0.5">0</p>
                         </div>
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-4 min-w-0">
-                        <div class="min-w-0">
-                            <h2 class="font-bold text-navy-900 text-base truncate">Escáner Facial y Voz: <span id="scannerClassTitle" class="text-crimson-600"></span></h2>
-                            <p class="text-xs text-slate-500">Guarda tu asistencia privada en la nube en tiempo real.</p>
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div class="min-w-0">
+                                <h2 class="font-bold text-navy-900 text-sm sm:text-base truncate">Escáner Facial y Voz: <span id="scannerClassTitle" class="text-crimson-600"></span></h2>
+                                <p class="text-xs text-slate-500">Guarda tu asistencia privada en la nube en tiempo real.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                <button id="btnVoiceAttendance" type="button" onclick="toggleVoiceAttendance()" class="flex items-center gap-1.5 bg-navy-800 hover:bg-navy-900 text-white font-bold px-3 py-2 rounded-xl text-xs transition-all">
+                                    <i data-lucide="mic" id="voiceIcon" class="w-4 h-4 text-emerald-400"></i>
+                                    <span id="btnVoiceText">Voz</span>
+                                </button>
+                                <button id="btnToggleCamera" onclick="toggleAttendanceCamera()" disabled class="flex items-center gap-1.5 bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white font-bold px-3 py-2 rounded-xl text-xs">
+                                    <i data-lucide="video" class="w-4 h-4"></i>
+                                    <span id="btnToggleCameraText">Iniciar Cámara</span>
+                                </button>
+                                <button onclick="switchCameraFacing()" class="flex items-center gap-1 bg-navy-900 hover:bg-navy-800 text-white font-semibold px-2.5 py-2 rounded-xl text-xs">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                    <span id="facingLabel">Trasera</span>
+                                </button>
+                            </div>
                         </div>
                         <div id="voicePanel" class="hidden rounded-xl border border-navy-800/20 bg-slate-50 p-3 space-y-2">
                             <div class="flex items-center justify-between text-xs gap-2">
@@ -422,7 +435,7 @@
                             <video id="attendanceVideo" autoplay muted playsinline></video>
                             <canvas id="attendanceCanvas"></canvas>
                             <div id="videoPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-navy-950/95 text-slate-200">
-                                <i data-lucide="scan-face" class="w-12 h-12 text-rose-300 mb-2"></i>
+                                <i data-lucide="scan-face" class="w-12 h-12 text-crimson-600 mb-2"></i>
                                 <p class="font-bold text-white text-sm">Cámara o Micrófono Listos</p>
                                 <p class="text-xs text-slate-400 mt-1">Usa "Iniciar Cámara" para escanear rostros o "Voz" para dictar tu lista.</p>
                             </div>
@@ -434,20 +447,6 @@
                                 </div>
                                 <span id="lastDetectedTime" class="text-xs font-mono bg-navy-800 px-2 py-1 rounded"></span>
                             </div>
-                        </div>
-                        <div class="flex gap-2 sm:justify-center">
-                            <button id="btnToggleCamera" onclick="toggleAttendanceCamera()" disabled class="flex-[2] sm:flex-none flex items-center justify-center gap-2 bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white font-bold px-5 py-3 rounded-xl text-[15px]">
-                                <i data-lucide="video" class="w-5 h-5"></i>
-                                <span id="btnToggleCameraText">Iniciar Cámara</span>
-                            </button>
-                            <button id="btnVoiceAttendance" type="button" onclick="toggleVoiceAttendance()" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-navy-900 font-semibold px-4 py-3 rounded-xl text-sm transition-all">
-                                <i data-lucide="mic" id="voiceIcon" class="w-4 h-4 text-emerald-600"></i>
-                                <span id="btnVoiceText">Voz</span>
-                            </button>
-                            <button onclick="switchCameraFacing()" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-navy-900 font-semibold px-4 py-3 rounded-xl text-sm">
-                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                                <span id="facingLabel">Trasera</span>
-                            </button>
                         </div>
                     </div>
                 </section>
@@ -648,16 +647,16 @@
                 </section>
             </div>
         </main>
-        <footer class="bg-white text-slate-600 py-3 px-4 text-center text-xs mt-auto">
+        <footer class="bg-navy-950 text-slate-300 border-t-2 border-navy-800 py-3 px-4 text-center text-xs mt-auto">
             <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>INEB Centro Cajolá • Aula Virtual</span>
                 <div id="adminBackupControls" class="hidden flex-wrap items-center justify-center gap-2">
-                    <button type="button" onclick="openTeacherAccessModal()" class="px-3 py-2 rounded-xl bg-white border border-crimson-600/30 hover:bg-crimson-600 text-crimson-600 hover:text-white font-bold text-xs inline-flex items-center gap-1.5">
-                        <i data-lucide="users" class="w-3.5 h-3.5"></i> Maestros <span id="pendingTeachersBadge" class="hidden bg-crimson-600 text-white rounded-full px-1.5 text-[10px] font-extrabold">0</span>
+                    <button type="button" onclick="openTeacherAccessModal()" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5">
+                        <i data-lucide="users" class="w-3.5 h-3.5"></i> MAESTROS <span id="pendingTeachersBadge" class="hidden bg-white text-crimson-700 rounded-full px-1.5 text-[10px] font-extrabold">0</span>
                     </button>
                     <div class="relative">
-                        <button type="button" onclick="toggleSentItemMenu('adminBackup', event)" class="px-3 py-2 rounded-xl bg-white border border-crimson-600/30 hover:bg-crimson-600 text-crimson-600 hover:text-white font-bold text-xs inline-flex items-center gap-1.5">
-                            <i data-lucide="database" class="w-3.5 h-3.5"></i> Respaldo <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                        <button type="button" onclick="toggleSentItemMenu('adminBackup', event)" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5">
+                            <i data-lucide="database" class="w-3.5 h-3.5"></i> RESPALDO <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
                         </button>
                         <div id="sentItemMenu_adminBackup" class="sent-item-menu hidden absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-40 text-xs font-semibold text-left">
                             <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); exportFullBackupJson(true)" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
@@ -676,7 +675,7 @@
                     </div>
                     <input type="file" id="restoreBackupFileInput" accept="application/json,.json" onchange="restoreFullBackupJson(event)" class="hidden">
                 </div>
-                <span class="font-semibold text-navy-900">Desarrollador Web / CEO: <span id="developerCeoName" class="text-crimson-600">Nelson Danilo Pérez Díaz</span></span>
+                <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
     </div>
@@ -8946,15 +8945,15 @@
                     ]);
                 }
                 modelsLoaded = true;
-                badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
                 text.textContent = 'IA Lista';
                 rebuildFaceMatcher();
                 updateCameraButtonState();
             } catch (err) {
                 console.error('Error cargando IA facial:', err);
-                badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-crimson-600 border border-red-200';
-                dot.className = 'w-2 h-2 rounded-full bg-crimson-600';
+                badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-crimson-600/20 text-red-200 border border-red-400/40';
+                dot.className = 'w-2 h-2 rounded-full bg-red-400';
                 text.textContent = 'Error IA';
             }
         }
@@ -10135,7 +10134,7 @@
                 document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
                 const btn = document.getElementById(`tab-${t}`);
                 btn.className = t === tabName
-                    ? 'tab-btn is-active flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-transparent sm:border-crimson-600 text-crimson-600 sm:text-navy-900 min-w-0'
+                    ? 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0'
                     : 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0';
             });
             if (tabName === 'grades') {
@@ -10271,13 +10270,6 @@
             document.getElementById('statTotal').textContent = activeStudents.length;
             document.getElementById('statPresent').textContent = presentToday;
             document.getElementById('statAbsent').textContent = Math.max(0, activeStudents.length - presentToday);
-            const presentLegend = document.getElementById('statPresentLegend');
-            if (presentLegend) presentLegend.textContent = presentToday;
-            const presentPct = activeStudents.length > 0 ? Math.round((presentToday / activeStudents.length) * 100) : 0;
-            const progressBar = document.getElementById('attendanceProgressBar');
-            if (progressBar) progressBar.style.width = `${presentPct}%`;
-            const progressWrap = document.getElementById('attendanceProgress');
-            if (progressWrap) progressWrap.setAttribute('aria-valuenow', String(presentPct));
             populateExportMonthSelector();
             document.getElementById('reportDateBadge').textContent = `Fecha mostrada: ${formatDateReadable(targetDate)}`;
             const targetRec = classAttendance[targetDate] || {};
