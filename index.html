@@ -10210,6 +10210,7 @@
                 if (JSON.stringify(before) !== JSON.stringify(navSnapshot())) {
                     navStack.push(before);
                     if (navStack.length > 60) navStack.shift();
+                    pushBackEntry();
                 }
                 return out;
             };
@@ -10222,7 +10223,7 @@
         window.setEvaluationTab = (tab) => {
             const prev = evTab;
             evSetTabOriginal(tab);
-            if (!navRestoring && prev !== evTab) evTabStack.push(prev);
+            if (!navRestoring && prev !== evTab) { evTabStack.push(prev); pushBackEntry(); }
         };
         const evOpenOriginal = window.openEvaluationModule;
         window.openEvaluationModule = (...args) => { evTabStack = []; return evOpenOriginal(...args); };
@@ -10291,25 +10292,42 @@
             if (currentMainTab() !== 'scanner') { restoreSnapshot({ tab: 'scanner', grades: navSnapshot().grades }); return true; }
             return false;
         }
-        let backTrapArmed = false;
-        let backExitTimer = null;
-        function armBackTrap() {
-            if (backTrapArmed) return;
-            backTrapArmed = true;
-            history.pushState({ inebBack: true }, '');
+        // Historial del navegador: B (inicio) → T (se crea con el primer toque) → un paso por cada pantalla o
+        // ventana que se abre. Los pasos se crean SOLO en el momento del toque: Chrome (celular) se salta los
+        // pasos creados sin que la persona toque la pantalla, y eso cerraba la app al segundo Atrás.
+        function pushBackEntry() {
+            if (navRestoring || !history.state || !history.state.inebBack) return;   // sin trampa armada aún
+            history.pushState({ inebBack: 'nav' }, '');
         }
-        window.addEventListener('popstate', () => {
-            backTrapArmed = false;
-            if (handleAppBack()) { armBackTrap(); return; }
-            if (backExitTimer) return;   // segundo Atrás seguido: se deja salir
-            showToast('Presione Atrás otra vez para salir de la app.', 'info');
-            backExitTimer = setTimeout(() => { backExitTimer = null; armBackTrap(); }, 2500);
-        });
-        // Algunos navegadores ignoran entradas de historial creadas sin que el usuario toque la pantalla,
-        // por eso la trampa se arma con el primer toque.
+        let backExitWarned = false;
+        function armBackTrap() {
+            if (history.state && history.state.inebBack) return;
+            history.pushState({ inebBack: 'trap' }, '');
+        }
         ['pointerdown', 'keydown'].forEach(evt => document.addEventListener(evt, () => {
-            if (!backTrapArmed && !backExitTimer) armBackTrap();
+            if (!history.state || !history.state.inebBack) { backExitWarned = false; armBackTrap(); }
         }, { capture: true, passive: true }));
+        // Cada ventana que se abre también es un paso de Atrás
+        const backModalObserver = new MutationObserver((records) => {
+            records.forEach(r => {
+                const el = r.target;
+                const wasHidden = String(r.oldValue || '').split(/\s+/).includes('hidden');
+                if (wasHidden && !el.classList.contains('hidden')) pushBackEntry();
+            });
+        });
+        BACK_MODALS.forEach(([id]) => {
+            const el = document.getElementById(id);
+            if (el) backModalObserver.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+        });
+        window.addEventListener('popstate', (e) => {
+            const landed = e.state && e.state.inebBack;
+            if (handleAppBack()) { backExitWarned = false; return; }
+            // Paso sin nada que hacer (p. ej. una ventana que se cerró con la X): se pasa al siguiente
+            if (landed) { history.back(); return; }
+            if (backExitWarned) return;
+            backExitWarned = true;
+            showToast('Presione Atrás otra vez para salir de la app.', 'info');
+        });
 
         // Lista de alumnos (pestaña Alumnos). Se dibuja solo si la pestaña está a la vista.
         let registerListDirty = true;
