@@ -10168,9 +10168,10 @@
         };
 
         // ===== Función ATRÁS (botón o gesto Atrás del celular / del navegador) =====
-        // Atrás hace, en este orden: cierra un menú abierto → cierra la ventana abierta → sale del cuadro
-        // abierto en Punteos → vuelve a la pestaña Asistencia. En Asistencia, sin nada abierto, pide
-        // presionar Atrás otra vez para salir de la app.
+        // Atrás regresa literalmente a donde estaba antes: cierra el menú o la ventana abierta y, si no hay,
+        // vuelve a la pantalla anterior (pestaña, curso, carpeta o cuadro de Punteos, pestaña de Evaluación)
+        // en el mismo orden en que se fue tocando. Sin nada a donde regresar, pide presionar Atrás otra vez
+        // para salir de la app.
         const BACK_MODALS = [
             ['teacherAccessModal', 'closeTeacherAccessModal'], ['emergencyModal', 'closeEmergencyModule'],
             ['evaluationModal', 'closeEvaluationModule'], ['restoreByTeacherModal', 'closeRestoreByTeacherModal'],
@@ -10184,6 +10185,76 @@
         function currentMainTab() {
             return ['scanner', 'register', 'report', 'grades'].find(t => !document.getElementById(`view-${t}`)?.classList.contains('hidden')) || 'scanner';
         }
+        // Foto de la pantalla actual (pestaña y lo que se ve en Punteos)
+        function navSnapshot() {
+            let grades;
+            if (loadedReadOnlyItem) grades = { mode: 'ro', id: loadedReadOnlyItem.id, unit: readOnlyOpenedFromUnit || null };
+            else if (showReceivedPanel) grades = { mode: 'received', folders: Object.keys(unitFoldersOpen).filter(u => unitFoldersOpen[u]).sort() };
+            else if (showMyCoursesPanel) grades = { mode: 'mycourses' };
+            else grades = { mode: 'course', sheet: activeSheetId || null };
+            return { tab: currentMainTab(), grades };
+        }
+        const navStack = [];      // pantallas anteriores
+        let evTabStack = [];      // pestañas anteriores dentro de Evaluación
+        let navDepth = 0;
+        let navRestoring = false;
+        function wrapNav(name) {
+            const fn = window[name];
+            if (typeof fn !== 'function') return;
+            window[name] = function (...args) {
+                if (navRestoring || navDepth > 0) return fn.apply(this, args);
+                const before = navSnapshot();
+                navDepth += 1;
+                let out;
+                try { out = fn.apply(this, args); } finally { navDepth -= 1; }
+                if (JSON.stringify(before) !== JSON.stringify(navSnapshot())) {
+                    navStack.push(before);
+                    if (navStack.length > 60) navStack.shift();
+                }
+                return out;
+            };
+        }
+        ['switchTab', 'openMyCoursesPanel', 'toggleReceivedGradebooksPanel', 'selectCourseFromMyCourses',
+         'handleGradebookSheetChange', 'loadSentGradebookReadOnly', 'openCuadroFromUnitFolder',
+         'exitLoadedReadOnlyGradebook', 'setUnitFolderOpen'].forEach(wrapNav);
+        // Pestañas de Evaluación: se recuerdan mientras la ventana está abierta
+        const evSetTabOriginal = window.setEvaluationTab;
+        window.setEvaluationTab = (tab) => {
+            const prev = evTab;
+            evSetTabOriginal(tab);
+            if (!navRestoring && prev !== evTab) evTabStack.push(prev);
+        };
+        const evOpenOriginal = window.openEvaluationModule;
+        window.openEvaluationModule = (...args) => { evTabStack = []; return evOpenOriginal(...args); };
+
+        function restoreSnapshot(snap) {
+            navRestoring = true;
+            try {
+                const g = snap.grades;
+                const now = navSnapshot().grades;
+                if (JSON.stringify(g) !== JSON.stringify(now)) {
+                    if (g.mode === 'ro') {
+                        if (g.unit) window.openCuadroFromUnitFolder(g.unit, g.id);
+                        else window.loadSentGradebookReadOnly(g.id);
+                    } else if (g.mode === 'received') {
+                        window.toggleReceivedGradebooksPanel();
+                        g.folders.forEach(u => { unitFoldersOpen[u] = true; });
+                        if (g.folders.length) renderGradesUI();
+                    } else if (g.mode === 'mycourses') {
+                        window.openMyCoursesPanel();
+                    } else if (g.sheet) {
+                        const cls = getActiveClass();
+                        if (cls && myGradebooksByClass[cls.id]?.sheets?.[g.sheet]) window.selectCourseFromMyCourses(g.sheet);
+                        else window.openMyCoursesPanel();
+                    }
+                }
+                if (currentMainTab() !== snap.tab) window.switchTab(snap.tab);
+            } finally {
+                navRestoring = false;
+            }
+            window.scrollTo({ top: 0 });
+        }
+
         function handleAppBack() {
             // 1) Menús desplegables
             const teacherMenu = document.getElementById('teacherActionMenu');
@@ -10192,25 +10263,32 @@
             if (openStudentMenus.length) { openStudentMenus.forEach(el => el.classList.add('hidden')); return true; }
             const reportMenu = document.getElementById('reportOptionsMenu');
             if (reportMenu && !reportMenu.classList.contains('hidden')) { window.closeReportOptionsMenu(); return true; }
-            // 2) Ventanas: se cierra la de más arriba (la última en la página)
+            // 2) Ventanas: se cierra la de más arriba (la última en la página).
+            //    En Evaluación, primero se regresa a la pestaña anterior.
             for (let i = BACK_MODALS.length - 1; i >= 0; i--) {
                 const [id, fn] = BACK_MODALS[i];
                 const el = document.getElementById(id);
-                if (el && !el.classList.contains('hidden') && typeof window[fn] === 'function') { window[fn](); return true; }
+                if (!el || el.classList.contains('hidden') || typeof window[fn] !== 'function') continue;
+                if (id === 'evaluationModal' && evTabStack.length) {
+                    navRestoring = true;
+                    try { evSetTabOriginal(evTabStack.pop()); } finally { navRestoring = false; }
+                    return true;
+                }
+                window[fn]();
+                return true;
             }
             // Si no hay sesión iniciada (pantalla de ingreso), Atrás sale normal
-            const mainTabs = document.getElementById('tab-scanner');
-            if (!isShown(mainTabs)) return false;
-            const tab = currentMainTab();
-            // 3) Punteos: salir del cuadro abierto / cerrar la carpeta de unidad / volver a Mis cursos
-            if (tab === 'grades') {
-                if (loadedReadOnlyItem) { window.exitLoadedReadOnlyGradebook(); return true; }
-                const openFolder = showReceivedPanel ? document.querySelector('#view-grades details[open][ontoggle^="setUnitFolderOpen"]') : null;
-                if (openFolder) { openFolder.open = false; return true; }
-                if (!showMyCoursesPanel && !showReceivedPanel) { window.openMyCoursesPanel(); return true; }
+            if (!isShown(document.getElementById('tab-scanner'))) return false;
+            // 3) Pantalla anterior, en el orden en que se tocó
+            const current = JSON.stringify(navSnapshot());
+            while (navStack.length) {
+                const snap = navStack.pop();
+                if (JSON.stringify(snap) === current) continue;
+                restoreSnapshot(snap);
+                return true;
             }
-            // 4) Otra pestaña → Asistencia
-            if (tab !== 'scanner') { window.switchTab('scanner'); window.scrollTo({ top: 0 }); return true; }
+            // 4) Por si acaso: desde otra pestaña, a Asistencia
+            if (currentMainTab() !== 'scanner') { restoreSnapshot({ tab: 'scanner', grades: navSnapshot().grades }); return true; }
             return false;
         }
         let backTrapArmed = false;
