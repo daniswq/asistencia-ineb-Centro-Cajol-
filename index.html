@@ -10167,6 +10167,72 @@
             lucide.createIcons();
         };
 
+        // ===== Función ATRÁS (botón o gesto Atrás del celular / del navegador) =====
+        // Atrás hace, en este orden: cierra un menú abierto → cierra la ventana abierta → sale del cuadro
+        // abierto en Punteos → vuelve a la pestaña Asistencia. En Asistencia, sin nada abierto, pide
+        // presionar Atrás otra vez para salir de la app.
+        const BACK_MODALS = [
+            ['teacherAccessModal', 'closeTeacherAccessModal'], ['emergencyModal', 'closeEmergencyModule'],
+            ['evaluationModal', 'closeEvaluationModule'], ['restoreByTeacherModal', 'closeRestoreByTeacherModal'],
+            ['gradesOptionsModal', 'closeGradesOptionsModal'], ['activityDetailModal', 'closeActivityDetailModal'],
+            ['newCourseSheetModal', 'closeNewCourseSheetModal'], ['activitiesConfigModal', 'closeActivitiesConfigModal'],
+            ['registerStudentModal', 'closeRegisterStudentModal'], ['guardianInfoModal', 'closeGuardianInfoModal'],
+            ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
+            ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal']
+        ];
+        function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
+        function currentMainTab() {
+            return ['scanner', 'register', 'report', 'grades'].find(t => !document.getElementById(`view-${t}`)?.classList.contains('hidden')) || 'scanner';
+        }
+        function handleAppBack() {
+            // 1) Menús desplegables
+            const teacherMenu = document.getElementById('teacherActionMenu');
+            if (teacherMenu) { window.closeTeacherActionMenu(); return true; }
+            const openStudentMenus = [...document.querySelectorAll('.student-action-menu')].filter(el => !el.classList.contains('hidden'));
+            if (openStudentMenus.length) { openStudentMenus.forEach(el => el.classList.add('hidden')); return true; }
+            const reportMenu = document.getElementById('reportOptionsMenu');
+            if (reportMenu && !reportMenu.classList.contains('hidden')) { window.closeReportOptionsMenu(); return true; }
+            // 2) Ventanas: se cierra la de más arriba (la última en la página)
+            for (let i = BACK_MODALS.length - 1; i >= 0; i--) {
+                const [id, fn] = BACK_MODALS[i];
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden') && typeof window[fn] === 'function') { window[fn](); return true; }
+            }
+            // Si no hay sesión iniciada (pantalla de ingreso), Atrás sale normal
+            const mainTabs = document.getElementById('tab-scanner');
+            if (!isShown(mainTabs)) return false;
+            const tab = currentMainTab();
+            // 3) Punteos: salir del cuadro abierto / cerrar la carpeta de unidad / volver a Mis cursos
+            if (tab === 'grades') {
+                if (loadedReadOnlyItem) { window.exitLoadedReadOnlyGradebook(); return true; }
+                const openFolder = showReceivedPanel ? document.querySelector('#view-grades details[open][ontoggle^="setUnitFolderOpen"]') : null;
+                if (openFolder) { openFolder.open = false; return true; }
+                if (!showMyCoursesPanel && !showReceivedPanel) { window.openMyCoursesPanel(); return true; }
+            }
+            // 4) Otra pestaña → Asistencia
+            if (tab !== 'scanner') { window.switchTab('scanner'); window.scrollTo({ top: 0 }); return true; }
+            return false;
+        }
+        let backTrapArmed = false;
+        let backExitTimer = null;
+        function armBackTrap() {
+            if (backTrapArmed) return;
+            backTrapArmed = true;
+            history.pushState({ inebBack: true }, '');
+        }
+        window.addEventListener('popstate', () => {
+            backTrapArmed = false;
+            if (handleAppBack()) { armBackTrap(); return; }
+            if (backExitTimer) return;   // segundo Atrás seguido: se deja salir
+            showToast('Presione Atrás otra vez para salir de la app.', 'info');
+            backExitTimer = setTimeout(() => { backExitTimer = null; armBackTrap(); }, 2500);
+        });
+        // Algunos navegadores ignoran entradas de historial creadas sin que el usuario toque la pantalla,
+        // por eso la trampa se arma con el primer toque.
+        ['pointerdown', 'keydown'].forEach(evt => document.addEventListener(evt, () => {
+            if (!backTrapArmed && !backExitTimer) armBackTrap();
+        }, { capture: true, passive: true }));
+
         // Lista de alumnos (pestaña Alumnos). Se dibuja solo si la pestaña está a la vista.
         let registerListDirty = true;
         function renderRegisteredStudentsList(cls, isGuide) {
