@@ -5125,6 +5125,11 @@
             window.downloadSentGradebookPdf(id);
         };
 
+        // Unidades que ya aparecen en la sección: algún área oficial ya tiene cuadro enviado de esa unidad.
+        function reportCardUnitsPresent(receivedList) {
+            return UNIT_KEYS.map(u => CNB_AREAS.some(a => Boolean(getReceivedCoursebookForArea(receivedList, a, u))));
+        }
+
         // Datos de una tarjeta (mismas reglas que el Excel): notas por unidad de cada área y promedios.
         function buildReportCardData(receivedList, st) {
             const avgOf = (vals) => {
@@ -5144,7 +5149,13 @@
             });
             // Cada promedio se redondea igual que en el Excel (el total general promedia los ya redondeados).
             rows.forEach(r => { if (r.final !== null) r.final = roundGrade(r.final); });
-            const unitTotals = [0, 1, 2, 3].map(i => { const a = avgOf(rows.map(r => r.units[i])); return a === null ? null : roundGrade(a); });
+            // TOTAL DE PROMEDIOS (regla del instituto): en cada unidad que ya aparece en la sección se suman
+            // las notas de los 10 cursos y se divide entre 10 (curso sin nota = 0); el promedio final es el
+            // promedio de esas unidades. Es la misma nota que usa "Alumnos distinguidos".
+            const present = reportCardUnitsPresent(receivedList);
+            const unitTotals = [0, 1, 2, 3].map(i => present[i]
+                ? roundGrade(rows.reduce((acc, r) => acc + (typeof r.units[i] === 'number' && !Number.isNaN(r.units[i]) ? roundGrade(r.units[i]) : 0), 0) / CNB_AREAS.length)
+                : null);
             return { rows, unitTotals, grand: avgOf(unitTotals) };
         }
 
@@ -5523,12 +5534,19 @@
                 totLabel.alignment = { horizontal: 'center', vertical: 'middle' };
                 totLabel.fill = NAVY_FILL;
                 totLabel.border = { left: thin, right: thin, bottom: thin };
+                // Cada unidad que ya aparece: suma de los 10 cursos ÷ 10 (curso sin nota = 0)
                 const unitTotals = [];
+                const unitsPresent = reportCardUnitsPresent(receivedList);
                 ['D', 'E', 'F', 'G'].forEach((colLet, uIdx) => {
-                    const res = avgOf(unitColumnValues[uIdx]);
-                    if (res !== '') unitTotals.push(roundGrade(res));
                     const cell = sheet.getCell(`${colLet}${totRow}`);
-                    cell.value = { formula: `IFERROR(ROUND(AVERAGE(${colLet}${areasStartRow}:${colLet}${areasEndRow}),0),"")`, result: res === '' ? '' : roundGrade(res) };
+                    if (unitsPresent[uIdx]) {
+                        const sum = unitColumnValues[uIdx].reduce((acc, v) => acc + roundGrade(v), 0);
+                        const res = roundGrade(sum / CNB_AREAS.length);
+                        unitTotals.push(res);
+                        cell.value = { formula: `IFERROR(ROUND(SUM(${colLet}${areasStartRow}:${colLet}${areasEndRow})/${CNB_AREAS.length},0),"")`, result: res };
+                    } else {
+                        cell.value = null;
+                    }
                     cell.numFmt = 'General';
                     cell.font = { name: 'Calibri Light', size: 12, bold: true, color: WHITE };
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -6814,7 +6832,7 @@
                     const unitResults = UNIT_KEYS.map((u, i) => {
                         if (!unitsInUse.includes(u)) return null;
                         const sum = perArea.reduce((acc, c) => acc + (typeof c.units[i] === 'number' ? roundGrade(c.units[i]) : 0), 0);
-                        return { unit: u, sum, value: sum / EV_TOP_DIVISOR };
+                        return { unit: u, sum, value: roundGrade(sum / EV_TOP_DIVISOR) };   // redondeada, igual que la tarjeta
                     }).filter(Boolean);
                     const exact = unitResults.reduce((acc, r) => acc + r.value, 0) / unitResults.length;
                     const low = courses.reduce((m, c) => (c.nota < m.nota ? c : m), courses[0]);
