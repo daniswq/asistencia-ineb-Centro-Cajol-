@@ -1139,11 +1139,11 @@
                         </div>
                     </div>
                 </div>
-                <a id="btnEmergencyCall" href="#" class="hidden w-full flex items-center justify-center gap-3 px-3.5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white shadow-sm transition-colors">
-                    <i data-lucide="siren" class="w-5 h-5 shrink-0"></i>
+                <a id="btnEmergencyCall" href="#" style="width: max-content; margin-left: auto; margin-right: auto;" class="hidden flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white shadow-sm transition-colors">
+                    <i data-lucide="siren" class="w-4 h-4 shrink-0"></i>
                     <span class="text-left leading-tight">
-                        <span id="btnEmergencyCallLabel" class="block font-bold text-sm">Emergencia · Bomberos / Puesto de salud</span>
-                        <span id="guardianModalEmergencyPhone" class="block text-xs text-rose-100 tabular-nums">—</span>
+                        <span id="btnEmergencyCallLabel" class="block font-bold text-xs">Emergencia · Bomberos</span>
+                        <span id="guardianModalEmergencyPhone" class="block text-[11px] text-rose-100 tabular-nums">—</span>
                     </span>
                 </a>
             </div>
@@ -5720,7 +5720,7 @@
             const btnEmerg = document.getElementById('btnEmergencyCall');
             const emergLabel = document.getElementById('btnEmergencyCallLabel');
             btnEmerg.href = `tel:${fixedEmergencyPhone}`;
-            emergLabel.textContent = 'Emergencia · Bomberos / Puesto de salud';
+            emergLabel.textContent = 'Emergencia · Bomberos';
             btnEmerg.classList.remove('hidden');
             document.getElementById('guardianInfoModal').classList.remove('hidden');
             lucide.createIcons();
