@@ -10588,7 +10588,7 @@
                         ? 'bg-red-100 text-red-700'
                         : (status === 'ASISTENTE'
                             ? 'bg-emerald-100 text-emerald-700'
-                            : (status === 'PERMISO' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-crimson-600'));
+                            : (status === 'PERMISO' ? 'bg-amber-100 text-amber-800' : 'bg-yellow-200 text-yellow-900'));
                     return `
                     <tr onclick="selectReportStudentRow('${jsId}')" class="cursor-pointer transition-colors ${isSelected ? 'row-selected-sky bg-sky-100' : (isActive ? 'hover:bg-slate-50/80' : 'bg-red-50')}">
                         <td class="py-2.5 px-2 sm:px-4 font-bold text-navy-900 whitespace-nowrap">${escapeAttr(s.id)}</td>
