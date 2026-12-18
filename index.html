@@ -485,8 +485,16 @@
                             <p id="reportDateBadge" class="text-[11px] sm:text-xs text-slate-500 truncate"></p>
                             <p id="noClassReasonBadge" class="hidden mt-1 inline-block text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1"></p>
                             <div class="mt-1.5 flex flex-wrap items-center gap-2">
-                                <label for="reportDateSelector" class="text-[11px] font-bold text-navy-900">Fecha:</label>
-                                <select id="reportDateSelector" onchange="handleReportDateChange()" class="px-2.5 py-1 rounded-lg bg-navy-900 text-white border border-brass-500 text-xs font-bold shadow-xs"></select>
+                                <span class="text-[11px] font-bold text-navy-900">Fecha:</span>
+                                <select id="reportDateSelector" onchange="handleReportDateChange()" class="hidden" tabindex="-1" aria-hidden="true"></select>
+                                <!-- Lista de fechas pequeña (la del celular ocupaba toda la pantalla) -->
+                                <div class="relative" id="reportDatePickerWrap">
+                                    <button type="button" id="reportDateButton" onclick="toggleReportDatePanel(event)" class="px-2.5 py-1 rounded-lg bg-navy-900 text-white border border-brass-500 text-xs font-bold shadow-xs flex items-center gap-1.5">
+                                        <span id="reportDateButtonLabel"></span>
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <div id="reportDatePanel" class="hidden absolute left-0 mt-1 z-30 w-56 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl py-1"></div>
+                                </div>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -9618,6 +9626,28 @@
             return selectedReportDateKey;
         }
 
+        window.toggleReportDatePanel = (e) => {
+            if (e) e.stopPropagation();
+            const panel = document.getElementById('reportDatePanel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                panel.querySelector('.bg-navy-900')?.scrollIntoView({ block: 'nearest' });
+            }
+        };
+        window.closeReportDatePanel = () => document.getElementById('reportDatePanel')?.classList.add('hidden');
+        window.pickReportDate = (dKey) => {
+            const sel = document.getElementById('reportDateSelector');
+            window.closeReportDatePanel();
+            if (!sel) return;
+            sel.value = dKey;
+            window.handleReportDateChange();
+        };
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('reportDatePickerWrap');
+            if (wrap && !wrap.contains(e.target)) window.closeReportDatePanel();
+        });
+
         window.handleReportDateChange = () => {
             const sel = document.getElementById('reportDateSelector');
             if (!sel || !sel.value) return;
@@ -10339,6 +10369,8 @@
             if (teacherMenu) { window.closeTeacherActionMenu(); return true; }
             const openStudentMenus = [...document.querySelectorAll('.student-action-menu')].filter(el => !el.classList.contains('hidden'));
             if (openStudentMenus.length) { openStudentMenus.forEach(el => el.classList.add('hidden')); return true; }
+            const datePanel = document.getElementById('reportDatePanel');
+            if (datePanel && !datePanel.classList.contains('hidden')) { window.closeReportDatePanel(); return true; }
             const reportMenu = document.getElementById('reportOptionsMenu');
             if (reportMenu && !reportMenu.classList.contains('hidden')) { window.closeReportOptionsMenu(); return true; }
             // 2) Ventanas: se cierra la de más arriba (la última en la página).
@@ -10517,6 +10549,16 @@
                     const suffix = dKey === today ? ' (Hoy)' : '';
                     return `<option value="${dKey}" ${dKey === targetDate ? 'selected' : ''}>${formatDateReadable(dKey)}${suffix}</option>`;
                 }).join('');
+                const btnLabel = document.getElementById('reportDateButtonLabel');
+                if (btnLabel) btnLabel.textContent = `${formatDateReadable(targetDate)}${targetDate === today ? ' (Hoy)' : ''}`;
+                const panel = document.getElementById('reportDatePanel');
+                if (panel) {
+                    panel.innerHTML = allDateOptions.map(dKey => {
+                        const sel = dKey === targetDate;
+                        return `<button type="button" onclick="pickReportDate('${dKey}')" class="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 ${sel ? 'bg-navy-900 text-white font-bold' : 'text-navy-900 hover:bg-slate-100 font-semibold'}">
+                            <span>${formatDateReadable(dKey)}${dKey === today ? ' (Hoy)' : ''}</span>${sel ? '<span>✓</span>' : ''}</button>`;
+                    }).join('');
+                }
             }
             const todayRec = classAttendance[today] || {};
             const presentToday = activeStudents.filter(s => todayRec[s.id]?.status === 'ASISTENTE').length;
@@ -10543,12 +10585,12 @@
                     const isSelected = selectedReportStudentId === s.id;
                     const jsId = escapeJsSingle(s.id);
                     const badgeClass = !isActive
-                        ? 'bg-amber-100 text-amber-800'
+                        ? 'bg-red-100 text-red-700'
                         : (status === 'ASISTENTE'
                             ? 'bg-emerald-100 text-emerald-700'
                             : (status === 'PERMISO' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-crimson-600'));
                     return `
-                    <tr onclick="selectReportStudentRow('${jsId}')" class="cursor-pointer transition-colors ${isSelected ? 'row-selected-sky bg-sky-100' : (isActive ? 'hover:bg-slate-50/80' : 'bg-amber-50/40 opacity-75')}">
+                    <tr onclick="selectReportStudentRow('${jsId}')" class="cursor-pointer transition-colors ${isSelected ? 'row-selected-sky bg-sky-100' : (isActive ? 'hover:bg-slate-50/80' : 'bg-red-50')}">
                         <td class="py-2.5 px-2 sm:px-4 font-bold text-navy-900 whitespace-nowrap">${escapeAttr(s.id)}</td>
                         <td class="py-2.5 px-2 sm:px-4 font-semibold text-navy-900">${escapeAttr(s.name)}</td>
                         <td class="py-2.5 px-2 sm:px-4 font-mono text-[11px] sm:text-xs text-slate-600 whitespace-nowrap">${escapeAttr(time)}</td>
@@ -10556,7 +10598,7 @@
                         <td class="py-2.5 px-2 sm:px-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                             ${isActive
                                 ? `<button onclick="toggleManualStatus('${jsId}')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-bold text-navy-900 hover:bg-slate-100">Cambiar</button>`
-                                : `<span class="text-[11px] font-semibold text-amber-800">Retirado</span>`}
+                                : `<span class="text-[11px] font-semibold text-red-700">Retirado</span>`}
                         </td>
                     </tr>
                 `;
