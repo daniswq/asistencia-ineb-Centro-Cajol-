@@ -6728,7 +6728,7 @@
                     </div>
                     <div class="flex flex-wrap justify-between gap-x-3 text-[11px] mt-1">
                         <span><b class="text-emerald-700">${r.ap} de ${r.n}</b> alumnos aprobaron${r.rep ? ` • <b class="text-crimson-700">${r.rep}</b> reprobaron` : ''}</span>
-                        <span class="text-slate-500">Nota media <b class="text-navy-900">${evFormatGrade(r.avg)}</b> • más alta <b class="text-navy-900">${evFormatGrade(r.max)}</b> • más baja <b class="text-navy-900">${evFormatGrade(r.min)}</b></span>
+                        <span class="text-slate-500">Promedio de la clase <b class="text-navy-900">${evFormatGrade(r.avg)}</b> • más alta <b class="text-navy-900">${evFormatGrade(r.max)}</b> • más baja <b class="text-navy-900">${evFormatGrade(r.min)}</b></span>
                     </div>
                 </div>`;
         }
@@ -6772,7 +6772,7 @@
                     <ul class="list-disc pl-4 mt-1 space-y-0.5">
                         <li><b>Porcentaje (%):</b> de cada 100 alumnos, cuántos ganaron el curso. <i>Ejemplo: si ganaron todos es 100%; si de 20 alumnos ganaron 10, es 50%.</i></li>
                         <li><b>Colores:</b> <span class="text-emerald-700 font-bold">verde</span> = ganó el 80% o más • <span class="text-amber-700 font-bold">amarillo</span> = del 60% al 79% • <span class="text-crimson-700 font-bold">rojo</span> = menos del 60%.</li>
-                        <li><b>Nota media:</b> se suman las notas de los alumnos y se divide entre cuántos son (ej. 80+70+60+40+50 = 300 ÷ 5 = 60).</li>
+                        <li><b>Promedio de la clase:</b> se suman las notas de los alumnos y se divide entre cuántos son (ej. 80+70+60+40+50 = 300 ÷ 5 = 60).</li>
                         <li><b>Aprobado:</b> alumno con ${EV_MIN_PASS} puntos o más en la unidad. <b>Reprobado:</b> menos de ${EV_MIN_PASS}.</li>
                         <li><b>Barra:</b> la parte <span class="text-emerald-700 font-bold">verde</span> son los alumnos que aprobaron y la <span class="text-crimson-700 font-bold">roja</span> los que reprobaron.</li>
                         <li>Solo se cuentan los alumnos activos que tienen al menos una nota en la unidad.</li>
@@ -7101,7 +7101,7 @@
             };
         }
 
-        const EV_STATS_HEAD = ['', 'Curso / Sección', 'Maestro', 'Alumnos', '% que ganó', 'Aprobaron (60 o más)', 'Reprobaron', 'Nota media', 'Nota más alta', 'Nota más baja'];
+        const EV_STATS_HEAD = ['', 'Curso / Sección', 'Maestro', 'Alumnos', '% que ganó', 'Aprobaron (60 o más)', 'Reprobaron', 'Promedio de la clase', 'Nota más alta', 'Nota más baja'];
 
         window.evDownloadStatsExcel = async () => {
             if (!(await ensureExcelJs())) return;
