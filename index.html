@@ -1041,7 +1041,7 @@
                 </div>
             </div>
             <div class="space-y-2">
-                <label class="block text-xs font-bold text-navy-900">Fotografía Facial *</label>
+                <label class="block text-xs font-bold text-navy-900">Fotografía Facial <span class="font-semibold text-slate-500">(opcional)</span></label>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="startRegCamera()" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-navy-900 text-white text-xs font-bold">
                         <i data-lucide="camera" class="w-4 h-4"></i> Cámara
@@ -1065,7 +1065,7 @@
             <div id="regFaceFeedback" class="hidden text-xs px-3 py-2 rounded-xl font-semibold"></div>
             <div class="flex justify-end gap-2 pt-1">
                 <button type="button" onclick="closeRegisterStudentModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
-                <button type="button" id="btnSaveStudent" onclick="saveNewStudent()" disabled class="flex-1 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white font-bold text-sm">
+                <button type="button" id="btnSaveStudent" onclick="saveNewStudent()" class="flex-1 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white font-bold text-sm">
                     Guardar Alumno
                 </button>
             </div>
@@ -9159,7 +9159,12 @@
             });
         }
 
+        let regPhotoAnalyzing = false;
         async function processImageForRegistration(rawDataUrl) {
+            regPhotoAnalyzing = true;
+            try { await analyzeRegistrationImage(rawDataUrl); } finally { regPhotoAnalyzing = false; }
+        }
+        async function analyzeRegistrationImage(rawDataUrl) {
             const dataUrl = await downscaleImageDataUrl(rawDataUrl);
             if (!modelsLoaded) { showToast('Espera a que cargue la IA.', 'error'); return; }
             const img = document.getElementById('regPreviewImg');
@@ -9170,8 +9175,7 @@
             const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })).withFaceLandmarks().withFaceDescriptor();
             if (!detection) {
                 currentRegDescriptor = null; currentRegPhotoDataUrl = null;
-                document.getElementById('btnSaveStudent').disabled = true;
-                setRegFeedback('No se detectó un rostro claro. Intenta de nuevo.', 'error');
+                setRegFeedback('No se detectó un rostro claro. Intenta de nuevo o guarda sin foto.', 'error');
                 return;
             }
             currentRegDescriptor = Array.from(detection.descriptor);
@@ -9193,7 +9197,8 @@
 
         window.saveNewStudent = async () => {
             const cls = getActiveClass();
-            if (!cls || !currentRegDescriptor || !currentRegPhotoDataUrl) return;
+            if (!cls) return;
+            if (regPhotoAnalyzing) { showToast('Espera, se está analizando la foto.', 'info'); return; }
             if (!isCurrentUserGuide(cls)) {
                 showToast('Solo el maestro guía puede agregar alumnos a este grado.', 'error');
                 return;
@@ -9210,6 +9215,7 @@
             if (!id || !name) { showToast('Ingresa clave y nombre del alumno.', 'error'); return; }
             if (cls._studentsLoaded === false && !(await ensureClassStudentsLoaded(cls))) return;
             if (cls.students.some(s => s.id === id)) { showToast('Ya existe un alumno con esa clave en esta aula.', 'error'); return; }
+            const hasPhoto = Boolean(currentRegDescriptor && currentRegPhotoDataUrl);
             const newStudent = {
                 id,
                 studentCode,
@@ -9222,8 +9228,9 @@
                 healthMedication,
                 emergencyPhone: '',
                 active: true,
-                photo: currentRegPhotoDataUrl,
-                descriptor: new Float32Array(currentRegDescriptor)
+                // La foto es opcional: sin foto se usa el logo y el alumno no entra al reconocimiento facial
+                photo: hasPhoto ? currentRegPhotoDataUrl : 'logoineb.png',
+                descriptor: new Float32Array(hasPhoto ? currentRegDescriptor : [])
             };
             const nextOrder = cls.students.length;
             cls.students.push(newStudent);
@@ -9239,11 +9246,13 @@
             currentRegDescriptor = null; currentRegPhotoDataUrl = null;
             document.getElementById('regMediaContainer').classList.add('hidden');
             document.getElementById('regFaceFeedback').classList.add('hidden');
-            document.getElementById('btnSaveStudent').disabled = true;
+            document.getElementById('regPreviewImg').classList.add('hidden');
             window.closeRegisterStudentModal();
             rebuildFaceMatcher();
             renderAllUI();
-            if (await saveSingleStudentToCloud(cls, newStudent, nextOrder)) showToast(`${name} guardado en la nube.`, 'success');
+            if (await saveSingleStudentToCloud(cls, newStudent, nextOrder)) {
+                showToast(hasPhoto ? `${name} guardado en la nube.` : `${name} guardado sin foto (no se reconocerá con la cámara).`, 'success');
+            }
         };
 
         window.toggleStudentMenu = (studentId, event) => {
