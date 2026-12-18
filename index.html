@@ -1233,6 +1233,32 @@
         <form onsubmit="saveEditedStudent(event)" class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border-t-4 border-navy-900 space-y-3 my-auto max-h-[90vh] overflow-y-auto">
             <h3 class="font-bold text-navy-900 text-base">Editar Datos del Alumno</h3>
             <input type="hidden" id="editStudentOriginalId">
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-navy-900">Cambiar foto</label>
+                <div class="flex items-center gap-3">
+                    <img id="editCurrentPhoto" src="logoineb.png" alt="Foto actual" class="w-14 h-14 rounded-xl object-cover border border-slate-300 shrink-0">
+                    <div class="grid grid-cols-2 gap-2 flex-1">
+                        <button type="button" onclick="startRegCamera('edit')" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-navy-900 text-white text-xs font-bold">
+                            <i data-lucide="camera" class="w-4 h-4"></i> Cámara
+                        </button>
+                        <button type="button" onclick="document.getElementById('editPhotoInput').click()" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-300 text-navy-900 text-xs font-bold">
+                            <i data-lucide="upload" class="w-4 h-4 text-crimson-600"></i> Subir Foto
+                        </button>
+                    </div>
+                    <input type="file" id="editPhotoInput" accept="image/*" onchange="handlePhotoUpload(event, 'edit')" class="hidden">
+                </div>
+                <div id="editMediaContainer" class="hidden relative rounded-xl overflow-hidden bg-navy-950 aspect-[4/3] flex items-center justify-center">
+                    <video id="editVideo" autoplay muted playsinline class="hidden w-full h-full object-cover"></video>
+                    <img id="editPreviewImg" alt="Vista previa" class="hidden w-full h-full object-cover">
+                    <div id="editCameraControls" class="hidden absolute bottom-2 flex gap-2">
+                        <button type="button" onclick="switchRegCameraFacing()" class="bg-navy-900/95 border border-white/20 text-white px-3 py-2 rounded-xl text-xs font-bold shadow flex items-center gap-1">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Cambiar Cámara
+                        </button>
+                        <button type="button" onclick="captureRegSnapshot()" class="bg-crimson-600 text-white px-4 py-2 rounded-xl text-xs font-bold shadow">Capturar Rostro</button>
+                    </div>
+                </div>
+                <div id="editFaceFeedback" class="hidden text-xs px-3 py-2 rounded-xl font-semibold"></div>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                     <label class="block text-xs font-bold text-navy-900 mb-1">Clave *</label>
@@ -1339,6 +1365,12 @@
         let regStream = null;
         let regFacingMode = 'environment';
         let currentRegDescriptor = null;
+        // Foto nueva tomada en "Editar alumno" (se aplica al presionar Guardar Cambios)
+        let editPhotoDescriptor = null;
+        let editPhotoDataUrl = null;
+        // A qué ventana va la cámara/foto: 'reg' (Registrar) o 'edit' (Editar alumno)
+        let regPhotoTarget = 'reg';
+        const photoEl = (name) => document.getElementById(regPhotoTarget + name);
         let currentRegPhotoDataUrl = null;
         let isCapturingReg = false;
 
@@ -9082,17 +9114,18 @@
             }
         }
 
-        window.startRegCamera = async () => {
+        window.startRegCamera = async (target = 'reg') => {
             try {
                 stopRegCamera();
+                regPhotoTarget = target === 'edit' ? 'edit' : 'reg';
                 regStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: regFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-                const video = document.getElementById('regVideo');
+                const video = photoEl('Video');
                 video.srcObject = regStream;
                 await video.play();
-                document.getElementById('regMediaContainer').classList.remove('hidden');
+                photoEl('MediaContainer').classList.remove('hidden');
                 video.classList.remove('hidden');
-                document.getElementById('regPreviewImg').classList.add('hidden');
-                document.getElementById('regCameraControls').classList.remove('hidden');
+                photoEl('PreviewImg').classList.add('hidden');
+                photoEl('CameraControls').classList.remove('hidden');
             } catch (_) {
                 showToast('No se pudo abrir la cámara.', 'error');
             }
@@ -9100,17 +9133,18 @@
 
         window.switchRegCameraFacing = () => {
             regFacingMode = regFacingMode === 'environment' ? 'user' : 'environment';
-            if (regStream) window.startRegCamera();
+            if (regStream) window.startRegCamera(regPhotoTarget);
         };
 
         function stopRegCamera() {
             if (regStream) { regStream.getTracks().forEach(t => t.stop()); regStream = null; }
             document.getElementById('regCameraControls').classList.add('hidden');
+            document.getElementById('editCameraControls').classList.add('hidden');
         }
 
         window.captureRegSnapshot = async () => {
             if (!modelsLoaded || isCapturingReg) return;
-            const video = document.getElementById('regVideo');
+            const video = photoEl('Video');
             if (!video.videoWidth) return;
             isCapturingReg = true;
             try {
@@ -9126,13 +9160,14 @@
             }
         };
 
-        window.handlePhotoUpload = async (e) => {
+        window.handlePhotoUpload = async (e, target = 'reg') => {
             const file = e.target.files[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = async (ev) => {
                 stopRegCamera();
-                document.getElementById('regVideo').classList.add('hidden');
+                regPhotoTarget = target === 'edit' ? 'edit' : 'reg';
+                photoEl('Video').classList.add('hidden');
                 await processImageForRegistration(ev.target.result);
             };
             reader.readAsDataURL(file);
@@ -9165,29 +9200,42 @@
             try { await analyzeRegistrationImage(rawDataUrl); } finally { regPhotoAnalyzing = false; }
         }
         async function analyzeRegistrationImage(rawDataUrl) {
+            const target = regPhotoTarget;
             const dataUrl = await downscaleImageDataUrl(rawDataUrl);
             if (!modelsLoaded) { showToast('Espera a que cargue la IA.', 'error'); return; }
-            const img = document.getElementById('regPreviewImg');
+            const img = photoEl('PreviewImg');
             img.src = dataUrl;
-            document.getElementById('regMediaContainer').classList.remove('hidden');
+            photoEl('MediaContainer').classList.remove('hidden');
             img.classList.remove('hidden');
             setRegFeedback('Analizando rostro...', 'info');
             const detection = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })).withFaceLandmarks().withFaceDescriptor();
             if (!detection) {
-                currentRegDescriptor = null; currentRegPhotoDataUrl = null;
-                setRegFeedback('No se detectó un rostro claro. Intenta de nuevo o guarda sin foto.', 'error');
+                if (target === 'edit') {
+                    editPhotoDescriptor = null; editPhotoDataUrl = null;
+                    setRegFeedback('No se detectó un rostro claro. Intenta de nuevo (la foto actual no cambia).', 'error');
+                } else {
+                    currentRegDescriptor = null; currentRegPhotoDataUrl = null;
+                    setRegFeedback('No se detectó un rostro claro. Intenta de nuevo o guarda sin foto.', 'error');
+                }
                 return;
             }
-            currentRegDescriptor = Array.from(detection.descriptor);
+            const descriptor = Array.from(detection.descriptor);
             // La foto se guarda pequeña (320 px): se ve bien en la app y gasta pocos datos.
             // El reconocimiento facial usa los datos del rostro, calculados con la imagen más grande.
-            currentRegPhotoDataUrl = await downscaleImageDataUrl(dataUrl, 320, 0.8);
-            document.getElementById('btnSaveStudent').disabled = false;
-            setRegFeedback('¡Rostro detectado y listo para guardar!', 'success');
+            const small = await downscaleImageDataUrl(dataUrl, 320, 0.8);
+            if (target === 'edit') {
+                editPhotoDescriptor = descriptor; editPhotoDataUrl = small;
+                document.getElementById('editCurrentPhoto').src = small;
+                setRegFeedback('¡Rostro detectado! Presiona "Guardar Cambios" para cambiar la foto.', 'success');
+            } else {
+                currentRegDescriptor = descriptor; currentRegPhotoDataUrl = small;
+                document.getElementById('btnSaveStudent').disabled = false;
+                setRegFeedback('¡Rostro detectado y listo para guardar!', 'success');
+            }
         }
 
         function setRegFeedback(msg, type) {
-            const el = document.getElementById('regFaceFeedback');
+            const el = photoEl('FaceFeedback');
             el.textContent = msg;
             el.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-red-50', 'text-crimson-600', 'bg-blue-50', 'text-blue-700');
             if (type === 'success') el.classList.add('bg-emerald-50', 'text-emerald-700');
@@ -9286,11 +9334,23 @@
             document.getElementById('editGuardian2Phone').value = s.guardian2Phone || '';
             document.getElementById('editHealthCondition').value = s.healthCondition || '';
             document.getElementById('editHealthMedication').value = s.healthMedication || '';
+            resetEditPhoto();
+            document.getElementById('editCurrentPhoto').src = s.photo || 'logoineb.png';
             document.getElementById('editStudentModal').classList.remove('hidden');
             lucide.createIcons();
         };
 
-        window.closeEditStudentModal = () => document.getElementById('editStudentModal').classList.add('hidden');
+        function resetEditPhoto() {
+            if (regPhotoTarget === 'edit') stopRegCamera();
+            editPhotoDescriptor = null; editPhotoDataUrl = null;
+            ['editMediaContainer', 'editVideo', 'editPreviewImg', 'editCameraControls', 'editFaceFeedback']
+                .forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        }
+
+        window.closeEditStudentModal = () => {
+            resetEditPhoto();
+            document.getElementById('editStudentModal').classList.add('hidden');
+        };
 
         window.saveEditedStudent = async (e) => {
             e.preventDefault();
@@ -9299,6 +9359,7 @@
                 showToast('Solo el maestro guía puede guardar cambios de alumnos.', 'error');
                 return;
             }
+            if (regPhotoAnalyzing) { showToast('Espera, se está analizando la foto.', 'info'); return; }
             const origId = document.getElementById('editStudentOriginalId').value;
             const newId = document.getElementById('editStudentId').value.trim();
             const studentCode = document.getElementById('editStudentCode').value.trim();
@@ -9325,6 +9386,13 @@
             s.guardian2Phone = guardian2Phone;
             s.healthCondition = healthCondition;
             s.healthMedication = healthMedication;
+            // Foto nueva: reemplaza la anterior y los datos del rostro para el reconocimiento
+            const photoChanged = Boolean(editPhotoDescriptor && editPhotoDataUrl);
+            if (photoChanged) {
+                s.photo = editPhotoDataUrl;
+                s.descriptor = new Float32Array(editPhotoDescriptor);
+                s._photoOmitted = false;
+            }
             if (newId !== origId) {
                 const classAttendance = getClassAttendance(cls.id);
                 Object.keys(classAttendance).forEach(date => {
@@ -9342,7 +9410,7 @@
             if (newId !== origId) {
                 await deleteSingleStudentFromCloud(cls.id, origId);
             }
-            if (await saveSingleStudentToCloud(cls, s, studentIdx >= 0 ? studentIdx : 0)) showToast('Datos del alumno actualizados.', 'success');
+            if (await saveSingleStudentToCloud(cls, s, studentIdx >= 0 ? studentIdx : 0)) showToast(photoChanged ? 'Datos y foto del alumno actualizados.' : 'Datos del alumno actualizados.', 'success');
         };
 
         window.toggleStudentActiveStatus = async (studentId) => {
