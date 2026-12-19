@@ -1171,7 +1171,7 @@
             </div>
             <div>
                 <label class="block text-xs font-bold text-navy-900 mb-1">Sección *</label>
-                <input type="text" id="newClassSection" required placeholder="Ej. Sección A" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <input type="text" id="newClassSection" required placeholder="Ej. A" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
             </div>
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeNewClassModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
@@ -1946,6 +1946,10 @@
             const m = g.match(/^\s*(\d)/);
             return m ? Number(m[1]) : null;
         }
+        // "Sección A", "A", "sec. a" y "\"A\"" son la misma sección
+        function ncSectionKey(section) {
+            return normalizeText(section || '').replace(/\bsecc?(ion)?\b\.?/g, ' ').replace(/[^a-z0-9]/g, '');
+        }
         function ncTargetYear() {
             const d = new Date();
             return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear();   // de octubre en adelante: el año que viene
@@ -2019,7 +2023,7 @@
                 sec.destError = '';
                 if (sec.grade === 3) { sec.dest = 'egresa'; return; }
                 if (sec.grade === 1 || sec.grade === 2) {
-                    const cands = sections.filter(o => o.grade === sec.grade + 1 && normalizeText(o.cls.section) === normalizeText(sec.cls.section));
+                    const cands = sections.filter(o => o.grade === sec.grade + 1 && ncSectionKey(o.cls.section) === ncSectionKey(sec.cls.section));
                     if (cands.length === 1) sec.dest = cands[0];
                     else sec.destError = cands.length === 0
                         ? `No existe la sección de ${sec.grade + 1}° con la sección "${sec.cls.section}". Créela antes de continuar.`
