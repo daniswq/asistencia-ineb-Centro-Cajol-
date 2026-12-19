@@ -94,6 +94,26 @@ service cloud.firestore {
         textoOk(d, 'grade', 60) && textoOk(d, 'section', 60);
     }
 
+    // Sello de la Comisión de Evaluación: una unidad sellada ya no la puede cambiar el maestro
+    function unidadIntacta(u) {
+      return !(u in resource.data.get('sellos', {})) ||
+        request.resource.data.get('units', {}).get(u, null) == resource.data.get('units', {}).get(u, null);
+    }
+
+    function selloIntacto() {
+      return request.resource.data.get('sellos', {}) == resource.data.get('sellos', {}) &&
+        request.resource.data.get('devoluciones', {}) == resource.data.get('devoluciones', {}) &&
+        unidadIntacta('Primera Unidad') && unidadIntacta('Segunda Unidad') &&
+        unidadIntacta('Tercera Unidad') && unidadIntacta('Cuarta Unidad');
+    }
+
+    function selloValido() {
+      let d = request.resource.data;
+      let unidades = ['Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad'];
+      return d.get('sellos', {}) is map && d.get('sellos', {}).keys().hasOnly(unidades) &&
+        d.get('devoluciones', {}) is map && d.get('devoluciones', {}).keys().hasOnly(unidades);
+    }
+
     match /docentes/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || esAdmin());
       // Una cuenta nueva se crea sin acceso, hasta que el administrador la apruebe
@@ -137,9 +157,11 @@ service cloud.firestore {
       allow create, update: if esEvaluacion() && recuperacionValida();
     }
     match /evaluacion_config/{cfgId} {
-      allow read: if esEvaluacion();
+      // La imagen del sello la ven todos los maestros aprobados (sale en los PDF del guía y del maestro)
+      allow read: if esEvaluacion() || (cfgId == 'sello' && aprobado());
       allow write: if esEvaluacion() &&
-        (!('cursos' in request.resource.data) || (request.resource.data.cursos is list && request.resource.data.cursos.size() <= 40));
+        (!('cursos' in request.resource.data) || (request.resource.data.cursos is list && request.resource.data.cursos.size() <= 40)) &&
+        (!('imagen' in request.resource.data) || (request.resource.data.imagen is string && request.resource.data.imagen.size() <= 700000));
     }
 
     match /aulas_catalogo/{classId} {
@@ -171,16 +193,24 @@ service cloud.firestore {
           resource.data.get('senderUid', '') == request.auth.uid
         ));
         allow create: if esAdmin() || (
-          aprobado() && payloadId.matches(request.auth.uid + '_.*') && cuadroValido()
+          aprobado() && payloadId.matches(request.auth.uid + '_.*') && cuadroValido() &&
+          !('sellos' in request.resource.data) && !('devoluciones' in request.resource.data)
         );
+        // El maestro reenvía su cuadro sin tocar los sellos ni las unidades ya selladas;
+        // la Comisión de Evaluación solo puede poner o quitar sellos y devoluciones.
         allow update: if esAdmin() || (
           aprobado() && payloadId.matches(request.auth.uid + '_.*') &&
           resource.data.get('senderUid', request.auth.uid) == request.auth.uid &&
-          cuadroValido()
+          cuadroValido() && selloIntacto()
+        ) || (
+          esEvaluacion() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sellos', 'devoluciones']) &&
+          selloValido()
         );
+        // Un cuadro con alguna unidad sellada solo lo borra el administrador
         allow delete: if esAdmin() || (aprobado() && (
           esGuiaDe(classId) || resource.data.get('senderUid', '') == request.auth.uid
-        ));
+        ) && resource.data.get('sellos', {}).size() == 0);
       }
     }
   }
