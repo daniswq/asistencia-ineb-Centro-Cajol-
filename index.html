@@ -8393,7 +8393,16 @@
                 }, { merge: true });
                 showToast('¡Cuenta creada!', 'success');
             } catch (error) {
-                showToast('Error al registrar: ' + error.message, 'error');
+                const code = (error && error.code) || '';
+                const msg = {
+                    'auth/email-already-in-use': 'Ese correo ya tiene una cuenta. Ingrese con él, o use "¿Olvidaste tu contraseña?" si no la recuerda.',
+                    'auth/invalid-email': 'El correo no es válido. Revíselo (ejemplo: nombre@gmail.com).',
+                    'auth/weak-password': 'La contraseña es muy débil: use al menos 8 caracteres.',
+                    'auth/missing-password': 'Escriba una contraseña de al menos 8 caracteres.',
+                    'auth/network-request-failed': 'Sin conexión a internet. Revise su red e intente de nuevo.',
+                    'auth/too-many-requests': 'Demasiados intentos. Espere unos minutos e intente de nuevo.'
+                }[code];
+                showToast(msg || ('No se pudo crear la cuenta: ' + (code || error.message)), 'error');
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Crear Cuenta';
