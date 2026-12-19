@@ -1354,6 +1354,24 @@
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
         import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
+        // Nombres de archivo descargados sin tildes ni ñ: algunos navegadores cambian un nombre con
+        // tildes ("Sección", "BÁSICO") por "download", sin extensión. Aplica a TODAS las descargas
+        // (Excel, PDF y respaldos), también a las de jsPDF, porque se corrige al asignar a.download.
+        (() => {
+            const desc = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'download');
+            if (!desc || !desc.set || !desc.get) return;
+            const asciiName = (v) => String(v == null ? '' : v)
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^A-Za-z0-9._()\- ]+/g, '_')
+                .replace(/_{2,}/g, '_');
+            Object.defineProperty(HTMLAnchorElement.prototype, 'download', {
+                configurable: true,
+                enumerable: desc.enumerable,
+                get() { return desc.get.call(this); },
+                set(v) { desc.set.call(this, asciiName(v)); }
+            });
+        })();
+
         const firebaseConfig = {
             apiKey: "AIzaSyArBHe7SW2j45TOF2D1716Nw1FW-PaX20g",
             authDomain: "ineb-cajola-asistencia.firebaseapp.com",
