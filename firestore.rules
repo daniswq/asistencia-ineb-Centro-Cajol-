@@ -164,6 +164,17 @@ service cloud.firestore {
         (!('imagen' in request.resource.data) || (request.resource.data.imagen is string && request.resource.data.imagen.size() <= 700000));
     }
 
+    // Firma de cada maestro (la dibuja con el dedo una vez). Sale en los PDF junto al sello de la comisión,
+    // por eso la ven los maestros aprobados; solo el dueño la crea, cambia o borra.
+    match /firmas/{uid} {
+      allow read: if aprobado();
+      allow create, update: if aprobado() && request.auth.uid == uid &&
+        request.resource.data.get('imagen', '') is string &&
+        request.resource.data.get('imagen', '').size() <= 300000 &&
+        textoOk(request.resource.data, 'nombre', 150);
+      allow delete: if esAdmin() || (request.auth != null && request.auth.uid == uid);
+    }
+
     match /aulas_catalogo/{classId} {
       // Todos los maestros aprobados ven las secciones (para pasar asistencia y notas)
       allow read: if aprobado();

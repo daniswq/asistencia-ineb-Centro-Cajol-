@@ -860,6 +860,26 @@
         </div>
     </div>
 
+    <!-- Firma del maestro: se dibuja con el dedo una vez y se guarda -->
+    <div id="signatureModal" onclick="if(event.target === this) closeSignatureModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="font-bold text-navy-900 text-sm flex items-center gap-2"><i data-lucide="pen-line" class="w-5 h-5"></i> Mi firma</h3>
+                <button type="button" onclick="closeSignatureModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <p id="signatureHint" class="text-slate-600 mb-2">Firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en los cuadros y consolidados que usted selle.</p>
+            <div class="relative rounded-xl border-2 border-dashed border-slate-300 bg-white" style="touch-action: none;">
+                <canvas id="signatureCanvas" class="block w-full rounded-xl" style="height: 200px; touch-action: none; cursor: crosshair;"></canvas>
+                <div class="pointer-events-none absolute left-6 right-6 border-b border-slate-300" style="bottom: 44px;"></div>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-3">
+                <button type="button" onclick="clearSignaturePad()" class="px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center gap-1.5"><i data-lucide="eraser" class="w-4 h-4"></i> Borrar</button>
+                <span class="flex-1"></span>
+                <button type="button" id="signatureSaveButton" onclick="saveSignaturePad()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Guardar firma</button>
+            </div>
+        </div>
+    </div>
+
     <div id="restoreByTeacherModal" onclick="if(event.target === this) closeRestoreByTeacherModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -4126,6 +4146,34 @@
             return defaultSealDataUrl;
         }
 
+        // Firmas (colección firmas/{uid}): se leen una vez por sesión.
+        const signatureCache = {};
+        const signatureValues = {};
+        function loadSignature(uid, force = false) {
+            if (!uid) return Promise.resolve(null);
+            if (!signatureCache[uid] || force) {
+                signatureCache[uid] = getDoc(doc(db, "firmas", uid))
+                    .then((snap) => {
+                        const img = snap.exists() ? snap.data().imagen : null;
+                        signatureValues[uid] = (typeof img === 'string' && img.startsWith('data:image/')) ? img : null;
+                        return signatureValues[uid];
+                    })
+                    .catch(() => { delete signatureCache[uid]; return null; });
+            }
+            return signatureCache[uid];
+        }
+        // Dibuja una firma ajustada a un recuadro (ancho y alto máximos), centrada en cx y apoyada en bottomY.
+        function drawSignatureOnPdf(pdf, img, cx, bottomY, maxW, maxH) {
+            if (!img) return;
+            try {
+                const props = pdf.getImageProperties(img);
+                const ratio = props.width / Math.max(1, props.height);
+                let w = maxW, h = maxW / ratio;
+                if (h > maxH) { h = maxH; w = maxH * ratio; }
+                pdf.addImage(img, 'PNG', cx - w / 2, bottomY - h, w, h, undefined, 'FAST');
+            } catch (_) {}
+        }
+
         // Dibuja el sello en un PDF: imagen del sello (o un sello de texto si no se ha subido) centrada en (cx, bottomY).
         function drawSealOnPdf(pdf, img, cx, bottomY, h) {
             if (img) {
@@ -4957,6 +5005,7 @@
             const xEnd = M + W;
             const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_SIG = seal ? 84 : 44;
             const sealImg = seal ? await sealImageDataUrl() : null;
+            const sigImg = seal ? await loadSignature(seal.porUid) : null;
             const LIGHT = [226, 232, 240], ROTFILL = [203, 213, 225], NAVY = [11, 31, 63], NAVY2 = [20, 40, 79], MAROON = [140, 29, 47];
             const DARK = [15, 23, 42], WHITE = [255, 255, 255];
             const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 0, 0];
@@ -5056,7 +5105,11 @@
             pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
             const leftX1 = colX[1], leftX2 = colX[6];
-            if (seal) drawSealOnPdf(pdf, sealImg, (leftX1 + leftX2) / 2, sigY + 8, 64);
+            if (seal) {
+                const wLine = leftX2 - leftX1;
+                drawSealOnPdf(pdf, sealImg, leftX1 + wLine * 0.3, sigY + 8, 64);
+                drawSignatureOnPdf(pdf, sigImg, leftX1 + wLine * 0.68, sigY + 6, wLine * 0.55, 42);
+            }
             pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
             pdf.line(leftX1, sigY, leftX2, sigY);
@@ -5483,7 +5536,7 @@
         };
 
         // PDF del consolidado: hoja carta (8.5 x 11), márgenes mínimos, centrado; sale igual en cualquier impresora.
-        function drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg = null) {
+        function drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg = null, signatures = []) {
             const sealed = Array.isArray(data.seals) && data.seals.length > 0;
             const { roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
             const PAGE_H = 792;
@@ -5593,7 +5646,12 @@
             txt('Docente', colX[1], sigY + 2, colW[1], 12, { size: 9 });
             const xJ = colX[8], xM = colX[13];
             if (sealed) {
-                drawSealOnPdf(pdf, sealImg, (xJ + xM) / 2, sigY + 8, 64);
+                // Sello a la izquierda de la línea y, sobre la línea, la firma de cada miembro que selló.
+                drawSealOnPdf(pdf, sealImg, xJ - 10, sigY + 8, 64);
+                const sigs = (signatures || []).slice(0, 4);
+                const areaX = xJ + 26, areaW = Math.min(xM - xJ, xEnd - 4 - areaX);
+                const slotW = areaW / Math.max(1, sigs.length);
+                sigs.forEach((img, i) => drawSignatureOnPdf(pdf, img, areaX + slotW * (i + 0.5), sigY + 6, slotW - 6, sigs.length > 2 ? 30 : 40));
                 pdf.setDrawColor(0, 0, 0);
                 pdf.setLineWidth(0.8);
             }
@@ -5618,7 +5676,9 @@
             if (!data) return;
             const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
             const sealImg = (data.seals && data.seals.length) ? await sealImageDataUrl() : null;
-            const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg);
+            const sealerUids = [...new Set((data.seals || []).map(x => x.porUid).filter(Boolean))];
+            const signatures = (await Promise.all(sealerUids.map(u => loadSignature(u)))).filter(Boolean);
+            const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg, signatures);
             pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad.pdf`.replace(/\s+/g, '_'));
             showToast('Consolidado en PDF generado. Imprímelo en hoja carta a tamaño real (100 %).', 'success');
         };
@@ -7172,6 +7232,7 @@
                     sections.sort((a, b) => evSectionLabel(a.cls).localeCompare(evSectionLabel(b.cls), 'es', { numeric: true }));
                     const cfgSnap = await getDoc(doc(db, "evaluacion_config", "general")).catch(() => null);
                     await loadSealConfig(true);
+                    await loadSignature(currentUser.uid, true);
                     evConfigCursos = (cfgSnap && cfgSnap.exists() && Array.isArray(cfgSnap.data().cursos))
                         ? cfgSnap.data().cursos.filter(x => typeof x === 'string' && x.trim()) : [];
                     evData = { sections, loadedAt: new Date(), stale: false };
@@ -7298,6 +7359,7 @@
                     </table>
                 </div>
                 <p class="text-[10px] text-slate-500 mt-1"><b class="text-emerald-700">Sellado</b> = revisado y sellado por la comisión • <b class="text-amber-700">Sellar</b> = enviado con ${escapeAttr(evUnit)}, falta revisarlo y sellarlo (tócalo para abrirlo) • <b class="text-orange-600">Devuelto</b> = devuelto al maestro para corregir • "Sin" = envió el cuadro pero todavía sin esta unidad • ✗ no ha enviado el cuadro. El guía no puede generar el consolidado ni las tarjetas hasta que todos sus cuadros estén sellados.</p>`}
+                ${evMySignatureSectionHtml()}
                 ${evSealImageSectionHtml()}
                 <details class="mt-3 border border-slate-200 rounded-xl p-2.5" ${courses.length === 0 ? 'open' : ''}>
                     <summary class="font-bold text-navy-900 cursor-pointer">Lista de cursos que debe tener cada sección</summary>
@@ -7343,6 +7405,118 @@
                     </div>
                 </details>`;
         }
+
+        function evMySignatureSectionHtml() {
+            const mine = currentUser ? signatureValues[currentUser.uid] : null;
+            return `
+                <div class="mt-3 border ${mine ? 'border-slate-200' : 'border-amber-400 bg-amber-50'} rounded-xl p-2.5 flex flex-wrap items-center gap-3">
+                    <div class="w-40 h-16 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden">
+                        ${mine ? `<img src="${escapeAttr(mine)}" alt="Mi firma" class="max-w-full max-h-full">` : '<span class="text-[10px] text-slate-400">Sin firma</span>'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-navy-900">Mi firma</div>
+                        <div class="text-[11px] text-slate-600">${mine ? 'Sale junto al sello en los cuadros y consolidados que usted selle.' : 'Registre su firma antes de sellar: sale junto al sello en los PDF.'}</div>
+                    </div>
+                    <button type="button" onclick="openSignatureModal()" class="px-3 py-1.5 rounded-lg ${mine ? 'border border-slate-300 text-navy-900' : 'bg-navy-900 text-white'} font-bold inline-flex items-center gap-1.5"><i data-lucide="pen-line" class="w-3.5 h-3.5"></i> ${mine ? 'Cambiar mi firma' : 'Registrar mi firma'}</button>
+                </div>`;
+        }
+
+        // ---------- Firma con el dedo ----------
+        let sigPad = null;
+        let sigAfterSave = null;
+        function setupSignaturePad() {
+            const canvas = document.getElementById('signatureCanvas');
+            const rect = canvas.getBoundingClientRect();
+            const dpr = Math.min(3, window.devicePixelRatio || 1);
+            canvas.width = Math.max(1, Math.round(rect.width * dpr));
+            canvas.height = Math.max(1, Math.round(rect.height * dpr));
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#1E3A8A';
+            ctx.lineWidth = 2.6;
+            const pad = { canvas, ctx, dpr, drawing: false, last: null, ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+            const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+            const mark = (pt) => { pad.minX = Math.min(pad.minX, pt.x); pad.minY = Math.min(pad.minY, pt.y); pad.maxX = Math.max(pad.maxX, pt.x); pad.maxY = Math.max(pad.maxY, pt.y); };
+            canvas.onpointerdown = (e) => {
+                e.preventDefault();
+                try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+                pad.drawing = true;
+                pad.last = pos(e);
+                mark(pad.last);
+                ctx.beginPath();
+                ctx.arc(pad.last.x, pad.last.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fill();
+                pad.ink = true;
+            };
+            canvas.onpointermove = (e) => {
+                if (!pad.drawing) return;
+                e.preventDefault();
+                const pts = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+                pts.forEach((ev) => {
+                    const pt = pos(ev);
+                    ctx.beginPath();
+                    ctx.moveTo(pad.last.x, pad.last.y);
+                    ctx.lineTo(pt.x, pt.y);
+                    ctx.stroke();
+                    pad.last = pt;
+                    mark(pt);
+                });
+            };
+            canvas.onpointerup = canvas.onpointercancel = () => { pad.drawing = false; };
+            sigPad = pad;
+        }
+        window.clearSignaturePad = () => {
+            if (!sigPad) return;
+            sigPad.ctx.clearRect(0, 0, sigPad.canvas.width, sigPad.canvas.height);
+            Object.assign(sigPad, { ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+        };
+        window.openSignatureModal = (afterSave = null) => {
+            sigAfterSave = typeof afterSave === 'function' ? afterSave : null;
+            document.getElementById('signatureHint').textContent = sigAfterSave
+                ? 'Antes de sellar, registre su firma: firme con el dedo dentro del recuadro. Se guarda una sola vez y sale junto al sello.'
+                : 'Firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en los cuadros y consolidados que usted selle.';
+            document.getElementById('signatureModal').classList.remove('hidden');
+            requestAnimationFrame(setupSignaturePad);
+            lucide.createIcons();
+        };
+        window.closeSignatureModal = () => {
+            document.getElementById('signatureModal').classList.add('hidden');
+            sigAfterSave = null;
+        };
+        window.saveSignaturePad = async () => {
+            if (!sigPad || !sigPad.ink || !currentUser) { showToast('Firme dentro del recuadro antes de guardar.', 'error'); return; }
+            if (sigPad.maxX - sigPad.minX < 25 && sigPad.maxY - sigPad.minY < 25) { showToast('La firma es muy pequeña. Firme más grande.', 'error'); return; }
+            const btn = document.getElementById('signatureSaveButton');
+            btn.disabled = true;
+            try {
+                // Se recorta al tamaño de la firma (fondo transparente) y se reduce a máximo 600 px de ancho.
+                const m = 6, d = sigPad.dpr;
+                const sx = Math.max(0, (sigPad.minX - m) * d), sy = Math.max(0, (sigPad.minY - m) * d);
+                const sw = Math.min(sigPad.canvas.width - sx, (sigPad.maxX - sigPad.minX + m * 2) * d);
+                const sh = Math.min(sigPad.canvas.height - sy, (sigPad.maxY - sigPad.minY + m * 2) * d);
+                const scale = Math.min(1, 600 / sw);
+                const out = document.createElement('canvas');
+                out.width = Math.max(1, Math.round(sw * scale));
+                out.height = Math.max(1, Math.round(sh * scale));
+                out.getContext('2d').drawImage(sigPad.canvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+                const img = out.toDataURL('image/png');
+                await setDoc(doc(db, "firmas", currentUser.uid), { imagen: img, nombre: commissionMemberName(), updatedAt: new Date().toISOString() });
+                signatureValues[currentUser.uid] = img;
+                signatureCache[currentUser.uid] = Promise.resolve(img);
+                const next = sigAfterSave;
+                window.closeSignatureModal();
+                showToast('Firma guardada.', 'success');
+                renderEvaluationBody();
+                if (next) next();
+            } catch (err) {
+                showToast('No se pudo guardar la firma: ' + (err.code || err.message) + '. Si dice permission-denied, el administrador debe publicar las reglas nuevas.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
 
         let sealCtx = null;
         function evFindSealTarget() {
@@ -7452,6 +7626,10 @@
             const { sec, item } = evFindSealTarget();
             if (!sec || !item || !currentUser) return;
             const unit = sealCtx.unit;
+            if (!(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.evSealDo());
+                return;
+            }
             const btn = document.getElementById('sealDoButton');
             if (btn) btn.disabled = true;
             try {
@@ -11297,7 +11475,8 @@
             ['registerStudentModal', 'closeRegisterStudentModal'], ['guardianInfoModal', 'closeGuardianInfoModal'],
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
-            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal']
+            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'],
+            ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
         function currentMainTab() {
