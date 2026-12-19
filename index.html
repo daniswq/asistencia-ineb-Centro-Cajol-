@@ -679,6 +679,10 @@
                             <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); openRestoreByTeacherModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
                                 <i data-lucide="user-cog" class="w-3.5 h-3.5 text-crimson-600"></i> Restaurar por Maestro o Sección
                             </button>
+                            <div class="border-t border-slate-200 my-1"></div>
+                            <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden')); openNewCycleModal()" class="w-full px-3 py-2 text-left hover:bg-red-50 text-crimson-700 flex items-center gap-2 font-bold">
+                                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Nuevo ciclo escolar
+                            </button>
                         </div>
                     </div>
                     <input type="file" id="restoreBackupFileInput" accept="application/json,.json" onchange="restoreFullBackupJson(event)" class="hidden">
@@ -1318,6 +1322,32 @@
             </div>
         </form>
     </div>
+    <div id="newCycleModal" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border-t-4 border-crimson-600 my-auto flex flex-col" style="max-height: 92vh; max-height: 92dvh;">
+            <div class="px-4 pt-3 pb-2 flex items-start justify-between gap-2 border-b border-slate-200">
+                <div>
+                    <h3 class="font-bold text-navy-900 text-base">Nuevo ciclo escolar</h3>
+                    <p class="text-[11px] text-slate-600">Pasa a los alumnos de grado (1ro → 2do → 3ro, misma sección; 3ro egresa) y deja la app limpia para el año nuevo. Maestros, secciones, guías, cursos creados y actividades <b>se conservan</b>.</p>
+                </div>
+                <button type="button" onclick="closeNewCycleModal()" class="w-8 h-8 shrink-0 rounded-full hover:bg-slate-100 text-navy-900 inline-flex items-center justify-center" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="ncBody" class="px-4 py-3 overflow-y-auto flex-1" style="min-height: 0;"></div>
+            <div class="px-4 py-3 border-t border-slate-200 space-y-2">
+                <ul class="text-[11px] text-slate-700 list-disc pl-4 space-y-0.5">
+                    <li>Primero se descargan el <b>respaldo completo</b> y un <b>Excel</b> con alumnos, notas, promedios y asistencia del año.</li>
+                    <li>Se <b>borran</b>: cuadros enviados, punteos, asistencia, carpetas de unidad y recuperaciones del año anterior.</li>
+                    <li>Hágalo cuando <b>nadie esté usando la app</b> (en vacaciones).</li>
+                </ul>
+                <label class="block text-[11px] font-bold text-navy-900">Para confirmar escriba: <span id="ncConfirmHint" class="text-crimson-700">NUEVO CICLO</span></label>
+                <input id="ncConfirmInput" type="text" autocomplete="off" oninput="ncUpdateRunButton()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase">
+                <p id="ncStatus" class="hidden text-[11px] font-bold text-navy-900 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"></p>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeNewCycleModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
+                    <button type="button" id="ncRunButton" onclick="runNewCycle()" disabled class="flex-1 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white text-xs font-bold">Descargar respaldo e iniciar el ciclo</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
@@ -1775,16 +1805,16 @@
         window.exportFullBackupJson = async (includePhotos = true) => {
             if (!isAdminUser()) {
                 showToast('Solo el administrador puede descargar respaldos.', 'error');
-                return;
+                return false;
             }
             if (!currentUser || !cloudDataLoaded) {
                 showToast('Espera a que carguen tus datos antes de respaldar.', 'error');
-                return;
+                return false;
             }
             try {
                 if (!(await ensureAllClassesLoaded())) {
                     showToast('No se pudieron descargar todas las secciones. Revisa tu conexión e intenta de nuevo.', 'error');
-                    return;
+                    return false;
                 }
                 const catalogBackup = [];
                 for (const cls of catalogClasses) {
@@ -1854,8 +1884,10 @@
                 URL.revokeObjectURL(url);
                 const mb = (blob.size / (1024 * 1024)).toFixed(1);
                 showToast(`Respaldo ${includePhotos ? 'completo' : 'sin fotos'} descargado (${mb} MB, ${catalogBackup.length} sección(es), ${docentesBackup.length} maestro(s)).`, 'success');
+                return true;
             } catch (err) {
                 showToast('Error al generar respaldo general: ' + (err.code || err.message), 'error');
+                return false;
             }
         };
 
@@ -1878,6 +1910,427 @@
             }
             if (count > 0) await batch.commit();
         }
+
+        // ===================== NUEVO CICLO ESCOLAR (solo administrador) =====================
+        // Pasa a los alumnos de grado (1ro → 2do → 3ro, misma sección; 3ro egresa), deja a los repitentes
+        // donde están y limpia lo del año anterior: cuadros enviados, recuperaciones, punteos, asistencia y
+        // carpetas de unidad. Maestros, secciones, guías, cursos creados y actividades se conservan.
+        // Antes de cambiar nada descarga el respaldo completo (JSON) y un Excel con todo el año.
+        let ncData = null;            // { sections: [...], targetYear, prevYear }
+        const ncRepeat = new Set();   // `${docId}|${alumnoDocId}` de los que repiten
+        let ncRunning = false;
+
+        function ncGradeNumber(grade) {
+            const g = normalizeText(grade || '').replace(/[°º.]/g, ' ');
+            if (/^\s*(1|1ro|1er|1o|primero|primer)\b/.test(g) || /\bprimer(o)?\b/.test(g)) return 1;
+            if (/^\s*(2|2do|2o|segundo)\b/.test(g) || /\bsegundo\b/.test(g)) return 2;
+            if (/^\s*(3|3ro|3er|3o|tercero|tercer)\b/.test(g) || /\btercer(o)?\b/.test(g)) return 3;
+            const m = g.match(/^\s*(\d)/);
+            return m ? Number(m[1]) : null;
+        }
+        function ncTargetYear() {
+            const d = new Date();
+            return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear();   // de octubre en adelante: el año que viene
+        }
+        function ncStudentName(sec, st) { return (st.data && st.data.name) || st.docId; }
+
+        window.openNewCycleModal = async () => {
+            if (!isAdminUser()) { showToast('Solo el administrador puede iniciar un nuevo ciclo escolar.', 'error'); return; }
+            if (!cloudDataLoaded) { showToast('Espera a que carguen los datos.', 'error'); return; }
+            document.getElementById('newCycleModal').classList.remove('hidden');
+            document.getElementById('ncBody').innerHTML = '<p class="text-slate-500 py-6 text-center text-xs">Cargando secciones, alumnos y cuadros de todo el instituto...</p>';
+            document.getElementById('ncConfirmInput').value = '';
+            ncRepeat.clear();
+            try {
+                await ncLoadData();
+                ncRender();
+            } catch (err) {
+                document.getElementById('ncBody').innerHTML = `<p class="text-crimson-700 py-6 text-center text-xs">No se pudieron cargar los datos (${escapeAttr(err.code || err.message)}). Revisa la conexión e intenta de nuevo.</p>`;
+            }
+        };
+        window.closeNewCycleModal = () => {
+            if (ncRunning) { showToast('Espera a que termine el cambio de ciclo.', 'info'); return; }
+            document.getElementById('newCycleModal').classList.add('hidden');
+        };
+
+        async function ncLoadData() {
+            if (!(await ensureAllClassesLoaded())) throw new Error('no se pudieron descargar todas las secciones');
+            const sections = await Promise.all(catalogClasses.map(async (cls) => {
+                const docId = cls._docId || cls.id;
+                const [alSnap, cuSnap] = await Promise.all([
+                    getDocsFromServer(collection(db, "aulas_catalogo", docId, "alumnos")),
+                    getDocsFromServer(collection(db, "aulas_catalogo", docId, "cuadros_enviados"))
+                ]);
+                const students = [];
+                alSnap.forEach(d => students.push({ docId: d.id, data: d.data() || {} }));
+                students.sort((a, b) => String(a.data.id || a.docId).localeCompare(String(b.data.id || b.docId), 'es', { numeric: true }));
+                const items = [];
+                const cuadroIds = [];
+                cuSnap.forEach(d => {
+                    cuadroIds.push(d.id);
+                    const raw = d.data();
+                    if (raw && (raw.courseName || '').trim()) items.push({ ...raw, id: raw.id || d.id });
+                });
+                // Cursos perdidos en el año (promedio final < 60), solo como ayuda para marcar repitentes
+                students.forEach(st => {
+                    const appSt = (cls.students || []).find(x => x.id === (st.data.id || st.docId)) || { id: st.data.id || st.docId, name: st.data.name || '' };
+                    st.appStudent = appSt;
+                    try {
+                        const card = buildReportCardData(items, appSt);
+                        st.card = card;
+                        st.lost = card.rows.filter(r => r.final !== null && r.final < 60).length;
+                    } catch (_) { st.lost = 0; }
+                });
+                return { cls, docId, label: `${cls.grade} - ${cls.section}`, grade: ncGradeNumber(cls.grade), students, items, cuadroIds };
+            }));
+            sections.sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true }));
+            // Destino: mismo nombre de sección, un grado más
+            sections.forEach(sec => {
+                sec.dest = null;
+                sec.destError = '';
+                if (sec.grade === 3) { sec.dest = 'egresa'; return; }
+                if (sec.grade === 1 || sec.grade === 2) {
+                    const cands = sections.filter(o => o.grade === sec.grade + 1 && normalizeText(o.cls.section) === normalizeText(sec.cls.section));
+                    if (cands.length === 1) sec.dest = cands[0];
+                    else sec.destError = cands.length === 0
+                        ? `No existe la sección de ${sec.grade + 1}° con la sección "${sec.cls.section}". Créela antes de continuar.`
+                        : `Hay varias secciones de ${sec.grade + 1}° "${sec.cls.section}"; deje solo una.`;
+                }
+            });
+            const targetYear = ncTargetYear();
+            ncData = { sections, targetYear, prevYear: targetYear - 1 };
+        }
+
+        // Qué pasa con cada alumno: 'pasa' | 'repite' | 'egresa' | 'retirado' | 'queda'
+        function ncFate(sec, st) {
+            if (st.data.active === false) return 'retirado';
+            if (ncRepeat.has(`${sec.docId}|${st.docId}`)) return 'repite';
+            if (sec.dest === 'egresa') return 'egresa';
+            if (sec.dest && typeof sec.dest === 'object') return 'pasa';
+            return 'queda';
+        }
+
+        function ncProblems() {
+            const errs = [];
+            if (!ncData) return ['Sin datos'];
+            ncData.sections.forEach(sec => {
+                const moving = sec.students.filter(st => ncFate(sec, st) === 'pasa').length;
+                if (sec.destError && sec.students.some(st => st.data.active !== false)) errs.push(`${sec.label}: ${sec.destError}`);
+                if (sec.grade === null && sec.students.length) errs.push(`${sec.label}: no se reconoce el grado (use "1ro", "2do" o "3ro" en el nombre del grado).`);
+                void moving;
+            });
+            // Dos secciones que llegan a la misma
+            const byDest = new Map();
+            ncData.sections.forEach(sec => {
+                if (sec.dest && typeof sec.dest === 'object') {
+                    const k = sec.dest.docId;
+                    byDest.set(k, [...(byDest.get(k) || []), sec.label]);
+                }
+            });
+            byDest.forEach((labels, k) => { if (labels.length > 1) errs.push(`${labels.join(' y ')} pasarían a la misma sección; revise los nombres de sección.`); });
+            return errs;
+        }
+
+        function ncRender() {
+            const body = document.getElementById('ncBody');
+            if (!ncData) return;
+            const fateBadge = { pasa: ['Pasa', 'bg-emerald-100 text-emerald-800'], repite: ['Repite', 'bg-amber-100 text-amber-900'], egresa: ['Egresa', 'bg-sky-100 text-sky-800'], retirado: ['Retirado: se quita', 'bg-red-100 text-red-700'], queda: ['Se queda', 'bg-slate-100 text-slate-700'] };
+            const problems = ncProblems();
+            const totals = { pasa: 0, repite: 0, egresa: 0, retirado: 0, queda: 0 };
+            const cards = ncData.sections.map(sec => {
+                const destText = sec.dest === 'egresa' ? 'Egresan (terminan el ciclo básico)'
+                    : (sec.dest ? `Pasan a <b>${escapeAttr(sec.dest.label)}</b>` : `<span class="text-crimson-700 font-bold">${escapeAttr(sec.destError || 'Se quedan en la misma sección')}</span>`);
+                const rows = sec.students.map(st => {
+                    const fate = ncFate(sec, st);
+                    totals[fate]++;
+                    const [txt, cls] = fateBadge[fate];
+                    const canRepeat = st.data.active !== false && (sec.dest === 'egresa' || (sec.dest && typeof sec.dest === 'object'));
+                    const key = `${sec.docId}|${st.docId}`;
+                    return `<label class="flex items-center gap-2 px-2 py-1.5 border-b border-slate-100 text-[11px] ${canRepeat ? 'cursor-pointer' : ''}">
+                        ${canRepeat ? `<input type="checkbox" ${ncRepeat.has(key) ? 'checked' : ''} onchange="ncToggleRepeat('${escapeJsSingle(key)}', this.checked)" class="w-4 h-4 accent-amber-600" title="Marcar si repite el grado">` : '<span class="w-4"></span>'}
+                        <span class="font-bold text-navy-900 w-8 shrink-0">${escapeAttr(st.data.id || st.docId)}</span>
+                        <span class="flex-1 min-w-0 truncate">${escapeAttr(ncStudentName(sec, st))}</span>
+                        ${st.lost > 0 ? `<span class="text-[10px] font-bold text-crimson-700 shrink-0">perdió ${st.lost}</span>` : ''}
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${cls}">${txt}</span>
+                    </label>`;
+                }).join('');
+                const lostCount = sec.students.filter(st => st.lost > 0 && st.data.active !== false).length;
+                return `<details class="border border-slate-200 rounded-xl bg-white">
+                    <summary class="cursor-pointer px-3 py-2 text-xs flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span class="font-extrabold text-navy-900">${escapeAttr(sec.label)}</span>
+                        <span class="text-slate-500">• ${sec.students.length} alumnos</span>
+                        <span class="w-full text-[11px] text-slate-700">${destText}${lostCount ? ` • <span class="text-crimson-700 font-bold">${lostCount} con cursos perdidos</span>` : ''}</span>
+                    </summary>
+                    <div class="max-h-64 overflow-y-auto border-t border-slate-100">${rows || '<p class="text-[11px] text-slate-400 px-3 py-2">Sin alumnos.</p>'}</div>
+                </details>`;
+            }).join('');
+            body.innerHTML = `
+                <div class="text-[11px] text-slate-700 space-y-1 mb-2">
+                    <p>Ciclo <b>${ncData.prevYear}</b> → <b>${ncData.targetYear}</b>. Toque cada sección para ver sus alumnos. <b>Marque la casilla</b> de los que <b>repiten</b> el grado (se quedan en su sección).</p>
+                    <p class="font-semibold">Total: ${totals.pasa} pasan • ${totals.repite} repiten • ${totals.egresa} egresan • ${totals.retirado} retirados se quitan${totals.queda ? ` • ${totals.queda} se quedan` : ''}</p>
+                </div>
+                ${problems.length ? `<div class="bg-red-50 border border-red-200 text-crimson-700 rounded-xl px-3 py-2 text-[11px] font-semibold mb-2 space-y-0.5">${problems.map(p => `<p>⚠ ${escapeAttr(p)}</p>`).join('')}<p class="text-slate-600 font-normal">Corrija esto antes de continuar.</p></div>` : ''}
+                <div class="space-y-2">${cards}</div>`;
+            ncUpdateRunButton();
+        }
+        window.ncToggleRepeat = (key, on) => {
+            if (on) ncRepeat.add(key); else ncRepeat.delete(key);
+            const openIdx = [...document.querySelectorAll('#ncBody details')].map((d, i) => d.open ? i : -1).filter(i => i >= 0);
+            const scrolls = [...document.querySelectorAll('#ncBody details > div')].map(d => d.scrollTop);
+            ncRender();
+            const ds = document.querySelectorAll('#ncBody details');
+            openIdx.forEach(i => { if (ds[i]) ds[i].open = true; });
+            document.querySelectorAll('#ncBody details > div').forEach((d, i) => { d.scrollTop = scrolls[i] || 0; });
+        };
+        window.ncUpdateRunButton = () => {
+            const btn = document.getElementById('ncRunButton');
+            if (!btn) return;
+            const ok = Boolean(ncData) && ncProblems().length === 0 &&
+                document.getElementById('ncConfirmInput').value.trim().toUpperCase() === `NUEVO CICLO ${ncData.targetYear}`;
+            btn.disabled = !ok || ncRunning;
+            const hint = document.getElementById('ncConfirmHint');
+            if (hint && ncData) hint.textContent = `NUEVO CICLO ${ncData.targetYear}`;
+        };
+
+        // Punteos fuera; se conservan cursos creados y actividades (nombre y punteo máximo)
+        function ncCleanGradebookContainer(data) {
+            const out = JSON.parse(JSON.stringify(data || {}));
+            if (out.sheets && typeof out.sheets === 'object') {
+                Object.values(out.sheets).forEach(sh => {
+                    if (!sh || typeof sh !== 'object') return;
+                    delete sh.sentFingerprints;
+                    delete sh.lastUnit;
+                    const units = sh.units && typeof sh.units === 'object' ? sh.units : {};
+                    Object.keys(units).forEach(u => {
+                        const uo = units[u] || {};
+                        units[u] = {
+                            ...(Array.isArray(uo.activities) ? { activities: uo.activities } : {}),
+                            ...(typeof uo.examMax === 'number' ? { examMax: uo.examMax } : {}),
+                            scores: {}
+                        };
+                    });
+                    sh.units = units;
+                });
+            }
+            if (out.units && typeof out.units === 'object') out.units = {};
+            return out;
+        }
+
+        // Escribe en lotes (set / update / delete), en el orden dado
+        async function ncCommit(ops, onProgress) {
+            let batch = writeBatch(db);
+            let count = 0, bytes = 0, done = 0;
+            for (const op of ops) {
+                const size = op.data ? JSON.stringify(op.data).length : 200;
+                if (count > 0 && (count >= 400 || bytes + size > 4000000)) {
+                    await batch.commit();
+                    done += count;
+                    if (onProgress) onProgress(done);
+                    batch = writeBatch(db); count = 0; bytes = 0;
+                }
+                if (op.type === 'delete') batch.delete(op.ref);
+                else if (op.type === 'update') batch.update(op.ref, op.data);
+                else batch.set(op.ref, op.data, op.options || {});
+                count++; bytes += size;
+            }
+            if (count > 0) { await batch.commit(); done += count; if (onProgress) onProgress(done); }
+        }
+
+        // Excel con todo el año: alumnos (y su destino), notas por curso, promedios, asistencia, cuadros y recuperaciones
+        async function ncExportExcel(teachers, recups) {
+            await ensureExcelJs();
+            const wb = new ExcelJS.Workbook();
+            const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3F' } };
+            const addSheet = (name, headers, widths, rows) => {
+                const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+                ws.addRow(headers);
+                ws.getRow(1).eachCell(c => { c.fill = NAVY; c.font = { bold: true, color: { argb: 'FFFFFFFF' }, name: 'Calibri', size: 11 }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; });
+                ws.getRow(1).height = 30;
+                rows.forEach(r => ws.addRow(r));
+                widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+                if (rows.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+                return ws;
+            };
+            const fateText = { pasa: 'Pasa', repite: 'Repite', egresa: 'Egresa', retirado: 'Retirado', queda: 'Se queda' };
+            const num = (v) => (typeof v === 'number' && !Number.isNaN(v)) ? roundGrade(v) : '';
+            const alumnos = [], notas = [], prom = [];
+            ncData.sections.forEach(sec => sec.students.forEach(st => {
+                const d = st.data;
+                const fate = ncFate(sec, st);
+                const destino = fate === 'pasa' ? `Pasa a ${sec.dest.label}` : fateText[fate];
+                alumnos.push([sec.label, d.id || st.docId, d.studentCode || '', d.name || '', d.active === false ? 'Retirado' : 'Activo', destino, d.guardianName || '', d.guardianPhone || '', d.guardian2Name || '', d.guardian2Phone || '', d.healthCondition || '', d.healthMedication || '']);
+                if (st.card) {
+                    st.card.rows.forEach(r => {
+                        if (r.units.every(v => v === null)) return;
+                        notas.push([sec.label, d.id || st.docId, d.name || '', r.area, ...r.units.map(num), num(r.final)]);
+                    });
+                    if (st.card.unitTotals.some(v => v !== null)) {
+                        prom.push([sec.label, d.id || st.docId, d.name || '', ...st.card.unitTotals.map(v => v === null ? '' : v), st.card.grand === null ? '' : roundGrade(st.card.grand), st.lost || 0]);
+                    }
+                }
+            }));
+            addSheet('Alumnos', ['Sección', 'Clave', 'Código', 'Nombre', 'Estado', `Ciclo ${ncData.targetYear}`, 'Encargado', 'Teléfono', 'Encargado 2', 'Teléfono 2', 'Enfermedad', 'Medicamentos'], [16, 8, 12, 36, 10, 22, 28, 12, 28, 12, 22, 22], alumnos);
+            addSheet('Notas por curso', ['Sección', 'Clave', 'Alumno', 'Curso', 'I Unidad', 'II Unidad', 'III Unidad', 'IV Unidad', 'Promedio final'], [16, 8, 36, 46, 9, 9, 9, 9, 10], notas);
+            addSheet('Promedios', ['Sección', 'Clave', 'Alumno', 'I Unidad', 'II Unidad', 'III Unidad', 'IV Unidad', 'Promedio final', 'Cursos perdidos'], [16, 8, 36, 9, 9, 9, 9, 10, 10], prom);
+            // Asistencia: totales por maestro, sección, mes y alumno
+            const secByClassId = new Map();
+            ncData.sections.forEach(sec => { secByClassId.set(sec.cls.id, sec); secByClassId.set(sec.docId, sec); });
+            const asis = [];
+            teachers.forEach(t => {
+                Object.keys(t.att || {}).forEach(classId => {
+                    const sec = secByClassId.get(classId);
+                    const byKey = new Map();
+                    Object.keys(t.att[classId] || {}).forEach(dateKey => {
+                        const day = t.att[classId][dateKey] || {};
+                        Object.keys(day).forEach(sid => {
+                            const rec = day[sid];
+                            if (!rec || typeof rec !== 'object' || !rec.status) return;
+                            const k = `${dateKey.slice(0, 7)}|${sid}`;
+                            if (!byKey.has(k)) byKey.set(k, { a: 0, i: 0, p: 0 });
+                            const c = byKey.get(k);
+                            if (rec.status === 'ASISTENTE') c.a++; else if (rec.status === 'PERMISO') c.p++; else if (rec.status === 'INASISTENTE') c.i++;
+                        });
+                    });
+                    byKey.forEach((c, k) => {
+                        const [mes, sid] = k.split('|');
+                        const st = sec ? sec.students.find(x => (x.data.id || x.docId) === sid) : null;
+                        asis.push([t.name || t.email || t.uid, sec ? sec.label : classId, mes, sid, st ? (st.data.name || '') : '', c.a, c.i, c.p]);
+                    });
+                });
+            });
+            asis.sort((x, y) => String(x[1]).localeCompare(String(y[1]), 'es', { numeric: true }) || String(x[2]).localeCompare(String(y[2])) || String(x[3]).localeCompare(String(y[3]), 'es', { numeric: true }));
+            addSheet('Asistencia', ['Maestro', 'Sección', 'Mes', 'Clave', 'Alumno', 'Asistencias', 'Inasistencias', 'Permisos'], [28, 16, 9, 8, 36, 11, 12, 10], asis);
+            const cuadros = [];
+            ncData.sections.forEach(sec => sec.items.forEach(it => {
+                cuadros.push([sec.label, (it.courseName || '').trim(), it.senderName || '', getSentUnitsOfItem(it).join(', '), it.updatedAt ? String(it.updatedAt).slice(0, 10) : '']);
+            }));
+            addSheet('Cuadros enviados', ['Sección', 'Curso', 'Maestro', 'Unidades enviadas', 'Última actualización'], [16, 46, 28, 40, 14], cuadros);
+            if (recups.length) {
+                addSheet('Recuperaciones', ['Sección', 'Alumno', 'Curso', 'Nota original', 'Nota recuperación', 'Resultado', 'Fecha', 'Maestro', 'Observaciones'], [16, 36, 40, 10, 12, 14, 12, 28, 40],
+                    recups.map(r => [`${r.grade || ''} - ${r.section || ''}`, r.studentName || '', r.courseName || '', r.notaOriginal ?? '', r.notaRecuperacion ?? '', r.resultado || '', r.fecha || '', r.teacherName || '', r.observaciones || '']));
+            }
+            const buf = await wb.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Archivo_Ciclo_${ncData.prevYear}_INEB_Centro_Cajola.xlsx`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
+
+        window.runNewCycle = async () => {
+            if (ncRunning || !ncData || !isAdminUser()) return;
+            if (ncProblems().length) { showToast('Corrija los avisos en rojo antes de continuar.', 'error'); return; }
+            if (document.getElementById('ncConfirmInput').value.trim().toUpperCase() !== `NUEVO CICLO ${ncData.targetYear}`) return;
+            if (!confirm(`¿Iniciar el ciclo ${ncData.targetYear}?\n\nPrimero se descargan el respaldo y el Excel del ${ncData.prevYear}. Después se pasan los alumnos de grado y se borran cuadros, punteos y asistencia del ${ncData.prevYear}.\n\nEsto no se puede deshacer desde la app (solo restaurando el respaldo).`)) return;
+            ncRunning = true;
+            ncUpdateRunButton();
+            const status = document.getElementById('ncStatus');
+            const say = (msg) => { if (status) { status.classList.remove('hidden'); status.textContent = msg; } };
+            try {
+                // 0) Datos frescos (por si alguien cambió algo mientras la ventana estaba abierta)
+                const keepRepeat = new Set(ncRepeat);
+                say('Volviendo a leer los datos de la nube...');
+                await ncLoadData();
+                keepRepeat.forEach(k => ncRepeat.add(k));
+                if (ncProblems().length) { ncRender(); throw new Error('los datos cambiaron; revise los avisos'); }
+                // 1) Respaldo completo (JSON) — si falla, no se cambia nada
+                say('1/6 Descargando respaldo completo (JSON)...');
+                if (!(await window.exportFullBackupJson(true))) throw new Error('no se pudo descargar el respaldo; no se cambió nada');
+                // 2) Maestros (asistencia y notas) y recuperaciones, para el Excel y para limpiar
+                say('2/6 Leyendo asistencia y notas de los maestros...');
+                const docSnap = await getDocsFromServer(collection(db, "docentes"));
+                const teachers = [];
+                for (const dSnap of docSnap.docs) {
+                    const dData = dSnap.data() || {};
+                    const [attSnap, gbSnap] = await Promise.all([
+                        getDocsFromServer(collection(db, "docentes", dSnap.id, PRIVATE_ATT_COL)),
+                        getDocsFromServer(collection(db, "docentes", dSnap.id, PRIVATE_GB_COL))
+                    ]);
+                    const att = {};
+                    Object.keys(dData.attendanceByClass || {}).forEach(k => { att[k] = { ...(dData.attendanceByClass[k] || {}) }; });
+                    attSnap.forEach(d => { const v = d.data() || {}; if (v.classId && v.days) { att[v.classId] = { ...(att[v.classId] || {}), ...v.days }; } });
+                    teachers.push({ uid: dSnap.id, name: dData.name || '', email: dData.email || '', data: dData, att, attDocs: attSnap.docs.map(d => d.id), gbDocs: gbSnap.docs.map(d => ({ id: d.id, data: d.data() || {} })) });
+                }
+                const recSnap = await getDocsFromServer(collection(db, "recuperaciones")).catch(() => null);
+                const recups = [];
+                const recIds = [];
+                if (recSnap) recSnap.forEach(d => { recIds.push(d.id); recups.push(d.data() || {}); });
+                // 3) Excel del año
+                say('3/6 Descargando el Excel del ciclo...');
+                await ncExportExcel(teachers, recups);
+                // 4) Alumnos: egresados y retirados fuera; repitentes que chocan de clave se renombran; luego 2do→3ro y 1ro→2do
+                say('4/6 Pasando alumnos de grado...');
+                const alRef = (sec, id) => doc(db, "aulas_catalogo", sec.docId, "alumnos", id);
+                const phaseA = [];
+                const staying = new Map();   // docId sección → Set de claves que se quedan
+                ncData.sections.forEach(sec => staying.set(sec.docId, new Set()));
+                ncData.sections.forEach(sec => sec.students.forEach(st => {
+                    const fate = ncFate(sec, st);
+                    if (fate === 'retirado' || fate === 'egresa') phaseA.push({ type: 'delete', ref: alRef(sec, st.docId) });
+                    else if (fate === 'repite' || fate === 'queda') staying.get(sec.docId).add(st.docId);
+                }));
+                ncData.sections.forEach(sec => {
+                    if (!sec.dest || typeof sec.dest !== 'object') return;
+                    const destStay = staying.get(sec.dest.docId);
+                    sec.students.forEach(st => {
+                        if (ncFate(sec, st) !== 'pasa' || !destStay.has(st.docId)) return;
+                        // Un repitente del grado de destino tiene la misma clave: el repitente pasa a "R<clave>"
+                        const old = sec.dest.students.find(x => x.docId === st.docId);
+                        let newId = `R${old.data.id || old.docId}`;
+                        while (destStay.has(sanitizeFirestoreDocId(newId))) newId = `R${newId}`;
+                        const newDoc = sanitizeFirestoreDocId(newId);
+                        phaseA.push({ type: 'set', ref: alRef(sec.dest, newDoc), data: { ...old.data, id: newId, _updatedAt: serverTimestamp() } });
+                        phaseA.push({ type: 'delete', ref: alRef(sec.dest, old.docId) });
+                        destStay.delete(old.docId);
+                        destStay.add(newDoc);
+                    });
+                });
+                await ncCommit(phaseA);
+                for (const g of [2, 1]) {
+                    const ops = [];
+                    ncData.sections.filter(sec => sec.grade === g && sec.dest && typeof sec.dest === 'object').forEach(sec => {
+                        sec.students.forEach(st => {
+                            if (ncFate(sec, st) !== 'pasa') return;
+                            ops.push({ type: 'set', ref: alRef(sec.dest, st.docId), data: { ...st.data, active: true, _updatedAt: serverTimestamp() } });
+                            ops.push({ type: 'delete', ref: alRef(sec, st.docId) });
+                        });
+                    });
+                    await ncCommit(ops);
+                }
+                // 5) Cuadros enviados, recuperaciones, punteos, asistencia y carpetas del año anterior
+                say('5/6 Limpiando cuadros, punteos y asistencia del ciclo anterior...');
+                const clean = [];
+                ncData.sections.forEach(sec => sec.cuadroIds.forEach(id => clean.push({ type: 'delete', ref: doc(db, "aulas_catalogo", sec.docId, "cuadros_enviados", id) })));
+                recIds.forEach(id => clean.push({ type: 'delete', ref: doc(db, "recuperaciones", id) }));
+                teachers.forEach(t => {
+                    t.attDocs.forEach(id => clean.push({ type: 'delete', ref: doc(db, "docentes", t.uid, PRIVATE_ATT_COL, id) }));
+                    t.gbDocs.forEach(g => {
+                        if (g.data.classId && g.data.data) clean.push({ type: 'set', ref: doc(db, "docentes", t.uid, PRIVATE_GB_COL, g.id), data: { classId: g.data.classId, data: ncCleanGradebookContainer(g.data.data) } });
+                        else clean.push({ type: 'delete', ref: doc(db, "docentes", t.uid, PRIVATE_GB_COL, g.id) });
+                    });
+                    clean.push({ type: 'update', ref: doc(db, "docentes", t.uid), data: {
+                        carpetasUnidadesByClass: deleteField(), cuadrosVistosByClass: deleteField(),
+                        attendanceByClass: deleteField(), gradebooksByClass: deleteField(),
+                        cicloEscolar: ncData.targetYear, cicloIniciadoAt: serverTimestamp()
+                    } });
+                });
+                await ncCommit(clean, (n) => say(`5/6 Limpiando... (${n}/${clean.length})`));
+                // 6) Cada sección avisa a los celulares que vuelvan a descargar la lista de alumnos
+                say('6/6 Avisando a los celulares...');
+                await ncCommit(ncData.sections.map(sec => ({ type: 'set', ref: doc(db, "aulas_catalogo", sec.docId), data: { alumnosCambioAt: serverTimestamp(), cicloEscolar: ncData.targetYear }, options: { merge: true } })));
+                try { localStorage.removeItem(getCacheKey(currentUser.uid)); } catch (_) {}
+                say(`✔ Listo: ciclo ${ncData.targetYear} iniciado. La app se va a recargar.`);
+                showToast(`Ciclo ${ncData.targetYear} iniciado.`, 'success');
+                setTimeout(() => location.reload(), 2500);
+            } catch (err) {
+                say('⚠ Se detuvo: ' + (err.code || err.message) + '. Guarde los archivos descargados y avise antes de volver a intentar.');
+                showToast('El cambio de ciclo se detuvo: ' + (err.code || err.message), 'error');
+            } finally {
+                ncRunning = false;
+                ncUpdateRunButton();
+            }
+        };
 
         // Restaura una sección completa del respaldo: datos del aula, alumnos (con fotos) y cuadros enviados
         async function restoreClassFromBackup(clsBackup, fallbackGuideUid = '', fallbackGuideName = '') {
@@ -10286,7 +10739,8 @@
             ['newCourseSheetModal', 'closeNewCourseSheetModal'], ['activitiesConfigModal', 'closeActivitiesConfigModal'],
             ['registerStudentModal', 'closeRegisterStudentModal'], ['guardianInfoModal', 'closeGuardianInfoModal'],
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
-            ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal']
+            ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
+            ['newCycleModal', 'closeNewCycleModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
         function currentMainTab() {
