@@ -1975,12 +1975,23 @@
             if (!(await ensureAllClassesLoaded())) throw new Error('no se pudieron descargar todas las secciones');
             const sections = await Promise.all(catalogClasses.map(async (cls) => {
                 const docId = cls._docId || cls.id;
-                const [alSnap, cuSnap] = await Promise.all([
+                const [alSnap, cuSnap, clsSnap] = await Promise.all([
                     getDocsFromServer(collection(db, "aulas_catalogo", docId, "alumnos")),
-                    getDocsFromServer(collection(db, "aulas_catalogo", docId, "cuadros_enviados"))
+                    getDocsFromServer(collection(db, "aulas_catalogo", docId, "cuadros_enviados")),
+                    getDocFromServer(doc(db, "aulas_catalogo", docId))
                 ]);
                 const students = [];
                 alSnap.forEach(d => students.push({ docId: d.id, data: d.data() || {} }));
+                // Alumnos del formato antiguo (lista dentro del documento de la sección) que no están en "alumnos":
+                // también pasan de grado y quedan guardados en el formato nuevo.
+                const legacyArr = clsSnap.exists() && Array.isArray(clsSnap.data().students) ? clsSnap.data().students : [];
+                const hasLegacy = legacyArr.length > 0;
+                legacyArr.forEach(ls => {
+                    if (!ls || !ls.id) return;
+                    const dId = sanitizeFirestoreDocId(String(ls.id).trim());
+                    if (!dId || students.some(x => x.docId === dId)) return;
+                    students.push({ docId: dId, data: { ...ls, id: String(ls.id).trim() }, legacy: true });
+                });
                 students.sort((a, b) => String(a.data.id || a.docId).localeCompare(String(b.data.id || b.docId), 'es', { numeric: true }));
                 const items = [];
                 const cuadroIds = [];
@@ -1999,7 +2010,7 @@
                         st.lost = card.rows.filter(r => r.final !== null && r.final < 60).length;
                     } catch (_) { st.lost = 0; }
                 });
-                return { cls, docId, label: `${cls.grade} - ${cls.section}`, grade: ncGradeNumber(cls.grade), students, items, cuadroIds };
+                return { cls, docId, label: `${cls.grade} - ${cls.section}`, grade: ncGradeNumber(cls.grade), students, items, cuadroIds, hasLegacy };
             }));
             sections.sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true }));
             // Destino: mismo nombre de sección, un grado más
@@ -2286,7 +2297,11 @@
                 ncData.sections.forEach(sec => sec.students.forEach(st => {
                     const fate = ncFate(sec, st);
                     if (fate === 'retirado' || fate === 'egresa') phaseA.push({ type: 'delete', ref: alRef(sec, st.docId) });
-                    else if (fate === 'repite' || fate === 'queda') staying.get(sec.docId).add(st.docId);
+                    else if (fate === 'repite' || fate === 'queda') {
+                        staying.get(sec.docId).add(st.docId);
+                        // Formato antiguo: se guarda en "alumnos" antes de borrar la lista vieja
+                        if (st.legacy) phaseA.push({ type: 'set', ref: alRef(sec, st.docId), data: { ...st.data, _updatedAt: serverTimestamp() } });
+                    }
                 }));
                 ncData.sections.forEach(sec => {
                     if (!sec.dest || typeof sec.dest !== 'object') return;
@@ -2336,7 +2351,10 @@
                 await ncCommit(clean, (n) => say(`5/6 Limpiando... (${n}/${clean.length})`));
                 // 6) Cada sección avisa a los celulares que vuelvan a descargar la lista de alumnos
                 say('6/6 Avisando a los celulares...');
-                await ncCommit(ncData.sections.map(sec => ({ type: 'set', ref: doc(db, "aulas_catalogo", sec.docId), data: { alumnosCambioAt: serverTimestamp(), cicloEscolar: ncData.targetYear }, options: { merge: true } })));
+                await ncCommit(ncData.sections.map(sec => ({ type: 'set', ref: doc(db, "aulas_catalogo", sec.docId), data: {
+                    alumnosCambioAt: serverTimestamp(), cicloEscolar: ncData.targetYear,
+                    ...(sec.hasLegacy ? { students: deleteField() } : {})
+                }, options: { merge: true } })));
                 try { localStorage.removeItem(getCacheKey(currentUser.uid)); } catch (_) {}
                 say(`✔ Listo: ciclo ${ncData.targetYear} iniciado. La app se va a recargar.`);
                 showToast(`Ciclo ${ncData.targetYear} iniciado.`, 'success');
