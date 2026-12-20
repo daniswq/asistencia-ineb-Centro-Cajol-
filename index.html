@@ -7532,6 +7532,12 @@
             }
         };
 
+        // Alumnos ordenados por clave (01, 02, 03…; "R02" después de los números).
+        function studentsByClave(list) {
+            return (Array.isArray(list) ? list : []).slice().sort((a, b) =>
+                String((a && a.id) || '').localeCompare(String((b && b.id) || ''), 'es', { numeric: true }));
+        }
+
         let sealCtx = null;
         function evFindSealTarget() {
             if (!sealCtx || !evData) return {};
@@ -7565,7 +7571,7 @@
             const sl = sealOf(item, unit);
             const dv = devolucionOf(item, unit);
             const staleSeal = !sl && pickUnitEntry(item.sellos, unit);
-            const students = (sec.cls.students || []);
+            const students = studentsByClave(sec.cls.students);
             const rowsHtml = students.map((stu) => {
                 const has = hasStudentScoreInUnit(uObj, stu);
                 const t = has ? computeStudentGradeTotals(uObj, stu) : null;
@@ -7632,7 +7638,7 @@
                     <th class="${th}" style="background-color:#8C1D2F">Total<div class="text-amber-300">${zonaMax + examMax}</div></th>
                 </tr>`;
             const td = 'px-1 py-1 border border-slate-200 text-center';
-            const rows = (sec.cls.students || []).map((stu) => {
+            const rows = studentsByClave(sec.cls.students).map((stu) => {
                 const e = resolveStudentScoreEntry(uObj, stu) || {};
                 const a = Array.isArray(e.acts) ? e.acts : [];
                 const has = hasStudentScoreInUnit(uObj, stu);
