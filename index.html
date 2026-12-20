@@ -535,6 +535,7 @@
                     </div>
                 </section>
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
+                    <div id="returnedOtherBanner" class="hidden rounded-xl px-3 py-2.5 text-xs border-2" style="border-color:#F97316; background-color:#FFF7ED; color:#7C2D12;"></div>
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
                         <div id="gradesSubjectBanner" class="border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
                             <div class="grades-action-scroll">
@@ -3411,9 +3412,10 @@
         // para marcar en Mis Cursos los que la comisión devolvió.
         const mySentClassLoadedAt = {};
         const mySentClassLoading = {};
-        function refreshMySentForClass(cls, force = false) {
+        const mySentByClass = {};
+        function refreshMySentForClass(cls, force = false, maxAge = 60000) {
             if (!cls || !currentUser || mySentClassLoading[cls.id]) return;
-            if (!force && Date.now() - (mySentClassLoadedAt[cls.id] || 0) < 60000) return;
+            if (!force && Date.now() - (mySentClassLoadedAt[cls.id] || 0) < maxAge) return;
             if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
             mySentClassLoading[cls.id] = true;
             mySentClassLoadedAt[cls.id] = Date.now();
@@ -3422,6 +3424,10 @@
                 .then((snap) => {
                     const now = Date.now();
                     let changed = false;
+                    const list = [];
+                    snap.forEach((d) => list.push(d.id));
+                    if (JSON.stringify(list.sort()) !== JSON.stringify((mySentByClass[cls.id] || []).slice().sort())) changed = true;
+                    mySentByClass[cls.id] = list;
                     snap.forEach((d) => {
                         const prevData = (mySentStatusCache[d.id] || {}).data;
                         const data = d.data();
@@ -3432,10 +3438,58 @@
                     });
                     const active = getActiveClass();
                     if (changed && active && active.id === cls.id) renderGradesUI();
+                    renderReturnedOtherBanner();
                 })
                 .catch((err) => console.warn('No se pudo revisar el estado de tus cuadros:', err))
                 .finally(() => { mySentClassLoading[cls.id] = false; });
         }
+        // Cuadros devueltos por la comisión en un grado: [{ courseName, units: [...] }]
+        function myReturnedInClass(clsId) {
+            return (mySentByClass[clsId] || []).map((pid) => {
+                const data = (mySentStatusCache[pid] || {}).data;
+                if (!data) return null;
+                const units = UNIT_KEYS.filter(u => getSentUnitsOfItem(data).includes(u) && sealStateOf(data, u) === 'devuelto');
+                return units.length ? { courseName: (data.courseName || '').trim(), units } : null;
+            }).filter(Boolean);
+        }
+        // Revisa los cuadros del maestro en todos los grados (como máximo cada 5 minutos por grado).
+        function refreshAllMySent(force = false) {
+            if (!currentUser) return;
+            catalogClasses.forEach(c => refreshMySentForClass(c, force, 300000));
+        }
+        let returnedNoticeShown = false;
+        // Aviso en Punteos de los cuadros devueltos en OTROS grados (el grado abierto ya lo marca Mis Cursos).
+        function renderReturnedOtherBanner() {
+            const el = document.getElementById('returnedOtherBanner');
+            if (!el || !currentUser) return;
+            const active = getActiveClass();
+            const all = catalogClasses.map(c => ({ cls: c, list: myReturnedInClass(c.id) })).filter(x => x.list.length);
+            const total = all.reduce((n, x) => n + x.list.length, 0);
+            if (total > 0 && !returnedNoticeShown) {
+                returnedNoticeShown = true;
+                showToast(total === 1 ? 'La Comisión de Evaluación te devolvió 1 cuadro. Revísalo en Punteos.' : `La Comisión de Evaluación te devolvió ${total} cuadros. Revísalos en Punteos.`, 'error');
+            }
+            const others = all.filter(x => !active || x.cls.id !== active.id);
+            if (others.length === 0) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+            el.innerHTML = `<div class="font-extrabold flex items-center gap-1.5 mb-1"><i data-lucide="undo-2" class="w-4 h-4 shrink-0"></i> Te devolvieron cuadros en otros grados</div>
+                <div class="space-y-1">${others.map(x => `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="min-w-0"><b>${escapeAttr(evSectionLabel(x.cls))}:</b> ${x.list.map(r => `${escapeAttr(r.courseName)} (${r.units.map(u => escapeAttr(u)).join(', ')})`).join(' • ')}</span>
+                        <button type="button" onclick="goToClassWithReturned('${escapeAttr(escapeJsSingle(x.cls.id))}')" class="shrink-0 px-2.5 py-1 rounded-lg text-white font-bold" style="background-color:#F97316">Ir</button>
+                    </div>`).join('')}</div>`;
+            el.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+        window.goToClassWithReturned = async (clsId) => {
+            const sel = document.getElementById('activeClassSelector');
+            if (!sel) return;
+            sel.value = clsId;
+            await window.handleClassChange();
+            if (currentMainTab() !== 'grades') window.switchTab('grades');
+            renderReturnedOtherBanner();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
         function updateSealStatusBanner(cls, isReadOnlyMode) {
             const el = document.getElementById('sealStatusBanner');
             if (!el) return null;
@@ -4603,8 +4657,10 @@
                 .filter(item => Boolean(item.name));
             const myCoursesBadge = document.getElementById('myCoursesCountBadge');
             if (myCoursesBadge) myCoursesBadge.textContent = createdSheetsList.length;
-            // Cuadros que la Comisión de Evaluación le devolvió al maestro en este grado
+            // Cuadros que la Comisión de Evaluación le devolvió al maestro en este grado (y en los demás, cada 5 min)
             refreshMySentForClass(cls);
+            refreshAllMySent();
+            renderReturnedOtherBanner();
             const returnedBySheet = {};
             createdSheetsList.forEach((it) => {
                 const sent = (mySentStatusCache[myPayloadIdFor(it.key)] || {}).data;
@@ -9452,6 +9508,8 @@
                 if (myGuideClass) activeClassId = myGuideClass.id;
             }
             renderClassSelector();
+            // Al entrar: revisar si la comisión le devolvió algún cuadro (en cualquier grado)
+            setTimeout(() => refreshAllMySent(), 2000);
         }
 
         window.togglePasswordVisibility = (inputId, btn) => {
