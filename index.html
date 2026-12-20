@@ -7392,11 +7392,14 @@
                         if (c.state === 'sinUnidad') return `<td class="text-center bg-amber-50" title="${escapeAttr(t + ' (sin ' + evUnit + ')')}"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-navy-950 font-extrabold text-[10px]">Sin ${escapeAttr(evShortUnit(evUnit).split(' ')[0])}</span></td>`;
                         return `<td class="text-center bg-red-50" title="${escapeAttr(t)}"><span class="inline-block w-6 h-6 leading-6 rounded-full bg-crimson-600 text-white font-extrabold">✗</span></td>`;
                     }).join('')}
+                    <td class="text-center px-1.5 border-l border-slate-200">${evBulkCandidates(r.sec).length
+                        ? `<button type="button" onclick="evOpenBulkSeal('${escapeAttr(escapeJsSingle(r.sec.cls.id))}')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-extrabold text-[10px] whitespace-nowrap inline-flex items-center gap-1"><i data-lucide="stamp" class="w-3 h-3"></i> Sellar todos</button>`
+                        : '<span class="text-[10px] text-slate-400">—</span>'}</td>
                 </tr>
-                ${r.others.length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 1}" class="px-2 py-1 text-[10px] text-slate-500">Otros cursos recibidos en ${escapeAttr(evSectionLabel(r.sec.cls))}: ${r.others.map(o => getSentUnitsOfItem(o).includes(evUnit)
+                ${r.others.length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 2}" class="px-2 py-1 text-[10px] text-slate-500">Otros cursos recibidos en ${escapeAttr(evSectionLabel(r.sec.cls))}: ${r.others.map(o => getSentUnitsOfItem(o).includes(evUnit)
                     ? `<button type="button" onclick="evOpenSeal('${escapeAttr(escapeJsSingle(r.sec.cls.id))}', '${escapeAttr(escapeJsSingle(o.id))}')" class="underline font-bold text-navy-900">${escapeAttr(o.courseName)}</button> ${sealBadgeHtml(o, evUnit)}`
                     : escapeAttr(o.courseName)).join(', ')}</td></tr>` : ''}
-                ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 1}" class="px-2 py-1 text-[10px] font-bold text-crimson-700">⚠ No salen en el consolidado ni en las tarjetas de ${escapeAttr(evSectionLabel(r.sec.cls))} (el nombre no corresponde a ningún área): ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).map(o => escapeAttr(o.courseName) + ' — ' + escapeAttr(o.senderName || '')).join(', ')}</td></tr>` : ''}
+                ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 2}" class="px-2 py-1 text-[10px] font-bold text-crimson-700">⚠ No salen en el consolidado ni en las tarjetas de ${escapeAttr(evSectionLabel(r.sec.cls))} (el nombre no corresponde a ningún área): ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).map(o => escapeAttr(o.courseName) + ' — ' + escapeAttr(o.senderName || '')).join(', ')}</td></tr>` : ''}
             `).join('');
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -7417,7 +7420,7 @@
                 ${courses.length === 0 ? '<p class="text-slate-500 py-4 text-center">Todavía no se ha recibido ningún cuadro. Puedes escribir la lista de cursos abajo.</p>' : `
                 <div class="overflow-x-auto border border-slate-200 rounded-xl">
                     <table class="min-w-full border-collapse">
-                        <thead style="background-color:#0B1F3F"><tr><th class="sticky left-0 px-2 py-1.5 text-left text-white text-[10px] font-bold" style="background-color:#0B1F3F">Sección</th>${head}</tr></thead>
+                        <thead style="background-color:#0B1F3F"><tr><th class="sticky left-0 px-2 py-1.5 text-left text-white text-[10px] font-bold" style="background-color:#0B1F3F">Sección</th>${head}<th class="px-1.5 py-1.5 font-bold text-[10px] text-white align-bottom">Opciones</th></tr></thead>
                         <tbody>${body}</tbody>
                     </table>
                 </div>
@@ -7668,9 +7671,13 @@
         }
 
         // Cuadro completo (actividades, zona, examen y total) dentro de la app, sin descargar el PDF.
-        window.evOpenCuadroView = () => {
-            const { sec, item } = evFindSealTarget();
-            if (!sec || !item) return;
+        window.evOpenCuadroView = (secId, itemId) => {
+            let { sec, item } = evFindSealTarget();
+            if (secId && evData) {
+                sec = evData.sections.find(x => x.cls.id === secId);
+                item = sec ? sec.items.find(x => x.id === itemId) : null;
+            }
+            if (!sec || !item || !sealCtx) return;
             const unit = sealCtx.unit;
             const uObj = getUnitObjByName(item, unit) || {};
             const acts = Array.isArray(uObj.activities) && uObj.activities.length === 10 ? uObj.activities : DEFAULT_ACTIVITIES;
@@ -7737,6 +7744,105 @@
             return fresh;
         }
 
+        // Sella un cuadro tal como la comisión lo vio. Devuelve 'ok', 'changed' (el maestro lo reenvió) o 'missing'.
+        async function evSealItemNow(sec, item, unit) {
+            const shown = gradeUnitFingerprint(getUnitObjByName(item, unit) || {});
+            const fresh = await evRefreshSealItem(sec, item);
+            if (!fresh) return 'missing';
+            const freshUnit = getUnitObjByName(fresh, unit);
+            if (!freshUnit || gradeUnitFingerprint(freshUnit) !== shown) return 'changed';
+            const at = new Date().toISOString();
+            await updateDoc(doc(db, "aulas_catalogo", sec.cls._docId || sec.cls.id, "cuadros_enviados", fresh.id),
+                new FieldPath('sellos', unit), { porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp(), huella: gradeUnitFingerprint(freshUnit) },
+                new FieldPath('devoluciones', unit), deleteField());
+            await evRefreshSealItem(sec, fresh).catch(() => null);
+            return 'ok';
+        }
+
+        // ---------- Sellar todos los cuadros de una sección, excepto los que se desmarquen ----------
+        function evBulkCandidates(sec) {
+            return (sec.items || []).filter(it => getSentUnitsOfItem(it).includes(evUnit) && sealStateOf(it, evUnit) !== 'sellado')
+                .sort((a, b) => (a.courseName || '').localeCompare(b.courseName || '', 'es'));
+        }
+        window.evOpenBulkSeal = (secId) => {
+            sealCtx = { bulk: true, secId, unit: evUnit };
+            document.getElementById('sealModal').classList.remove('hidden');
+            evRenderBulkSeal();
+        };
+        function evRenderBulkSeal() {
+            const body = document.getElementById('sealModalBody');
+            const sec = evData ? evData.sections.find(x => x.cls.id === sealCtx.secId) : null;
+            if (!body) return;
+            if (!sec) { body.innerHTML = '<p class="text-slate-500 py-4 text-center">No se encontró la sección. Actualice con ↻.</p>'; return; }
+            const unit = sealCtx.unit;
+            const list = evBulkCandidates(sec);
+            document.getElementById('sealModalTitle').textContent = `Sellar todos • ${evSectionLabel(sec.cls)}`;
+            const jsSec = escapeAttr(escapeJsSingle(sec.cls.id));
+            body.innerHTML = list.length === 0
+                ? `<p class="text-slate-500 py-4 text-center">Todos los cuadros de ${escapeAttr(unit)} de esta sección ya están sellados.</p>`
+                : `<div class="space-y-2">
+                    <p class="text-slate-600">${escapeAttr(unit)}: quite la marca a los cursos que <b>NO</b> quiere sellar todavía. Los marcados se sellarán con su firma.</p>
+                    <div class="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                        ${list.map(it => {
+                            const st = sealStateOf(it, unit);
+                            return `<label class="flex items-center gap-2.5 px-3 py-2 cursor-pointer">
+                                <input type="checkbox" class="ev-bulk-check w-5 h-5 accent-emerald-600 shrink-0" value="${escapeAttr(it.id)}" checked onchange="evUpdateBulkCount()">
+                                <span class="flex-1 min-w-0">
+                                    <span class="block font-bold text-navy-900 leading-tight">${escapeAttr((it.courseName || '').trim())}</span>
+                                    <span class="block text-[10px] text-slate-500">${escapeAttr(it.senderName || '')}${st === 'devuelto' ? ' • <b style="color:#C2410C">devuelto, sin reenviar</b>' : ''}</span>
+                                </span>
+                                <button type="button" onclick="event.preventDefault(); event.stopPropagation(); evOpenCuadroView('${jsSec}', '${escapeAttr(escapeJsSingle(it.id))}')" class="px-2 py-1 rounded-lg border border-slate-300 text-navy-900 font-bold text-[10px] shrink-0">Ver</button>
+                            </label>`;
+                        }).join('')}
+                    </div>
+                    <button type="button" id="bulkSealButton" onclick="evBulkSealDo()" class="w-full px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center justify-center gap-1.5"><i data-lucide="stamp" class="w-4 h-4"></i> <span id="bulkSealLabel">Sellar ${list.length} cuadro${list.length === 1 ? '' : 's'}</span></button>
+                </div>`;
+            lucide.createIcons();
+        }
+        window.evUpdateBulkCount = () => {
+            const n = document.querySelectorAll('.ev-bulk-check:checked').length;
+            const label = document.getElementById('bulkSealLabel');
+            const btn = document.getElementById('bulkSealButton');
+            if (label) label.textContent = n === 0 ? 'Ningún cuadro marcado' : `Sellar ${n} cuadro${n === 1 ? '' : 's'}`;
+            if (btn) btn.disabled = n === 0;
+        };
+        window.evBulkSealDo = async () => {
+            if (!sealCtx || !sealCtx.bulk || !currentUser) return;
+            const sec = evData ? evData.sections.find(x => x.cls.id === sealCtx.secId) : null;
+            if (!sec) return;
+            const ids = [...document.querySelectorAll('.ev-bulk-check:checked')].map(el => el.value);
+            if (ids.length === 0) { showToast('Marque al menos un cuadro.', 'error'); return; }
+            if (!(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.evBulkSealDo());
+                return;
+            }
+            const unit = sealCtx.unit;
+            const btn = document.getElementById('bulkSealButton');
+            if (btn) btn.disabled = true;
+            let ok = 0;
+            const notDone = [];
+            for (const id of ids) {
+                const item = sec.items.find(x => x.id === id);
+                if (!item) continue;
+                const name = (item.courseName || '').trim();
+                try {
+                    const res = await evSealItemNow(sec, item, unit);
+                    if (res === 'ok') ok++;
+                    else notDone.push(`${name} (${res === 'changed' ? 'el maestro lo acaba de reenviar: revíselo' : 'ya no existe'})`);
+                } catch (err) {
+                    notDone.push(`${name} (${err.code || err.message})`);
+                }
+            }
+            renderEvaluationBody();
+            if (notDone.length) {
+                evRenderBulkSeal();
+                alert(`Se sellaron ${ok} cuadro${ok === 1 ? '' : 's'}.\n\nNo se sellaron:\n• ${notDone.join('\n• ')}`);
+            } else {
+                window.closeSealModal();
+                showToast(`Se sellaron ${ok} cuadro${ok === 1 ? '' : 's'} de ${evSectionLabel(sec.cls)} (${unit}).`, 'success');
+            }
+        };
+
         window.evSealDo = async () => {
             const { sec, item } = evFindSealTarget();
             if (!sec || !item || !currentUser) return;
@@ -7748,22 +7854,15 @@
             const btn = document.getElementById('sealDoButton');
             if (btn) btn.disabled = true;
             try {
-                const shown = gradeUnitFingerprint(getUnitObjByName(item, unit) || {});
-                const fresh = await evRefreshSealItem(sec, item);
-                if (!fresh) { showToast('Este cuadro ya no existe (el guía lo eliminó).', 'error'); return; }
-                const freshUnit = getUnitObjByName(fresh, unit);
-                if (!freshUnit || gradeUnitFingerprint(freshUnit) !== shown) {
+                const res = await evSealItemNow(sec, item, unit);
+                if (res === 'missing') { showToast('Este cuadro ya no existe (el guía lo eliminó).', 'error'); return; }
+                if (res === 'changed') {
                     showToast('El maestro reenvió este cuadro mientras lo revisaba. Revíselo otra vez antes de sellar.', 'error');
                     evRenderSealModal();
                     renderEvaluationBody();
                     return;
                 }
-                const at = new Date().toISOString();
-                await updateDoc(doc(db, "aulas_catalogo", sec.cls._docId || sec.cls.id, "cuadros_enviados", fresh.id),
-                    new FieldPath('sellos', unit), { porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp(), huella: gradeUnitFingerprint(freshUnit) },
-                    new FieldPath('devoluciones', unit), deleteField());
-                await evRefreshSealItem(sec, fresh).catch(() => null);
-                showToast(`Cuadro "${(fresh.courseName || '').trim()}" sellado (${unit}).`, 'success');
+                showToast(`Cuadro "${(item.courseName || '').trim()}" sellado (${unit}).`, 'success');
                 renderEvaluationBody();
                 window.closeSealModal();
             } catch (err) {
