@@ -969,6 +969,10 @@
                     <i data-lucide="send" class="w-4 h-4 text-white shrink-0"></i>
                     <span>Enviar al Guía</span>
                 </button>
+                <button type="button" onclick="closeGradesOptionsModal(); sendGradebookToCommission();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="stamp" class="w-4 h-4 text-amber-300 shrink-0"></i>
+                    <span>Enviar a la Comisión</span>
+                </button>
                 <button type="button" onclick="closeGradesOptionsModal(); exportGradesToExcel();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
                     <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                     <span>Excel Cotejo</span>
@@ -3006,6 +3010,7 @@
             if (changed) scheduleSaveGradebook();
             if (action === 'actividades') window.openActivitiesConfigModal();
             else if (action === 'enviar') window.sendGradebookToGuide();
+            else if (action === 'comision') window.sendGradebookToCommission();
             else if (action === 'excel') window.exportGradesToExcel();
             else if (action === 'pdf') window.exportGradesToPdf();
         };
@@ -3522,10 +3527,16 @@
                 el.classList.add('bg-orange-50', 'border-2', 'border-orange-500', 'text-orange-900');
                 el.innerHTML = `<div class="font-extrabold flex items-center gap-1.5"><i data-lucide="undo-2" class="w-4 h-4 shrink-0"></i> La Comisión de Evaluación te DEVOLVIÓ la ${escapeAttr(activeGradeUnit)}</div>
                     <div class="mt-0.5"><b>Motivo:</b> ${escapeAttr(dv.motivo || 'sin motivo escrito')}${dv.porNombre ? ` — ${escapeAttr(dv.porNombre)}` : ''}${sealDateText(dv) ? ` (${escapeAttr(sealDateText(dv))})` : ''}</div>
-                    <div class="mt-0.5">Corrige el cuadro y vuelve a tocar "Enviar al guía".</div>`;
+                    <div class="mt-0.5">Corrige el cuadro y vuelve a enviarlo con "Enviar a la Comisión".</div>`;
+            } else if (sentToCommission(item, activeGradeUnit)) {
+                el.classList.add('bg-slate-50', 'border', 'border-slate-300', 'text-slate-700');
+                el.innerHTML = `<div class="font-bold flex items-center gap-1.5"><i data-lucide="hourglass" class="w-4 h-4 shrink-0"></i> ${escapeAttr(activeGradeUnit)} enviada a la Comisión de Evaluación: pendiente de su sello.</div>`;
             } else {
                 el.classList.add('bg-slate-50', 'border', 'border-slate-300', 'text-slate-700');
-                el.innerHTML = `<div class="font-bold flex items-center gap-1.5"><i data-lucide="hourglass" class="w-4 h-4 shrink-0"></i> ${escapeAttr(activeGradeUnit)} enviada al guía: pendiente del sello de la Comisión de Evaluación.</div>`;
+                el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-bold flex items-center gap-1.5 min-w-0"><i data-lucide="send" class="w-4 h-4 shrink-0"></i> ${escapeAttr(activeGradeUnit)} enviada al guía. Todavía no la has enviado a la Comisión de Evaluación para que la selle.</div>
+                    <button type="button" onclick="sendGradebookToCommission()" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1.5"><i data-lucide="stamp" class="w-3.5 h-3.5"></i> Enviar a la Comisión</button>
+                </div>`;
             }
             if (window.lucide) lucide.createIcons();
             return st;
@@ -3861,7 +3872,11 @@
             document.getElementById('activityDetailModal').classList.add('hidden');
         };
 
-        window.sendGradebookToGuide = async () => {
+        // Enviar a la Comisión de Evaluación: el mismo cuadro que tiene el guía, marcado para que la comisión lo revise y selle.
+        window.sendGradebookToCommission = () => window.sendGradebookToGuide({ toCommission: true });
+
+        window.sendGradebookToGuide = async (opts = {}) => {
+            const toCommission = Boolean(opts && opts.toCommission);
             const cls = getActiveClass();
             if (!cls || !currentUser) {
                 showToast('Selecciona un grado y verifica tu sesión.', 'error');
@@ -4033,6 +4048,14 @@
                         unidadesEnviadasServidor: { ...((prev && prev.unidadesEnviadasServidor) || {}), [activeGradeUnit]: serverTimestamp() },
                         cambiosPorUnidad: { ...((prev && prev.cambiosPorUnidad) || {}), [activeGradeUnit]: JSON.stringify(changedCells) },
                         units: finalUnits,
+                        // Unidades enviadas a la comisión (con la huella de lo que se le envió). Al enviar solo al guía
+                        // no se marca: si el cuadro cambia, la comisión no lo ve como enviado hasta que se le vuelva a enviar.
+                        ...((toCommission || (prev && prev.enviadoComision)) ? {
+                            enviadoComision: {
+                                ...((prev && prev.enviadoComision) || {}),
+                                ...(toCommission ? { [activeGradeUnit]: { at: sentAt, huella: gradeUnitFingerprint(getUnitObjByName({ units: finalUnits }, activeGradeUnit) || {}) } } : {})
+                            }
+                        } : {}),
                         // Sellos y devoluciones de la comisión: se conservan tal como están
                         ...(prev && prev.sellos ? { sellos: prev.sellos } : {}),
                         ...(prev && prev.devoluciones ? { devoluciones: prev.devoluciones } : {})
@@ -4048,7 +4071,9 @@
                 }
                 await loadReceivedGradebooksForClass(cls, true);
                 renderGradesUI();
-                showToast(`Cuadro "${courseTitle}" (${activeGradeUnit}) enviado al maestro guía en modo solo lectura.`, 'success');
+                showToast(toCommission
+                    ? `Cuadro "${courseTitle}" (${activeGradeUnit}) enviado a la Comisión de Evaluación para su sello (el guía también tiene esta versión).`
+                    : `Cuadro "${courseTitle}" (${activeGradeUnit}) enviado al maestro guía. Para que lo sellen, envíelo también a la Comisión.`, 'success');
             } catch (err) {
                 console.error('Error sendGradebookToGuide:', err);
                 if (err && err.code === 'permission-denied') {
@@ -4209,6 +4234,19 @@
             if (devolucionOf(item, unit)) return 'devuelto';
             return 'pendiente';
         }
+        // ¿El maestro envió esta unidad a la comisión y no la cambió después?
+        function sentToCommission(item, unit) {
+            const e = item ? pickUnitEntry(item.enviadoComision, unit) : null;
+            if (!e || typeof e !== 'object') return false;
+            const uObj = getUnitObjByName(item, unit);
+            return Boolean(uObj) && e.huella === gradeUnitFingerprint(uObj);
+        }
+        // Estado para la comisión: sellado, devuelto, pendiente (enviado a la comisión) o noEnviado (solo lo tiene el guía).
+        function commissionStateOf(item, unit) {
+            const st = sealStateOf(item, unit);
+            if (st !== 'pendiente') return st;
+            return sentToCommission(item, unit) ? 'pendiente' : 'noEnviado';
+        }
         function sealDateText(entry) {
             const ms = sealMs(entry);
             return ms ? new Date(ms).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -4220,6 +4258,7 @@
                 return `<span class="inline-block text-[10px] font-extrabold bg-emerald-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap" title="Sellado por ${escapeAttr(s.porNombre || 'la comisión')} ${escapeAttr(sealDateText(s))}">SELLADO</span>`;
             }
             if (st === 'devuelto') return `<span class="inline-block text-[10px] font-extrabold bg-orange-500 text-white px-1.5 py-0.5 rounded whitespace-nowrap" title="${escapeAttr(devolucionOf(item, unit).motivo || '')}">DEVUELTO</span>`;
+            if (!sentToCommission(item, unit)) return '<span class="inline-block text-[10px] font-extrabold bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded whitespace-nowrap" title="El maestro todavía no lo ha enviado a la Comisión de Evaluación">SIN ENVIAR A COMISIÓN</span>';
             return '<span class="inline-block text-[10px] font-extrabold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded whitespace-nowrap">POR SELLAR</span>';
         }
 
@@ -4307,7 +4346,7 @@
                 CNB_AREAS.forEach((areaName) => {
                     const src = getReceivedCoursebookForArea(receivedList, areaName, u);
                     if (src && !sealOf(src, u) && !out.some(o => o.src === src && o.unit === u)) {
-                        out.push({ unit: u, src, devuelto: Boolean(devolucionOf(src, u)) });
+                        out.push({ unit: u, src, devuelto: Boolean(devolucionOf(src, u)), noEnviado: !devolucionOf(src, u) && !sentToCommission(src, u) });
                     }
                 });
             });
@@ -4316,7 +4355,7 @@
         function checkSealsBeforeExport(receivedList, units, what) {
             const miss = unsealedSourcesFor(receivedList, units);
             if (miss.length === 0) return true;
-            const lines = miss.map(m => `• ${(m.src.courseName || '').trim()} — ${m.src.senderName || 'maestro sin nombre'} (${m.unit})${m.devuelto ? ': DEVUELTO al maestro' : ': por sellar'}`);
+            const lines = miss.map(m => `• ${(m.src.courseName || '').trim()} — ${m.src.senderName || 'maestro sin nombre'} (${m.unit})${m.devuelto ? ': DEVUELTO al maestro' : m.noEnviado ? ': el maestro no lo ha enviado a la comisión' : ': por sellar'}`);
             alert(`Todavía no se puede generar ${what}.\n\nLa Comisión de Evaluación aún no ha sellado ${miss.length === 1 ? 'este cuadro' : `estos ${miss.length} cuadros`}:\n\n${lines.join('\n')}\n\nCuando la comisión los selle, podrá generarlo.`);
             return false;
         }
@@ -4705,6 +4744,9 @@
                                     </button>
                                     <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'enviar')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-emerald-700">
                                         <i data-lucide="send" class="w-3.5 h-3.5"></i> Enviar al Guía
+                                    </button>
+                                    <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'comision')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                        <i data-lucide="stamp" class="w-3.5 h-3.5"></i> Enviar a la Comisión
                                     </button>
                                     <button type="button" onclick="event.stopPropagation(); courseMenuAction('${jsKey}', 'excel')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
                                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel Cotejo
@@ -7435,8 +7477,8 @@
             rows.forEach(r => r.cells.forEach((c, i) => { if (c.state !== 'ok') missing.push({ sec: r.sec, course: courses[i].name, state: c.state, item: c.item }); }));
             const totalCells = rows.length * courses.length;
             const okCount = totalCells - missing.length;
-            const sealCounts = { sellado: 0, pendiente: 0, devuelto: 0 };
-            rows.forEach(r => r.cells.forEach(c => { if (c.state === 'ok') sealCounts[sealStateOf(c.item, evUnit)]++; }));
+            const sealCounts = { sellado: 0, pendiente: 0, devuelto: 0, noEnviado: 0 };
+            rows.forEach(r => r.cells.forEach(c => { if (c.state === 'ok') sealCounts[commissionStateOf(c.item, evUnit)]++; }));
             const listSource = evConfigCursos.length > 0 ? 'Lista de cursos guardada por la comisión' : 'Sin lista guardada: se usan los cursos que ya se recibieron en alguna sección';
             const head = courses.map(c => `<th class="px-1.5 py-1.5 font-bold text-[10px] text-white align-bottom min-w-[64px] max-w-[90px]" title="${escapeAttr(c.name)}"><div class="line-clamp-3 leading-tight">${escapeAttr(c.name)}</div></th>`).join('');
             const body = rows.map(r => `
@@ -7471,6 +7513,7 @@
                     <span class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">Sellados: ${sealCounts.sellado}</span>
                     <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">Por sellar: ${sealCounts.pendiente}</span>
                     ${sealCounts.devuelto ? `<span class="px-2 py-1 rounded-lg bg-orange-500 text-white font-bold">Devueltos: ${sealCounts.devuelto}</span>` : ''}
+                    ${sealCounts.noEnviado ? `<span class="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold">No enviados a la comisión: ${sealCounts.noEnviado}</span>` : ''}
                     <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600">${escapeAttr(listSource)}</span>
                 </div>
                 ${courses.length === 0 ? '<p class="text-slate-500 py-4 text-center">Todavía no se ha recibido ningún cuadro. Puedes escribir la lista de cursos abajo.</p>' : `
@@ -7480,7 +7523,7 @@
                         <tbody>${body}</tbody>
                     </table>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-1"><b class="text-emerald-700">Sellado</b> = revisado y sellado por la comisión • <b class="text-amber-700">Sellar</b> = enviado con ${escapeAttr(evUnit)}, falta revisarlo y sellarlo (tócalo para abrirlo) • <b class="text-orange-600">Devuelto</b> = devuelto al maestro para corregir • "Sin" = envió el cuadro pero todavía sin esta unidad • ✗ no ha enviado el cuadro. El guía no puede generar el consolidado ni las tarjetas hasta que todos sus cuadros estén sellados.</p>`}
+                <p class="text-[10px] text-slate-500 mt-1"><b class="text-emerald-700">Sellado</b> = revisado y sellado por la comisión • <b class="text-amber-700">Sellar</b> = enviado con ${escapeAttr(evUnit)}, falta revisarlo y sellarlo (tócalo para abrirlo) • <b class="text-orange-600">Devuelto</b> = devuelto al maestro para corregir • <b>No enviado</b> = el maestro solo lo envió al guía, todavía no a la comisión • "Sin" = envió el cuadro pero todavía sin esta unidad • ✗ no ha enviado el cuadro. El guía no puede generar el consolidado ni las tarjetas hasta que todos sus cuadros estén sellados.</p>`}
                 ${evMySignatureSectionHtml()}
                 ${evSealImageSectionHtml()}
                 <details class="mt-3 border border-slate-200 rounded-xl p-2.5" ${courses.length === 0 ? 'open' : ''}>
@@ -7503,6 +7546,7 @@
                 return `<td class="text-center bg-emerald-50 cursor-pointer" ${click} title="${escapeAttr(title + ' • sellado por ' + (sl.porNombre || '') + ' ' + sealDateText(sl))}"><span class="inline-block px-1.5 py-0.5 rounded bg-emerald-600 text-white font-extrabold text-[10px]">✓ Sellado</span></td>`;
             }
             if (st === 'devuelto') return `<td class="text-center bg-orange-50 cursor-pointer" ${click} title="${escapeAttr(title + ' • devuelto: ' + (devolucionOf(item, evUnit).motivo || ''))}"><span class="inline-block px-1.5 py-0.5 rounded bg-orange-500 text-white font-extrabold text-[10px]">Devuelto</span></td>`;
+            if (!sentToCommission(item, evUnit)) return `<td class="text-center bg-slate-50" title="${escapeAttr(title + ' • el maestro lo envió al guía, pero todavía no a la comisión')}"><span class="inline-block px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold text-[10px] leading-tight">No enviado</span></td>`;
             return `<td class="text-center bg-amber-50 cursor-pointer" ${click} title="${escapeAttr(title + ' • falta sellar')}"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-navy-950 font-extrabold text-[10px] underline">Sellar</span></td>`;
         }
 
@@ -7675,7 +7719,7 @@
             const unit = sealCtx.unit;
             document.getElementById('sealModalTitle').textContent = `${(item.courseName || '').trim()} • ${evSectionLabel(sec.cls)}`;
             const uObj = getUnitObjByName(item, unit) || {};
-            const st = sealStateOf(item, unit);
+            const st = commissionStateOf(item, unit);
             const sl = sealOf(item, unit);
             const dv = devolucionOf(item, unit);
             const staleSeal = !sl && pickUnitEntry(item.sellos, unit);
@@ -7697,6 +7741,8 @@
                 ? `<div class="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 px-3 py-2"><b>SELLADO</b> por ${escapeAttr(sl.porNombre || '')} el ${escapeAttr(sealDateText(sl))}.</div>`
                 : st === 'devuelto'
                     ? `<div class="rounded-xl border-2 border-orange-500 bg-orange-50 text-orange-900 px-3 py-2"><b>DEVUELTO</b> al maestro por ${escapeAttr(dv.porNombre || '')} el ${escapeAttr(sealDateText(dv))}.<br><b>Motivo:</b> ${escapeAttr(dv.motivo || '')}<br><span class="text-[11px]">Todavía no lo ha reenviado. Puede sellarlo de todos modos si ya está correcto.</span></div>`
+                    : st === 'noEnviado'
+                        ? `<div class="rounded-xl border border-slate-300 bg-slate-50 text-slate-700 px-3 py-2"><b>NO ENVIADO A LA COMISIÓN.</b> El maestro solo lo envió al guía${pickUnitEntry(item.enviadoComision, unit) ? ' (o lo cambió después de enviarlo a la comisión)' : ''}. Se podrá sellar cuando el maestro use "Enviar a la Comisión".</div>`
                     : `<div class="rounded-xl border border-amber-400 bg-amber-50 text-amber-900 px-3 py-2"><b>POR SELLAR.</b> Revise las notas y séllelo, o devuélvalo al maestro con el motivo.${staleSeal ? '<br><span class="text-[11px]">Tenía un sello anterior, pero el cuadro cambió después: hay que volver a revisarlo.</span>' : ''}</div>`;
             body.innerHTML = `
                 <div class="space-y-2">
@@ -7716,12 +7762,13 @@
                         </div>
                     </div>
                     <button type="button" onclick="evOpenCuadroView()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="table-2" class="w-4 h-4 text-crimson-600"></i> Ver el cuadro completo</button>
+ ${st === 'noEnviado' ? '' : `
                     ${st === 'sellado' ? '' : `<button type="button" id="sealDoButton" onclick="evSealDo()" class="w-full px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center justify-center gap-1.5"><i data-lucide="stamp" class="w-4 h-4"></i> Sellar ${escapeAttr(unit)}</button>`}
                     <div class="border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                         <label for="sealReturnReason" class="font-bold text-navy-900 block">${st === 'sellado' ? 'Quitar el sello y devolver al maestro' : 'Devolver al maestro para que corrija'}</label>
                         <textarea id="sealReturnReason" rows="2" maxlength="500" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs" placeholder="Motivo (ej. falta la nota de examen de 3 alumnos)"></textarea>
                         <button type="button" id="sealReturnButton" onclick="evReturnDo()" class="w-full px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="undo-2" class="w-4 h-4"></i> ${st === 'sellado' ? 'Quitar sello y devolver' : 'Devolver al maestro'}</button>
-                    </div>
+                    </div>`}
                 </div>`;
             lucide.createIcons();
         }
@@ -7807,6 +7854,7 @@
             if (!fresh) return 'missing';
             const freshUnit = getUnitObjByName(fresh, unit);
             if (!freshUnit || gradeUnitFingerprint(freshUnit) !== shown) return 'changed';
+            if (!sentToCommission(fresh, unit) && !devolucionOf(fresh, unit)) return 'changed';
             const at = new Date().toISOString();
             await updateDoc(doc(db, "aulas_catalogo", sec.cls._docId || sec.cls.id, "cuadros_enviados", fresh.id),
                 new FieldPath('sellos', unit), { porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp(), huella: gradeUnitFingerprint(freshUnit) },
@@ -7817,7 +7865,7 @@
 
         // ---------- Sellar todos los cuadros de una sección, excepto los que se desmarquen ----------
         function evBulkCandidates(sec) {
-            return (sec.items || []).filter(it => getSentUnitsOfItem(it).includes(evUnit) && sealStateOf(it, evUnit) !== 'sellado')
+            return (sec.items || []).filter(it => getSentUnitsOfItem(it).includes(evUnit) && ['pendiente', 'devuelto'].includes(commissionStateOf(it, evUnit)))
                 .sort((a, b) => (a.courseName || '').localeCompare(b.courseName || '', 'es'));
         }
         window.evOpenBulkSeal = (secId) => {
