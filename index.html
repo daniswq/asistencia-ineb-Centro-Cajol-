@@ -860,6 +860,20 @@
         </div>
     </div>
 
+    <!-- Cuadro completo para la comisión: se ve en la app sin descargar nada -->
+    <div id="cuadroViewModal" onclick="if(event.target === this) closeCuadroView()" class="hidden fixed inset-0 z-50 bg-navy-950/80 flex items-center justify-center p-1 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl border-t-4 border-navy-900 flex flex-col" style="max-height: 96vh; max-height: 96dvh;">
+            <div class="flex items-start justify-between gap-2 px-3 pt-3 pb-2 border-b border-slate-100">
+                <div class="min-w-0">
+                    <h3 id="cuadroViewTitle" class="font-bold text-navy-900 text-sm leading-tight">Cuadro</h3>
+                    <p id="cuadroViewSub" class="text-[11px] text-slate-500"></p>
+                </div>
+                <button type="button" onclick="closeCuadroView()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100 shrink-0" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="cuadroViewBody" class="overflow-auto min-h-0 flex-1 p-2 text-xs"></div>
+        </div>
+    </div>
+
     <!-- Firma del maestro: se dibuja con el dedo una vez y se guarda -->
     <div id="signatureModal" onclick="if(event.target === this) closeSignatureModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs">
@@ -7587,7 +7601,7 @@
                             </table>
                         </div>
                     </div>
-                    <button type="button" onclick="evSealPdf()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="file-text" class="w-4 h-4 text-crimson-600"></i> Ver el cuadro completo (PDF)</button>
+                    <button type="button" onclick="evOpenCuadroView()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="table-2" class="w-4 h-4 text-crimson-600"></i> Ver el cuadro completo</button>
                     ${st === 'sellado' ? '' : `<button type="button" id="sealDoButton" onclick="evSealDo()" class="w-full px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center justify-center gap-1.5"><i data-lucide="stamp" class="w-4 h-4"></i> Sellar ${escapeAttr(unit)}</button>`}
                     <div class="border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                         <label for="sealReturnReason" class="font-bold text-navy-900 block">${st === 'sellado' ? 'Quitar el sello y devolver al maestro' : 'Devolver al maestro para que corrija'}</label>
@@ -7597,6 +7611,52 @@
                 </div>`;
             lucide.createIcons();
         }
+
+        // Cuadro completo (actividades, zona, examen y total) dentro de la app, sin descargar el PDF.
+        window.evOpenCuadroView = () => {
+            const { sec, item } = evFindSealTarget();
+            if (!sec || !item) return;
+            const unit = sealCtx.unit;
+            const uObj = getUnitObjByName(item, unit) || {};
+            const acts = Array.isArray(uObj.activities) && uObj.activities.length === 10 ? uObj.activities : DEFAULT_ACTIVITIES;
+            const zonaMax = acts.reduce((sum, a) => sum + (Number(a && a.max) || 0), 0);
+            const examMax = Number(uObj.examMax) || 30;
+            const fmt = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v))) ? '' : String(Math.round(Number(v) * 100) / 100);
+            const th = 'px-1 py-1 border border-slate-300 text-center align-bottom';
+            const head = `<tr class="text-white text-[10px]" style="background-color:#0B1F3F">
+                    <th class="px-1 py-1 border border-slate-300 text-center align-bottom sticky left-0" style="background-color:#0B1F3F; width: 2rem; min-width: 2rem;">No.</th>
+                    <th class="px-1.5 py-1 border border-slate-300 text-left align-bottom sticky" style="background-color:#0B1F3F; left: 2rem; min-width: 9rem;">Alumno</th>
+                    ${acts.map((a, i) => `<th class="${th}" style="min-width: 2.6rem;"><div class="font-semibold leading-tight line-clamp-3">${escapeAttr((a && a.name) || 'Actividad ' + (i + 1))}</div><div class="text-amber-300">${escapeAttr(String(Number(a && a.max) || 0))}</div></th>`).join('')}
+                    <th class="${th}">Zona<div class="text-amber-300">${zonaMax}</div></th>
+                    <th class="${th}">Examen<div class="text-amber-300">${examMax}</div></th>
+                    <th class="${th}" style="background-color:#8C1D2F">Total<div class="text-amber-300">${zonaMax + examMax}</div></th>
+                </tr>`;
+            const td = 'px-1 py-1 border border-slate-200 text-center';
+            const rows = (sec.cls.students || []).map((stu) => {
+                const e = resolveStudentScoreEntry(uObj, stu) || {};
+                const a = Array.isArray(e.acts) ? e.acts : [];
+                const has = hasStudentScoreInUnit(uObj, stu);
+                const t = has ? computeStudentGradeTotals(uObj, stu) : null;
+                const low = t && Number(t.total) < 60;
+                const bg = stu.active === false ? 'bg-red-50' : 'bg-white';
+                return `<tr class="${bg}">
+                    <td class="${td} sticky left-0 ${bg} text-slate-500" style="width: 2rem; min-width: 2rem;">${escapeAttr(stu.id)}</td>
+                    <td class="px-1.5 py-1 border border-slate-200 text-left sticky ${bg}" style="left: 2rem;">${escapeAttr(stu.name || '')}${stu.active === false ? ' <span class="text-[9px] font-bold text-crimson-700">RETIRADO</span>' : ''}</td>
+                    ${Array.from({ length: 10 }, (_, i) => `<td class="${td}">${escapeAttr(fmt(a[i]))}</td>`).join('')}
+                    <td class="${td} font-bold bg-indigo-50">${t ? escapeAttr(fmt(t.zona)) : ''}</td>
+                    <td class="${td} font-bold">${t ? escapeAttr(fmt(t.exam)) : ''}</td>
+                    <td class="${td} font-extrabold ${low ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50'}">${t ? escapeAttr(fmt(t.total)) : ''}</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('cuadroViewTitle').textContent = `${(item.courseName || '').trim()} • ${evSectionLabel(sec.cls)}`;
+            document.getElementById('cuadroViewSub').textContent = `${unit} • Maestro: ${item.senderName || ''}${sentAtOf(item, unit) ? ' • enviado ' + sentAtOf(item, unit) : ''}`;
+            document.getElementById('cuadroViewBody').innerHTML = `
+                <table class="border-collapse text-[11px] min-w-full"><thead>${head}</thead><tbody>${rows || `<tr><td colspan="15" class="${td} text-slate-500">Sin alumnos.</td></tr>`}</tbody></table>
+                <p class="text-[10px] text-slate-500 mt-2">Deslice hacia los lados para ver todas las actividades.</p>`;
+            document.getElementById('cuadroViewModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+        window.closeCuadroView = () => document.getElementById('cuadroViewModal').classList.add('hidden');
 
         window.evSealPdf = async () => {
             const { sec, item } = evFindSealTarget();
@@ -11475,7 +11535,7 @@
             ['registerStudentModal', 'closeRegisterStudentModal'], ['guardianInfoModal', 'closeGuardianInfoModal'],
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
-            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'],
+            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'],
             ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
