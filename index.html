@@ -4634,7 +4634,7 @@
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <div class="min-w-0">
                                     <span class="font-bold text-navy-900 break-words">${escapeAttr(item.name)}</span>
-                                    ${returnedBySheet[item.key] ? returnedBySheet[item.key].map(r => `<div class="mt-0.5 text-[10px] leading-tight"><span class="inline-block font-extrabold text-white px-1.5 py-0.5 rounded" style="background-color:#F97316">DEVUELTO · ${escapeAttr(r.u)}</span> <span class="font-semibold" style="color:#9A3412">${escapeAttr((r.d && r.d.motivo) || '')}</span></div>`).join('') : ''}
+                                    ${returnedBySheet[item.key] ? returnedBySheet[item.key].map(r => `<div class="mt-0.5 text-[10px] leading-tight"><span class="inline-block font-extrabold text-white px-1.5 py-0.5 rounded" style="background-color:#F97316">Devuelto ${escapeAttr(r.u)}</span></div>`).join('') : ''}
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
