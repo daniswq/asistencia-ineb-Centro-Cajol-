@@ -542,6 +542,7 @@
                                     <i data-lucide="book-open" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <span>Mis Cursos</span>
                                     <span id="myCoursesCountBadge" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
+                                    <span id="myCoursesReturnedBadge" style="background-color:#F97316" class="hidden text-[11px] font-extrabold text-white px-2 py-0.5 rounded-full animate-pulse" title="Cuadros que la Comisión de Evaluación te devolvió">0</span>
                                 </button>
                                 <button type="button" id="btnSubtabOptions" onclick="openNewCourseSheetModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-300 shrink-0"></i>
@@ -3402,9 +3403,38 @@
         // Estado del sello del cuadro propio (se consulta al servidor como máximo cada minuto por cuadro).
         const mySentStatusCache = {};
         const mySentStatusLoading = {};
-        function myPayloadIdFor() {
+        function myPayloadIdFor(sheetId) {
             if (!currentUser) return '';
-            return `${currentUser.uid}_${String(activeSheetId || 'sheet_default').replace(/[\/\\]+/g, '_')}`;
+            return `${currentUser.uid}_${String(sheetId || activeSheetId || 'sheet_default').replace(/[\/\\]+/g, '_')}`;
+        }
+        // Lee de una vez los cuadros que este maestro envió en un grado (como máximo cada minuto),
+        // para marcar en Mis Cursos los que la comisión devolvió.
+        const mySentClassLoadedAt = {};
+        const mySentClassLoading = {};
+        function refreshMySentForClass(cls, force = false) {
+            if (!cls || !currentUser || mySentClassLoading[cls.id]) return;
+            if (!force && Date.now() - (mySentClassLoadedAt[cls.id] || 0) < 60000) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+            mySentClassLoading[cls.id] = true;
+            mySentClassLoadedAt[cls.id] = Date.now();
+            const ref = collection(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados");
+            getDocs(query(ref, where('senderUid', '==', currentUser.uid)))
+                .then((snap) => {
+                    const now = Date.now();
+                    let changed = false;
+                    snap.forEach((d) => {
+                        const prevData = (mySentStatusCache[d.id] || {}).data;
+                        const data = d.data();
+                        if (!prevData || JSON.stringify(prevData.devoluciones || null) !== JSON.stringify(data.devoluciones || null) ||
+                            JSON.stringify(prevData.sellos || null) !== JSON.stringify(data.sellos || null) ||
+                            JSON.stringify(prevData.unidadesEnviadas || null) !== JSON.stringify(data.unidadesEnviadas || null)) changed = true;
+                        mySentStatusCache[d.id] = { data, at: now };
+                    });
+                    const active = getActiveClass();
+                    if (changed && active && active.id === cls.id) renderGradesUI();
+                })
+                .catch((err) => console.warn('No se pudo revisar el estado de tus cuadros:', err))
+                .finally(() => { mySentClassLoading[cls.id] = false; });
         }
         function updateSealStatusBanner(cls, isReadOnlyMode) {
             const el = document.getElementById('sealStatusBanner');
@@ -3955,6 +3985,7 @@
                 };
                 await setDoc(payloadRef, docBody);
                 delete mySentStatusCache[payloadId];
+                refreshMySentForClass(cls, true);
                 const sentSheet = myGradebooksByClass[cls.id] && myGradebooksByClass[cls.id].sheets
                     ? myGradebooksByClass[cls.id].sheets[activeSheetId] : null;
                 if (sentSheet && cleanUnits[activeGradeUnit]) {
@@ -4572,6 +4603,21 @@
                 .filter(item => Boolean(item.name));
             const myCoursesBadge = document.getElementById('myCoursesCountBadge');
             if (myCoursesBadge) myCoursesBadge.textContent = createdSheetsList.length;
+            // Cuadros que la Comisión de Evaluación le devolvió al maestro en este grado
+            refreshMySentForClass(cls);
+            const returnedBySheet = {};
+            createdSheetsList.forEach((it) => {
+                const sent = (mySentStatusCache[myPayloadIdFor(it.key)] || {}).data;
+                const units = sent ? UNIT_KEYS.filter(u => getSentUnitsOfItem(sent).includes(u) && sealStateOf(sent, u) === 'devuelto') : [];
+                if (units.length) returnedBySheet[it.key] = units.map(u => ({ u, d: devolucionOf(sent, u) }));
+            });
+            const returnedCount = Object.keys(returnedBySheet).length;
+            const returnedBadge = document.getElementById('myCoursesReturnedBadge');
+            if (returnedBadge) {
+                returnedBadge.textContent = returnedCount;
+                returnedBadge.classList.toggle('hidden', returnedCount === 0);
+                returnedBadge.title = returnedCount === 1 ? 'La comisión te devolvió 1 cuadro' : `La comisión te devolvió ${returnedCount} cuadros`;
+            }
             const myCoursesPanel = document.getElementById('myCoursesPanel');
             const myCoursesList = document.getElementById('myCoursesList');
             if (myCoursesPanel && myCoursesList) {
@@ -4586,7 +4632,10 @@
                         <div onclick="tapMyCourseItem('${jsKey}')" title="Clic para seleccionar, doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
-                                <span class="font-bold text-navy-900 break-words min-w-0">${escapeAttr(item.name)}</span>
+                                <div class="min-w-0">
+                                    <span class="font-bold text-navy-900 break-words">${escapeAttr(item.name)}</span>
+                                    ${returnedBySheet[item.key] ? returnedBySheet[item.key].map(r => `<div class="mt-0.5 text-[10px] leading-tight"><span class="inline-block font-extrabold text-white px-1.5 py-0.5 rounded" style="background-color:#F97316">DEVUELTO · ${escapeAttr(r.u)}</span> <span class="font-semibold" style="color:#9A3412">${escapeAttr((r.d && r.d.motivo) || '')}</span></div>`).join('') : ''}
+                                </div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-[11px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded min-w-[28px] text-center" title="Última unidad: ${escapeAttr(item.lastUnit)}">${UNIT_ROMAN[item.lastUnit] || 'I'}</span>
