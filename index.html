@@ -617,6 +617,9 @@
                                     <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('excel')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
                                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel Cotejo
                                     </button>
+                                    <button type="button" onclick="event.stopPropagation(); document.querySelectorAll('.sent-item-menu').forEach(e => e.classList.add('hidden')); openSignatureModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
+                                        <i data-lucide="pen-line" class="w-3.5 h-3.5"></i> Mi firma
+                                    </button>
                                     <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('pdf')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-crimson-600">
                                         <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF Cotejo
                                     </button>
@@ -979,6 +982,10 @@
                 <button type="button" onclick="closeGradesOptionsModal(); exportGradesToExcel();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
                     <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                     <span>Excel Cotejo</span>
+                </button>
+                <button type="button" onclick="closeGradesOptionsModal(); openSignatureModal();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center gap-2.5 text-left">
+                    <i data-lucide="pen-line" class="w-4 h-4 text-navy-900 shrink-0"></i>
+                    <span>Mi firma</span>
                 </button>
                 <button type="button" onclick="closeGradesOptionsModal(); exportGradesToPdf();" class="w-full px-3.5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-2.5 text-left">
                     <i data-lucide="file-text" class="w-4 h-4 text-white shrink-0"></i>
@@ -4450,7 +4457,8 @@
                 teacherName: item.senderName || 'Docente',
                 unitName: activeGradeUnit,
                 unitObj: getActiveReadOnlyUnitObj(item),
-                seal: sealOf(item, activeGradeUnit)
+                seal: sealOf(item, activeGradeUnit),
+                teacherUid: item.senderUid || null
             });
         };
 
@@ -5128,7 +5136,7 @@
         }
 
         // PDF del cuadro de cotejo (mismo contenido que el Excel): hoja carta vertical, márgenes mínimos.
-        async function exportGradebookDataToPdf(cls, { courseName, teacherName, unitName, unitObj, seal = null }) {
+        async function exportGradebookDataToPdf(cls, { courseName, teacherName, unitName, unitObj, seal = null, teacherUid = null }) {
             let JsPDF;
             try {
                 JsPDF = await loadJsPdf();
@@ -5167,9 +5175,10 @@
             const colX = [];
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
             const xEnd = M + W;
-            const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_SIG = seal ? 84 : 44;
             const sealImg = seal ? await sealImageDataUrl() : null;
             const sigImg = seal ? await loadSignature(seal.porUid) : null;
+            const teacherSigImg = teacherUid ? await loadSignature(teacherUid) : null;
+            const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_SIG = (seal || teacherSigImg) ? 84 : 44;
             const LIGHT = [226, 232, 240], ROTFILL = [203, 213, 225], NAVY = [11, 31, 63], NAVY2 = [20, 40, 79], MAROON = [140, 29, 47];
             const DARK = [15, 23, 42], WHITE = [255, 255, 255];
             const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 0, 0];
@@ -5265,7 +5274,7 @@
                 });
                 y += rowH;
             });
-            const sigY = y + H_SIG - (seal ? 22 : 14);
+            const sigY = y + H_SIG - ((seal || teacherSigImg) ? 22 : 14);
             pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
             const leftX1 = colX[1], leftX2 = colX[6];
@@ -5280,6 +5289,9 @@
             txt('COMISIÓN DE EVALUACIÓN', leftX1, sigY + 1, leftX2 - leftX1, 11, { bold: true, size: 8 });
             if (seal) txt(`Sellado por: ${String(seal.porNombre || '').toUpperCase()}${sealDateText(seal) ? ' • ' + sealDateText(seal) : ''}`, leftX1, sigY + 10, leftX2 - leftX1, 10, { size: 6.5 });
             const rightX1 = colX[9];
+            if (teacherSigImg) drawSignatureOnPdf(pdf, teacherSigImg, (rightX1 + xEnd) / 2, sigY + 6, (xEnd - rightX1) * 0.8, 46);
+            pdf.setDrawColor(0, 0, 0);
+            pdf.setLineWidth(0.8);
             pdf.line(rightX1, sigY, xEnd, sigY);
             txt(`DOCENTE: ${teacherUpper}`, rightX1, sigY + 1, xEnd - rightX1, 11, { bold: true, size: 8 });
             pdf.save(`Cotejo_${cls.grade}_${cls.section}_${courseUpper}_${unitUpper}.pdf`.replace(/\s+/g, '_'));
@@ -5295,12 +5307,19 @@
                     teacherName: loadedReadOnlyItem.senderName || 'Docente',
                     unitName: activeGradeUnit,
                     unitObj: getActiveReadOnlyUnitObj(loadedReadOnlyItem),
-                    seal: sealOf(loadedReadOnlyItem, activeGradeUnit)
+                    seal: sealOf(loadedReadOnlyItem, activeGradeUnit),
+                    teacherUid: loadedReadOnlyItem.senderUid || null
                 });
                 return;
             }
             const gb = getOrCreateClassGradebook(cls.id);
             const teacherName = document.getElementById('currentTeacherName')?.textContent?.trim() || (currentUser && (currentUser.displayName || currentUser.email)) || 'Docente';
+            if (!currentUser) return;
+            if (!(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.exportGradesToPdf(),
+                    'Antes de generar el PDF, registre su firma: firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en sus cuadros.');
+                return;
+            }
             const mine = (mySentStatusCache[myPayloadIdFor()] || {}).data;
             const mySeal = mine ? sealOf(mine, activeGradeUnit) : null;
             await exportGradebookDataToPdf(cls, {
@@ -5308,6 +5327,7 @@
                 teacherName,
                 unitName: activeGradeUnit,
                 unitObj: gb.units[activeGradeUnit],
+                teacherUid: currentUser.uid,
                 seal: (mySeal && gb.units[activeGradeUnit] && gradeUnitFingerprint(gb.units[activeGradeUnit]) === mySeal.huella) ? mySeal : null
             });
         };
@@ -7656,11 +7676,11 @@
             sigPad.ctx.clearRect(0, 0, sigPad.canvas.width, sigPad.canvas.height);
             Object.assign(sigPad, { ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
         };
-        window.openSignatureModal = (afterSave = null) => {
+        window.openSignatureModal = (afterSave = null, hint = '') => {
             sigAfterSave = typeof afterSave === 'function' ? afterSave : null;
-            document.getElementById('signatureHint').textContent = sigAfterSave
+            document.getElementById('signatureHint').textContent = hint ? hint : sigAfterSave
                 ? 'Antes de sellar, registre su firma: firme con el dedo dentro del recuadro. Se guarda una sola vez y sale junto al sello.'
-                : 'Firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en los cuadros y consolidados que usted selle.';
+                : (isEvaluationCommission() ? 'Firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en sus cuadros y en los cuadros y consolidados que usted selle.' : 'Firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en sus cuadros (PDF Cotejo).');
             document.getElementById('signatureModal').classList.remove('hidden');
             requestAnimationFrame(setupSignaturePad);
             lucide.createIcons();
@@ -7849,7 +7869,8 @@
                 teacherName: item.senderName || 'Docente',
                 unitName: unit,
                 unitObj: getUnitObjByName(item, unit) || {},
-                seal: sealOf(item, unit)
+                seal: sealOf(item, unit),
+                teacherUid: item.senderUid || null
             });
         };
 
