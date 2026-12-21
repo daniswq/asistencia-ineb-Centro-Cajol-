@@ -7346,6 +7346,20 @@
             return Array.from(seen, ([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
         }
 
+        // Lo que ve la comisión: solo las unidades que el maestro le envió (o que ya selló/devolvió).
+        // Lo enviado solo al guía no aparece; si no queda ninguna unidad, el cuadro no existe para la comisión.
+        function evCommissionView(raw) {
+            const visible = getSentUnitsOfItem(raw).filter(u => commissionStateOf(raw, u) !== 'noEnviado');
+            if (visible.length === 0) return null;
+            const keep = (map) => {
+                if (!map || typeof map !== 'object') return map;
+                const out = {};
+                Object.keys(map).forEach(k => { if (visible.includes(normalizeUnitName(k))) out[k] = map[k]; });
+                return out;
+            };
+            return { ...raw, units: keep(raw.units), unidadesEnviadas: keep(raw.unidadesEnviadas) };
+        }
+
         function evFindItem(sec, courseKey) {
             const same = sec.items.filter(it => evCourseKey(it.courseName) === courseKey)
                 .sort((a, b) => itemSentMs(b) - itemSentMs(a));
@@ -7388,7 +7402,8 @@
                         const items = [];
                         snap.forEach(d => {
                             const raw = d.data();
-                            if (raw && (raw.courseName || '').trim()) items.push({ ...raw, id: raw.id || d.id });
+                            const view = raw && (raw.courseName || '').trim() ? evCommissionView({ ...raw, id: raw.id || d.id }) : null;
+                            if (view) items.push(view);
                         });
                         items.sort((a, b) => (a.courseName || '').localeCompare(b.courseName || '', 'es'));
                         return { cls, items };
@@ -7516,7 +7531,6 @@
                     <span class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">Sellados: ${sealCounts.sellado}</span>
                     <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">Por sellar: ${sealCounts.pendiente}</span>
                     ${sealCounts.devuelto ? `<span class="px-2 py-1 rounded-lg bg-orange-500 text-white font-bold">Devueltos: ${sealCounts.devuelto}</span>` : ''}
-                    ${sealCounts.noEnviado ? `<span class="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold">No enviados a la comisión: ${sealCounts.noEnviado}</span>` : ''}
                     <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600">${escapeAttr(listSource)}</span>
                 </div>
                 ${courses.length === 0 ? '<p class="text-slate-500 py-4 text-center">Todavía no se ha recibido ningún cuadro. Puedes escribir la lista de cursos abajo.</p>' : `
@@ -7526,7 +7540,7 @@
                         <tbody>${body}</tbody>
                     </table>
                 </div>
-                <p class="text-[10px] text-slate-500 mt-1"><b class="text-emerald-700">Sellado</b> = revisado y sellado por la comisión • <b class="text-amber-700">Sellar</b> = enviado con ${escapeAttr(evUnit)}, falta revisarlo y sellarlo (tócalo para abrirlo) • <b class="text-orange-600">Devuelto</b> = devuelto al maestro para corregir • <b>No enviado</b> = el maestro solo lo envió al guía, todavía no a la comisión • "Sin" = envió el cuadro pero todavía sin esta unidad • ✗ no ha enviado el cuadro. El guía no puede generar el consolidado ni las tarjetas hasta que todos sus cuadros estén sellados.</p>`}
+                <p class="text-[10px] text-slate-500 mt-1"><b class="text-emerald-700">Sellado</b> = revisado y sellado por la comisión • <b class="text-amber-700">Sellar</b> = enviado con ${escapeAttr(evUnit)}, falta revisarlo y sellarlo (tócalo para abrirlo) • <b class="text-orange-600">Devuelto</b> = devuelto al maestro para corregir • "Sin" = envió el cuadro pero todavía sin esta unidad • ✗ no ha enviado el cuadro. El guía no puede generar el consolidado ni las tarjetas hasta que todos sus cuadros estén sellados.</p>`}
                 ${evMySignatureSectionHtml()}
                 ${evSealImageSectionHtml()}
                 <details class="mt-3 border border-slate-200 rounded-xl p-2.5" ${courses.length === 0 ? 'open' : ''}>
@@ -7844,9 +7858,9 @@
             const ref = doc(db, "aulas_catalogo", sec.cls._docId || sec.cls.id, "cuadros_enviados", item.id);
             const snap = await getDocFromServer(ref);
             if (!snap.exists()) return null;
-            const fresh = { ...snap.data(), id: snap.data().id || snap.id };
+            const fresh = evCommissionView({ ...snap.data(), id: snap.data().id || snap.id });
             const idx = sec.items.indexOf(item);
-            if (idx >= 0) sec.items[idx] = fresh;
+            if (idx >= 0) { if (fresh) sec.items[idx] = fresh; else sec.items.splice(idx, 1); }
             return fresh;
         }
 
