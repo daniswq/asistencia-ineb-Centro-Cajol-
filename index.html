@@ -554,7 +554,7 @@
                                     <span>Cuadro cursos</span>
                                     <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
-                                <button type="button" id="btnSubtabFirmas" onclick="openFirmasModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabFirmas" onclick="openFirmasPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
                                     <i data-lucide="pen-line" class="w-4 h-4 text-amber-300 shrink-0"></i>
                                     <span>Mi firma</span>
                                 </button>
@@ -568,6 +568,10 @@
                                 </p>
                             </div>
                             <div id="myCoursesList" class="space-y-1.5"></div>
+                        </div>
+                        <div id="firmasPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs">
+                            <p id="firmasModalTitle" class="text-xs font-bold text-navy-900 flex items-center gap-1.5"></p>
+                            <div id="firmasModalBody"></div>
                         </div>
                         <div id="loadedReadOnlyBanner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                             <div class="text-navy-900">
@@ -884,15 +888,6 @@
     </div>
 
     <!-- Firma del maestro: se dibuja con el dedo una vez y se guarda -->
-    <div id="firmasModal" onclick="if(event.target === this) closeFirmasModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs max-h-[92vh] overflow-y-auto">
-            <div class="flex items-center justify-between gap-2 mb-2">
-                <h3 id="firmasModalTitle" class="font-bold text-navy-900 text-sm flex items-center gap-2"><i data-lucide="pen-line" class="w-5 h-5"></i> Mi firma</h3>
-                <button type="button" onclick="closeFirmasModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
-            </div>
-            <div id="firmasModalBody"></div>
-        </div>
-    </div>
     <div id="signatureModal" onclick="if(event.target === this) closeSignatureModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs">
             <div class="flex items-center justify-between gap-2 mb-2">
@@ -1478,6 +1473,7 @@
         let readOnlyChangedCells = null;
         let showReceivedPanel = false;
         let showMyCoursesPanel = true;
+        let showFirmasPanel = false;
         let selectedReportStudentId = null;
         let selectedGradeStudentId = null;
         let activeGradeUnit = 'Primera Unidad';
@@ -2912,10 +2908,13 @@
             if (!isGuide && showReceivedPanel) {
                 showReceivedPanel = false;
                 showMyCoursesPanel = true;
+                showFirmasPanel = false;
             }
             if (btnCourses) {
-                btnCourses.classList.toggle('is-selected-subtab', Boolean(showMyCoursesPanel && !showReceivedPanel));
+                btnCourses.classList.toggle('is-selected-subtab', Boolean(showMyCoursesPanel && !showReceivedPanel && !showFirmasPanel));
             }
+            const btnFirmas = document.getElementById('btnSubtabFirmas');
+            if (btnFirmas) btnFirmas.classList.toggle('is-selected-subtab', Boolean(showFirmasPanel));
         }
 
         window.openGradesOptionsModal = () => {
@@ -2939,6 +2938,7 @@
             readOnlyOpenedFromUnit = null;
             showReceivedPanel = true;
             showMyCoursesPanel = false;
+            showFirmasPanel = false;
             syncGradesSubtabButtons();
             renderGradesUI();
             loadReceivedGradebooksForClass(cls).then(() => {
@@ -2955,6 +2955,7 @@
                 if (clsMc) applyActiveSheetUnit(clsMc.id);
             }
             showMyCoursesPanel = true;
+            showFirmasPanel = false;
             showReceivedPanel = false;
             syncGradesSubtabButtons();
             renderGradesUI();
@@ -2967,6 +2968,7 @@
             if (!myGradebooksByClass[cls.id].sheets[sheetKey]) return;
             loadedReadOnlyItem = null;
             showMyCoursesPanel = false;
+            showFirmasPanel = false;
             showReceivedPanel = false;
             syncGradesSubtabButtons();
             activeSheetId = sheetKey;
@@ -3728,6 +3730,7 @@
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
+            showFirmasPanel = false;
             syncGradesSubtabButtons();
             document.getElementById('newCourseSheetName').value = '';
             document.getElementById('newCourseSheetModal').classList.remove('hidden');
@@ -3758,6 +3761,7 @@
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
+            showFirmasPanel = false;
             syncGradesSubtabButtons();
             window.closeNewCourseSheetModal();
             renderGradesUI();
@@ -3835,6 +3839,7 @@
             }
             loadedReadOnlyItem = null;
             showMyCoursesPanel = false;
+            showFirmasPanel = false;
             syncGradesSubtabButtons();
             activeSheetId = document.getElementById('gradebookSheetSelector').value;
             ensureClassSheetsStructure(cls.id);
@@ -4427,6 +4432,7 @@
             loadedReadOnlyItem = item;
             showReceivedPanel = false;
             showMyCoursesPanel = false;
+            showFirmasPanel = false;
             syncGradesSubtabButtons();
             renderGradesUI();
             document.getElementById('gradesTableContainer')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -4817,7 +4823,10 @@
             const items = getGuideOnlyReceivedList(cls);
             const receivedCount = document.getElementById('receivedGradebooksCount');
             if (receivedCount) receivedCount.textContent = items.length;
-            const hideTopAndTable = (isGuide && showReceivedPanel) || showMyCoursesPanel;
+            const hideTopAndTable = (isGuide && showReceivedPanel) || showMyCoursesPanel || showFirmasPanel;
+            const firmasPanelEl = document.getElementById('firmasPanel');
+            if (firmasPanelEl) firmasPanelEl.classList.toggle('hidden', !showFirmasPanel);
+            if (showFirmasPanel) renderFirmasModal();
             const topControls = document.getElementById('gradebookTopControls');
             if (topControls) topControls.classList.toggle('hidden', hideTopAndTable);
             const receivedPanel = document.getElementById('receivedGradebooksPanel');
@@ -5360,10 +5369,6 @@
                 teacherName,
                 unitName: activeGradeUnit,
                 unitObj: gb.units[activeGradeUnit],
-                teacherUid: (() => {
-                    const f = mine ? firmaDocenteOf(mine, activeGradeUnit) : null;
-                    return f && gb.units[activeGradeUnit] && gradeUnitFingerprint(gb.units[activeGradeUnit]) === f.huella ? currentUser.uid : null;
-                })(),
                 seal: (mySeal && gb.units[activeGradeUnit] && gradeUnitFingerprint(gb.units[activeGradeUnit]) === mySeal.huella) ? mySeal : null
             });
         };
@@ -7739,17 +7744,29 @@
         function firmasClassLabel(cls) {
             return `${cls.grade || ''} - ${cls.section || ''}`.trim();
         }
-        window.openFirmasModal = () => {
+        window.openFirmasPanel = () => {
             if (!currentUser) return;
+            if (loadedReadOnlyItem) {
+                loadedReadOnlyItem = null;
+                readOnlyChangedCells = null;
+                readOnlyOpenedFromUnit = null;
+                const c = getActiveClass();
+                if (c) applyActiveSheetUnit(c.id);
+            }
+            showMyCoursesPanel = false;
+            showReceivedPanel = false;
+            showFirmasPanel = true;
             firmasView = 'menu';
-            document.getElementById('firmasModal').classList.remove('hidden');
-            renderFirmasModal();
+            syncGradesSubtabButtons();
+            renderGradesUI();
             loadSignature(currentUser.uid).then(() => renderFirmasModal());
         };
-        window.closeFirmasModal = () => document.getElementById('firmasModal').classList.add('hidden');
+        window.openFirmasModal = window.openFirmasPanel;
+        window.closeFirmasModal = () => window.openMyCoursesPanel();
         window.firmasGo = (view) => {
             firmasView = view;
             const active = getActiveClass();
+            if (!firmasUnit) firmasUnit = activeGradeUnit || UNIT_KEYS[0];
             if (view === 'cuadros') {
                 if (!firmasClsId || !(catalogClasses || []).some(c => c.id === firmasClsId)) firmasClsId = active ? active.id : ((catalogClasses || [])[0] || {}).id || '';
                 firmasLoadMySent();
@@ -7806,9 +7823,9 @@
         }
 
         function renderFirmasModal() {
-            const modal = document.getElementById('firmasModal');
+            const panel = document.getElementById('firmasPanel');
             const body = document.getElementById('firmasModalBody');
-            if (!modal || !body || modal.classList.contains('hidden') || !currentUser) return;
+            if (!panel || !body || !showFirmasPanel || !currentUser) return;
             const mySig = signatureValues[currentUser.uid] || null;
             const back = `<button type="button" onclick="firmasGo('menu')" class="mb-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center gap-1"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Volver</button>`;
             const title = document.getElementById('firmasModalTitle');
@@ -7841,27 +7858,43 @@
                 if (firmasItems === null) list = '<p class="text-slate-500 py-4 text-center">Cargando sus cuadros...</p>';
                 else if (firmasItems.error) list = `<p class="text-crimson-700 py-4 text-center">No se pudieron cargar sus cuadros (${escapeAttr(firmasItems.error)}). Revise su conexión.</p>`;
                 else {
-                    const rows = [];
-                    firmasItems.forEach((it) => getSentUnitsOfItem(it).forEach((u) => {
-                        if (!getUnitObjByName(it, u)) return;
-                        const f = firmaDocenteOf(it, u);
-                        const old = !f && pickUnitEntry(it.firmaDocente, u);
-                        rows.push(`<label class="flex items-center gap-2 px-2.5 py-2 border-b border-slate-100 last:border-0 ${f ? '' : 'cursor-pointer hover:bg-slate-50'}">
-                            ${f ? '<span class="w-4 text-center text-emerald-600 font-extrabold">✓</span>' : `<input type="checkbox" class="firma-cuadro-check w-4 h-4" value="${escapeAttr(it.id + '|' + u)}" checked onchange="firmasUpdateCount()">`}
-                            <span class="flex-1 min-w-0"><b class="text-navy-900">${escapeAttr((it.courseName || '').trim() || 'Curso')}</b> <span class="text-slate-500">— ${escapeAttr(u)}</span></span>
-                            ${f ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded whitespace-nowrap">Firmado</span>`
-                                : old ? `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded whitespace-nowrap" title="Cambió después de firmarlo">Volver a firmar</span>`
-                                : `<span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded whitespace-nowrap">Sin firmar</span>`}
-                        </label>`);
-                    }));
+                    const unit = firmasUnit || activeGradeUnit || UNIT_KEYS[0];
+                    // Un solo cuadro por curso: el enviado más reciente que trae esta unidad
+                    const byCourse = new Map();
+                    firmasItems.forEach((it) => {
+                        if (!getSentUnitsOfItem(it).includes(unit) || !getUnitObjByName(it, unit)) return;
+                        const k = evCourseKey(it.courseName) || it.id;
+                        const prev = byCourse.get(k);
+                        if (!prev || itemSentMs(it, unit) > itemSentMs(prev, unit)) byCourse.set(k, it);
+                    });
+                    const rows = Array.from(byCourse.values()).map((it) => {
+                        const f = firmaDocenteOf(it, unit);
+                        const old = !f && pickUnitEntry(it.firmaDocente, unit);
+                        const color = getSubjectHeaderStyle(it.courseName).bg;
+                        const jsId = escapeAttr(escapeJsSingle(it.id));
+                        return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                            ${f ? '<span class="w-4 text-center text-emerald-600 font-extrabold shrink-0">✓</span>' : `<input type="checkbox" class="firma-cuadro-check w-4 h-4 shrink-0" value="${escapeAttr(it.id + '|' + unit)}" checked onchange="firmasUpdateCount()">`}
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${color}"></span>
+                            <span class="flex-1 min-w-0 font-bold text-navy-900 leading-tight break-words">${escapeAttr((it.courseName || '').trim() || 'Curso')}</span>
+                            <div class="flex flex-col items-end gap-1 shrink-0">
+                            ${f ? '<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded whitespace-nowrap">Firmado</span>'
+                                : old ? '<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded whitespace-nowrap" title="Cambió después de firmarlo">Volver a firmar</span>'
+                                : '<span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded whitespace-nowrap">Sin firmar</span>'}
+                            <button type="button" onclick="firmasDownload('${jsId}')" ${f ? '' : 'disabled title="Primero fírmelo"'} class="px-2 py-1 rounded-lg ${f ? 'bg-crimson-600 hover:bg-crimson-700 text-white' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} font-bold inline-flex items-center gap-1 shrink-0"><i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar</button>
+                            </div>
+                        </div>`;
+                    });
                     list = rows.length
-                        ? `<div class="border border-slate-200 rounded-xl max-h-[45vh] overflow-y-auto">${rows.join('')}</div>
+                        ? `<div class="space-y-1.5">${rows.join('')}</div>
                            <button type="button" id="firmasSignCuadrosBtn" onclick="firmasSignCuadros()" class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="pen-line" class="w-4 h-4"></i> <span id="firmasSignCount">Firmar</span></button>`
-                        : '<p class="text-slate-500 py-4 text-center">No ha enviado cuadros en este grado. Primero envíe su cuadro y después fírmelo aquí.</p>';
+                        : `<p class="text-slate-500 py-4 text-center">No ha enviado cuadros de ${escapeAttr(unit)} en este grado. Primero envíe su cuadro y después fírmelo aquí.</p>`;
                 }
+                const unitOptsC = UNIT_KEYS.map(u => `<option value="${u}" ${u === (firmasUnit || activeGradeUnit) ? 'selected' : ''}>${u}</option>`).join('');
                 html = `${back}
                     <label class="flex items-center gap-2 mb-2"><span class="font-semibold text-slate-600">Grado y sección</span>
                         <select onchange="firmasSetClass(this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">${opts}</select></label>
+                    <label class="flex items-center gap-2 mb-2"><span class="font-semibold text-slate-600">Unidad</span>
+                        <select onchange="firmasSetUnit(this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">${unitOptsC}</select></label>
                     <p class="text-slate-500 mb-2">Su firma sale en el PDF del cuadro (línea "DOCENTE") que descargan usted, el guía y la Comisión. Si cambia notas y lo vuelve a enviar, tendrá que firmarlo otra vez.</p>
                     ${list}`;
             } else {
@@ -7886,6 +7919,22 @@
             if (firmasView === 'cuadros') window.firmasUpdateCount();
             lucide.createIcons();
         }
+        // Descarga el PDF del cuadro ya firmado (con el sello, si la comisión ya lo selló).
+        window.firmasDownload = async (id) => {
+            const cls = (catalogClasses || []).find(c => c.id === firmasClsId);
+            const it = Array.isArray(firmasItems) ? firmasItems.find(x => x.id === id) : null;
+            const unit = firmasUnit || activeGradeUnit;
+            if (!cls || !it) return;
+            if (cls._studentsLoaded === false) await ensureClassStudentsLoaded(cls).catch(() => false);
+            await exportGradebookDataToPdf(cls, {
+                courseName: it.courseName || 'ÁREA / CURSO',
+                teacherName: it.senderName || 'Docente',
+                unitName: unit,
+                unitObj: getUnitObjByName(it, unit) || {},
+                seal: sealOf(it, unit),
+                teacherUid: firmaDocenteOf(it, unit) ? (it.senderUid || currentUser.uid) : null
+            });
+        };
         window.firmasUpdateCount = () => {
             const n = document.querySelectorAll('.firma-cuadro-check:checked').length;
             const lbl = document.getElementById('firmasSignCount');
@@ -10203,6 +10252,7 @@
                 loadedReadOnlyItem = null;
                 showReceivedPanel = false;
                 showMyCoursesPanel = true;
+                showFirmasPanel = false;
                 selectedReportStudentId = null;
                 selectedGradeStudentId = null;
                 document.getElementById('loadingOverlay').classList.add('hidden');
@@ -10745,6 +10795,7 @@
             loadedReadOnlyItem = null;
             showReceivedPanel = false;
             showMyCoursesPanel = true;
+            showFirmasPanel = false;
             selectedReportStudentId = null;
             selectedGradeStudentId = null;
             const cls = getActiveClass();
@@ -12119,7 +12170,7 @@
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
             ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'],
-            ['firmasModal', 'closeFirmasModal'], ['signatureModal', 'closeSignatureModal']
+            ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
         function currentMainTab() {
@@ -12129,6 +12180,7 @@
         function navSnapshot() {
             let grades;
             if (loadedReadOnlyItem) grades = { mode: 'ro', id: loadedReadOnlyItem.id, unit: readOnlyOpenedFromUnit || null };
+            else if (showFirmasPanel) grades = { mode: 'firmas', view: firmasView };
             else if (showReceivedPanel) grades = { mode: 'received', folders: Object.keys(unitFoldersOpen).filter(u => unitFoldersOpen[u]).sort() };
             else if (showMyCoursesPanel) grades = { mode: 'mycourses' };
             else grades = { mode: 'course', sheet: activeSheetId || null };
@@ -12157,7 +12209,7 @@
         }
         ['switchTab', 'openMyCoursesPanel', 'toggleReceivedGradebooksPanel', 'selectCourseFromMyCourses',
          'handleGradebookSheetChange', 'loadSentGradebookReadOnly', 'openCuadroFromUnitFolder',
-         'exitLoadedReadOnlyGradebook', 'setUnitFolderOpen'].forEach(wrapNav);
+         'exitLoadedReadOnlyGradebook', 'setUnitFolderOpen', 'openFirmasPanel', 'firmasGo'].forEach(wrapNav);
         // Pestañas de Evaluación: se recuerdan mientras la ventana está abierta
         const evSetTabOriginal = window.setEvaluationTab;
         window.setEvaluationTab = (tab) => {
@@ -12181,6 +12233,9 @@
                         window.toggleReceivedGradebooksPanel();
                         g.folders.forEach(u => { unitFoldersOpen[u] = true; });
                         if (g.folders.length) renderGradesUI();
+                    } else if (g.mode === 'firmas') {
+                        window.openFirmasPanel();
+                        if (g.view && g.view !== 'menu') window.firmasGo(g.view);
                     } else if (g.mode === 'mycourses') {
                         window.openMyCoursesPanel();
                     } else if (g.sheet) {
