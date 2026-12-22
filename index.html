@@ -3911,6 +3911,12 @@
                 showToast('Sin conexión a internet: el cuadro NO se envió. Conéctate y vuelve a enviarlo.', 'error');
                 return;
             }
+            // A la comisión el cuadro llega firmado: si el maestro no ha registrado su firma, se le pide ahora.
+            if (toCommission && !(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.sendGradebookToCommission(),
+                    'Su cuadro llega firmado a la Comisión. Antes de enviarlo, registre su firma con el dedo dentro del recuadro. Se guarda una sola vez.');
+                return;
+            }
             // Antes de enviar: ¿este cuadro se cambió en otro aparato (computadora, otro teléfono)?
             const syncRes = await syncGradebookFromOtherDevice(cls);
             if (syncRes === 'error') {
@@ -4070,7 +4076,12 @@
                         cambiosPorUnidad: { ...((prev && prev.cambiosPorUnidad) || {}), [activeGradeUnit]: JSON.stringify(changedCells) },
                         units: finalUnits,
                         // Firmas del docente por unidad (valen mientras la unidad no cambie)
-                        ...(prev && prev.firmaDocente ? { firmaDocente: prev.firmaDocente } : {}),
+                        ...((toCommission || (prev && prev.firmaDocente)) ? {
+                            firmaDocente: {
+                                ...((prev && prev.firmaDocente) || {}),
+                                ...(toCommission ? { [activeGradeUnit]: { at: sentAt, huella: gradeUnitFingerprint(getUnitObjByName({ units: finalUnits }, activeGradeUnit) || {}) } } : {})
+                            }
+                        } : {}),
                         // Unidades enviadas a la comisión (con la huella de lo que se le envió). Al enviar solo al guía
                         // no se marca: si el cuadro cambia, la comisión no lo ve como enviado hasta que se le vuelva a enviar.
                         ...((toCommission || (prev && prev.enviadoComision)) ? {
@@ -4095,7 +4106,7 @@
                 await loadReceivedGradebooksForClass(cls, true);
                 renderGradesUI();
                 showToast(toCommission
-                    ? `Cuadro "${courseTitle}" (${activeGradeUnit}) enviado a la Comisión de Evaluación para su sello (el guía también tiene esta versión).`
+                    ? `Cuadro "${courseTitle}" (${activeGradeUnit}) firmado y enviado a la Comisión de Evaluación para su sello (el guía también tiene esta versión).`
                     : `Cuadro "${courseTitle}" (${activeGradeUnit}) enviado al maestro guía. Para que lo sellen, envíelo también a la Comisión.`, 'success');
             } catch (err) {
                 console.error('Error sendGradebookToGuide:', err);
