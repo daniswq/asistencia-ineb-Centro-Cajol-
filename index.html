@@ -4298,6 +4298,16 @@
             h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
             return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0') + ':' + str.length;
         }
+        function sealDayText(entry) {
+            const ms = sealMs(entry);
+            return ms ? new Date(ms).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+        }
+        // Tamaño de letra para que un texto quepa en una sola línea del ancho dado.
+        function pdfFitSize(pdf, text, w, size, bold = false) {
+            pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+            while (size > 4.5 && (pdf.setFontSize(size), pdf.getTextWidth(String(text))) > w - 4) size -= 0.25;
+            return size;
+        }
         function sealDateText(entry) {
             const ms = sealMs(entry);
             return ms ? new Date(ms).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -5344,7 +5354,10 @@
             pdf.setLineWidth(0.8);
             pdf.line(cX1, sigY, cX2, sigY);
             txt('COMISIÓN DE EVALUACIÓN', cX1 - 15, sigY + 1, LINE + 30, 11, { bold: true, size: 8 });
-            if (seal) txt(`Sellado por: ${String(seal.porNombre || '').toUpperCase()}${sealDateText(seal) ? ' • ' + sealDateText(seal) : ''}`, cX1 - 15, sigY + 10, LINE + 30, 10, { size: 6.5 });
+            if (seal) {
+                const sealTxt = `Sellado por: ${String(seal.porNombre || '').toUpperCase()}${sealDayText(seal) ? ' • ' + sealDayText(seal) : ''}`;
+                txt(sealTxt, cX1 - 15, sigY + 14, LINE + 30, 9, { size: pdfFitSize(pdf, sealTxt, LINE + 30, 6.5) });
+            }
             pdf.line(dX1, sigY, dX2, sigY);
             txt(`DOCENTE: ${teacherUpper}`, dX1 - 15, sigY + 1, LINE + 25, 11, { bold: true, size: 8 });
             pdf.save(`Cotejo_${cls.grade}_${cls.section}_${courseUpper}_${unitUpper}.pdf`.replace(/\s+/g, '_'));
@@ -5892,7 +5905,9 @@
             txt('COMISIÓN DE EVALUACIÓN', cX1 - 10, sigY + 2, LINE + 20, 12, { size: 9 });
             if (sealed) {
                 const names = [...new Set(data.seals.map(x => String(x.porNombre || '').trim().toUpperCase()).filter(Boolean))];
-                txt(`Sellado por: ${names.join(', ')}`, cX1 - 20, sigY + 13, LINE + 40, 9, { size: 6.5 });
+                const last = data.seals.slice().sort((a, b) => sealMs(b) - sealMs(a))[0];
+                const sealTxt = `Sellado por: ${names.join(', ')}${last && sealDayText(last) ? ' • ' + sealDayText(last) : ''}`;
+                txt(sealTxt, cX1 - 20, sigY + 17, LINE + 40, 9, { size: pdfFitSize(pdf, sealTxt, LINE + 40, 6.5) });
             }
             return pdf;
         }
