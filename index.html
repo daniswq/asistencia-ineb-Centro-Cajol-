@@ -3550,11 +3550,8 @@
                 el.classList.add('bg-slate-50', 'border', 'border-slate-300', 'text-slate-700');
                 el.innerHTML = `<div class="font-bold flex items-center gap-1.5"><i data-lucide="hourglass" class="w-4 h-4 shrink-0"></i> ${escapeAttr(activeGradeUnit)} enviada a la Comisión de Evaluación: pendiente de su sello.</div>`;
             } else {
-                el.classList.add('bg-slate-50', 'border', 'border-slate-300', 'text-slate-700');
-                el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="font-bold flex items-center gap-1.5 min-w-0"><i data-lucide="send" class="w-4 h-4 shrink-0"></i> ${escapeAttr(activeGradeUnit)} enviada al guía. Todavía no la has enviado a la Comisión de Evaluación para que la selle.</div>
-                    <button type="button" onclick="sendGradebookToCommission()" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1.5"><i data-lucide="stamp" class="w-3.5 h-3.5"></i> Enviar a la Comisión</button>
-                </div>`;
+                // Enviada solo al guía: no se muestra aviso (para enviarla a la comisión se usa OPCIONES).
+                return hide();
             }
             if (window.lucide) lucide.createIcons();
             return st;
@@ -5938,6 +5935,27 @@
             return seenTs < sentTs;
         }
 
+        // Sellos que el guía todavía no ha visto (punto verde en Cuadro cursos hasta que abra o descargue el cuadro)
+        let sealSeenByClass = {};
+        function isSealNewInUnit(cls, item, unit) {
+            const s = item ? sealOf(item, unit) : null;
+            if (!s) return false;
+            const key = String(s.at || '1');
+            const seen = (((sealSeenByClass[cls.id] || {})[item.id]) || {})[unit] || '';
+            return seen < key;
+        }
+        async function markSealSeen(cls, item, unit) {
+            if (!cls || !item || !isSealNewInUnit(cls, item, unit)) return;
+            const key = String(sealOf(item, unit).at || '1');
+            sealSeenByClass[cls.id] = sealSeenByClass[cls.id] || {};
+            sealSeenByClass[cls.id][item.id] = { ...(sealSeenByClass[cls.id][item.id] || {}), [unit]: key };
+            try {
+                await setDoc(doc(db, "docentes", currentUser.uid), {
+                    sellosVistosByClass: { [cls.id]: { [item.id]: { [unit]: key } } }
+                }, { merge: true });
+            } catch (_) {}
+        }
+
         async function markCuadroSeen(cls, item, unit) {
             const sentTs = getUnitSentTimestamp(item, unit);
             if (!sentTs || !isCuadroNewInUnit(cls, item, unit)) return;
@@ -5980,6 +5998,7 @@
                 unitFoldersByClass[cls.id] = folders;
                 const allSeen = snap.exists() ? (snap.data().cuadrosVistosByClass || {}) : {};
                 seenCuadrosByClass[cls.id] = allSeen[cls.id] || {};
+                sealSeenByClass[cls.id] = ((snap.exists() ? snap.data().sellosVistosByClass : null) || {})[cls.id] || {};
                 unitFoldersState[cls.id] = 'ok';
             } catch (_) {
                 unitFoldersState[cls.id] = 'error';
@@ -6070,11 +6089,13 @@
                         const color = getSubjectHeaderStyle(it.courseName).bg;
                         const isAuto = autoIds.includes(id);
                         const isNew = isCuadroNewInUnit(cls, it, unit);
+                        const sealNew = isAuto && isSealNewInUnit(cls, it, unit);
                         const menuKey = escapeAttr(`${idx}_${id}`);
                         const jsMenuKey = escapeJsSingle(`${idx}_${id}`);
                         const closeMenus = "document.querySelectorAll('.sent-item-menu').forEach(e=>e.classList.add('hidden'));";
                         return `
-                        <div data-folder-item="${escapeAttr(unit + '|' + id)}" data-folder-new="${isNew ? '1' : ''}" onclick="tapUnitFolderItem('${jsUnit}', '${jsId}')" title="Clic para seleccionar, doble clic para abrir el cuadro" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${folderItemStateClass(unit, id, isNew)}">
+                        <div data-folder-item="${escapeAttr(unit + '|' + id)}" data-folder-new="${isNew ? '1' : ''}" onclick="tapUnitFolderItem('${jsUnit}', '${jsId}')" title="Clic para seleccionar, doble clic para abrir el cuadro" style="touch-action: manipulation;" class="relative flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${folderItemStateClass(unit, id, isNew)}">
+                            ${sealNew ? '<span class="absolute top-1 right-1 w-3 h-3 rounded-full border-2 border-white shadow" style="background-color:#16A34A" title="Sellado por la Comisión: todavía no lo ha abierto ni descargado"></span>' : ''}
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
                                 <div class="min-w-0 flex-1">
@@ -6180,7 +6201,7 @@
             if (changedCount > 0) {
                 showToast(`El punto verde marca ${changedCount === 1 ? 'la nota modificada' : `las ${changedCount} notas modificadas`} en este reenvío.`, 'success');
             }
-            if (cls && item) markCuadroSeen(cls, item, unit);
+            if (cls && item) { markCuadroSeen(cls, item, unit); markSealSeen(cls, item, unit); }
         };
 
         window.downloadCuadroFromUnitFolder = (unit, id) => {
@@ -6191,6 +6212,9 @@
         window.downloadCuadroPdfFromUnitFolder = (unit, id) => {
             activeGradeUnit = unit;
             window.downloadSentGradebookPdf(id);
+            const cls = getActiveClass();
+            const item = cls ? getGuideOnlyReceivedList(cls).find(x => x.id === id) : null;
+            if (cls && item && isSealNewInUnit(cls, item, unit)) markSealSeen(cls, item, unit).then(() => renderGradesUI());
         };
 
         // Unidades que ya aparecen en la sección: algún área oficial ya tiene cuadro enviado de esa unidad.
