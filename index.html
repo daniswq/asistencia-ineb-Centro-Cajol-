@@ -5233,7 +5233,7 @@
             const sealImg = seal ? await sealImageDataUrl() : null;
             const sigImg = seal ? await loadSignature(seal.porUid) : null;
             const teacherSigImg = teacherUid ? await loadSignature(teacherUid) : null;
-            const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_SIG = (seal || teacherSigImg) ? 84 : 44;
+            const H_IMG = 62, H_INFO = 14, H_ROT = 100, H_MAX = 14, H_SIG = seal ? 100 : (teacherSigImg ? 84 : 44);
             const LIGHT = [226, 232, 240], ROTFILL = [203, 213, 225], NAVY = [11, 31, 63], NAVY2 = [20, 40, 79], MAROON = [140, 29, 47];
             const DARK = [15, 23, 42], WHITE = [255, 255, 255];
             const ZONA_FILL = [224, 231, 255], OK_FILL = [236, 253, 245], LOW_FILL = [254, 242, 242], RETIRED = [255, 0, 0];
@@ -5329,26 +5329,24 @@
                 });
                 y += rowH;
             });
-            const sigY = y + H_SIG - ((seal || teacherSigImg) ? 22 : 14);
-            pdf.setDrawColor(0, 0, 0);
-            pdf.setLineWidth(0.8);
-            const leftX1 = colX[1], leftX2 = colX[6];
+            // Firmas: línea de la comisión a la izquierda con el sello a su lado; línea del docente a la derecha.
+            // Las dos líneas tienen el mismo largo y cada firma va sobre su línea.
+            const sigY = y + H_SIG - (seal ? 40 : (teacherSigImg ? 22 : 14));
+            const LINE = 170;
+            const cX1 = M + 10, cX2 = cX1 + LINE;
+            const dX2 = xEnd - 10, dX1 = dX2 - LINE;
             if (seal) {
-                const wLine = leftX2 - leftX1;
-                drawSealOnPdf(pdf, sealImg, leftX1 + wLine * 0.3, sigY + 8, 64);
-                drawSignatureOnPdf(pdf, sigImg, leftX1 + wLine * 0.68, sigY + 6, wLine * 0.55, 42);
+                drawSignatureOnPdf(pdf, sigImg, (cX1 + cX2) / 2, sigY + 6, LINE * 0.9, 42);
+                drawSealOnPdf(pdf, sealImg, cX2 + 36, sigY + 36, 60);
             }
+            if (teacherSigImg) drawSignatureOnPdf(pdf, teacherSigImg, (dX1 + dX2) / 2, sigY + 6, LINE * 0.9, 42);
             pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
-            pdf.line(leftX1, sigY, leftX2, sigY);
-            txt('COMISIÓN DE EVALUACIÓN', leftX1, sigY + 1, leftX2 - leftX1, 11, { bold: true, size: 8 });
-            if (seal) txt(`Sellado por: ${String(seal.porNombre || '').toUpperCase()}${sealDateText(seal) ? ' • ' + sealDateText(seal) : ''}`, leftX1, sigY + 10, leftX2 - leftX1, 10, { size: 6.5 });
-            const rightX1 = colX[9];
-            if (teacherSigImg) drawSignatureOnPdf(pdf, teacherSigImg, (rightX1 + xEnd) / 2, sigY + 6, (xEnd - rightX1) * 0.8, 46);
-            pdf.setDrawColor(0, 0, 0);
-            pdf.setLineWidth(0.8);
-            pdf.line(rightX1, sigY, xEnd, sigY);
-            txt(`DOCENTE: ${teacherUpper}`, rightX1, sigY + 1, xEnd - rightX1, 11, { bold: true, size: 8 });
+            pdf.line(cX1, sigY, cX2, sigY);
+            txt('COMISIÓN DE EVALUACIÓN', cX1 - 15, sigY + 1, LINE + 30, 11, { bold: true, size: 8 });
+            if (seal) txt(`Sellado por: ${String(seal.porNombre || '').toUpperCase()}${sealDateText(seal) ? ' • ' + sealDateText(seal) : ''}`, cX1 - 15, sigY + 10, LINE + 30, 10, { size: 6.5 });
+            pdf.line(dX1, sigY, dX2, sigY);
+            txt(`DOCENTE: ${teacherUpper}`, dX1 - 15, sigY + 1, LINE + 25, 11, { bold: true, size: 8 });
             pdf.save(`Cotejo_${cls.grade}_${cls.section}_${courseUpper}_${unitUpper}.pdf`.replace(/\s+/g, '_'));
             showToast('Cotejo en PDF generado. Imprímelo en hoja carta vertical a tamaño real (100 %).', 'success');
         }
@@ -5786,7 +5784,7 @@
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
             const xEnd = M + W;
             const H_IMG = Math.round(W * 142 / 1169);
-            const H_TITLE = 18, H_INFO = 14, H_BAR = 15, H_ROT = 120, H_COLHDR = 14, H_SIG = sealed ? 84 : 48;
+            const H_TITLE = 18, H_INFO = 14, H_BAR = 15, H_ROT = 120, H_COLHDR = 14, H_SIG = sealed ? 100 : 48;
             const fixedH = H_IMG + H_TITLE + H_INFO * 2 + H_BAR + H_ROT + H_COLHDR + H_SIG;
             const rowH = Math.max(8, Math.min(21, (PAGE_H - M * 2 - fixedH) / Math.max(1, rows.length)));
             const fontRow = Math.min(10, rowH * 0.62);
@@ -5873,28 +5871,28 @@
                 txt(fmt(rw.avg), colX[last], y, colW[last], rowH, { size: fontRow, bold: true, color: [255, 255, 255] });
                 y += rowH;
             });
-            const sigY = y + H_SIG - (sealed ? 22 : 12);
-            if (guideSig) drawSignatureOnPdf(pdf, guideSig, colX[1] + colW[1] / 2, sigY + 6, colW[1] - 20, 40);
+            // Línea del docente (guía) a la izquierda; línea de la comisión a la derecha con el sello a su lado.
+            // Las dos líneas tienen el mismo largo y las firmas van sobre su línea.
+            const sigY = y + H_SIG - (sealed ? 40 : 12);
+            const LINE = 150;
+            const gX1 = M + 20, gX2 = gX1 + LINE;
+            const cX2 = xEnd - 76, cX1 = cX2 - LINE;
+            if (guideSig) drawSignatureOnPdf(pdf, guideSig, (gX1 + gX2) / 2, sigY + 6, LINE * 0.9, 40);
+            if (sealed) {
+                const sigs = (signatures || []).slice(0, 4);
+                const slotW = LINE / Math.max(1, sigs.length);
+                sigs.forEach((img, i) => drawSignatureOnPdf(pdf, img, cX1 + slotW * (i + 0.5), sigY + 6, slotW - 4, sigs.length > 2 ? 30 : 40));
+                drawSealOnPdf(pdf, sealImg, cX2 + 38, sigY + 36, 60);
+            }
             pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
-            pdf.line(colX[1] + 10, sigY, colX[1] + colW[1] - 10, sigY);
-            txt('Docente', colX[1], sigY + 2, colW[1], 12, { size: 9 });
-            const xJ = colX[8], xM = colX[13];
-            if (sealed) {
-                // Sello a la izquierda de la línea y, sobre la línea, la firma de cada miembro que selló.
-                drawSealOnPdf(pdf, sealImg, xJ - 10, sigY + 8, 64);
-                const sigs = (signatures || []).slice(0, 4);
-                const areaX = xJ + 26, areaW = Math.min(xM - xJ, xEnd - 4 - areaX);
-                const slotW = areaW / Math.max(1, sigs.length);
-                sigs.forEach((img, i) => drawSignatureOnPdf(pdf, img, areaX + slotW * (i + 0.5), sigY + 6, slotW - 6, sigs.length > 2 ? 30 : 40));
-                pdf.setDrawColor(0, 0, 0);
-                pdf.setLineWidth(0.8);
-            }
-            pdf.line(xJ, sigY, xM, sigY);
-            txt('COMISIÓN DE EVALUACIÓN', xJ, sigY + 2, xM - xJ, 12, { size: 9 });
+            pdf.line(gX1, sigY, gX2, sigY);
+            txt('Docente', gX1, sigY + 2, LINE, 12, { size: 9 });
+            pdf.line(cX1, sigY, cX2, sigY);
+            txt('COMISIÓN DE EVALUACIÓN', cX1 - 10, sigY + 2, LINE + 20, 12, { size: 9 });
             if (sealed) {
                 const names = [...new Set(data.seals.map(x => String(x.porNombre || '').trim().toUpperCase()).filter(Boolean))];
-                txt(`Sellado por: ${names.join(', ')}`, xJ - 40, sigY + 13, xM - xJ + 80, 9, { size: 6.5 });
+                txt(`Sellado por: ${names.join(', ')}`, cX1 - 20, sigY + 13, LINE + 40, 9, { size: 6.5 });
             }
             return pdf;
         }
