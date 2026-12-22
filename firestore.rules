@@ -175,6 +175,30 @@ service cloud.firestore {
       allow delete: if esAdmin() || (request.auth != null && request.auth.uid == uid);
     }
 
+    // Asistencia del mes que cada maestro envía a la Comisión de Evaluación (id = "<uid>_<sección>_<AAAA-MM>").
+    // El maestro la envía o reenvía sin tocar el sello ni la devolución (y no la cambia si ya está sellada);
+    // la Comisión solo pone o quita el sello y la devolución.
+    match /asistencias_enviadas/{asisId} {
+      allow read: if esEvaluacion() || (aprobado() && (resource == null || resource.data.get('senderUid', '') == request.auth.uid));
+      allow create: if aprobado() && asisId.matches(request.auth.uid + '_.*') &&
+        request.resource.data.get('senderUid', '') == request.auth.uid &&
+        !('sello' in request.resource.data) && !('devolucion' in request.resource.data) &&
+        textoOk(request.resource.data, 'senderName', 150);
+      allow update: if (
+          aprobado() && asisId.matches(request.auth.uid + '_.*') &&
+          resource.data.get('senderUid', '') == request.auth.uid &&
+          request.resource.data.get('senderUid', '') == request.auth.uid &&
+          request.resource.data.get('sello', null) == resource.data.get('sello', null) &&
+          request.resource.data.get('devolucion', null) == resource.data.get('devolucion', null) &&
+          (resource.data.get('sello', null) == null || request.resource.data.get('dias', null) == resource.data.get('dias', null)) &&
+          textoOk(request.resource.data, 'senderName', 150)
+        ) || (
+          esEvaluacion() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sello', 'devolucion'])
+        );
+      allow delete: if esAdmin();
+    }
+
     match /aulas_catalogo/{classId} {
       // Todos los maestros aprobados ven las secciones (para pasar asistencia y notas)
       allow read: if aprobado();
@@ -194,6 +218,29 @@ service cloud.firestore {
         allow read: if aprobado();
         allow create, update: if esAdmin() || (aprobado() && esGuiaDe(classId) && alumnoValido());
         allow delete: if esAdmin() || (aprobado() && esGuiaDe(classId));
+      }
+
+      // Consolidado de cada unidad que el guía envía a la Comisión de Evaluación (id = nombre de la unidad).
+      // El guía lo envía o reenvía sin tocar el sello ni la devolución (y no lo cambia si ya está sellado);
+      // la Comisión solo pone o quita el sello y la devolución.
+      match /consolidados_enviados/{unitId} {
+        allow read: if esAdmin() || esEvaluacion() || (aprobado() && esGuiaDe(classId));
+        allow create: if esAdmin() || (
+          aprobado() && esGuiaDe(classId) &&
+          request.resource.data.get('senderUid', '') == request.auth.uid &&
+          !('sello' in request.resource.data) && !('devolucion' in request.resource.data)
+        );
+        allow update: if esAdmin() || (
+          aprobado() && esGuiaDe(classId) &&
+          request.resource.data.get('senderUid', '') == request.auth.uid &&
+          request.resource.data.get('sello', null) == resource.data.get('sello', null) &&
+          request.resource.data.get('devolucion', null) == resource.data.get('devolucion', null) &&
+          (resource.data.get('sello', null) == null || request.resource.data.get('rows', null) == resource.data.get('rows', null))
+        ) || (
+          esEvaluacion() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sello', 'devolucion'])
+        );
+        allow delete: if esAdmin();
       }
 
       // Cuadros de notas que cada maestro envía al guía (id = "<uid del maestro>_<cuadro>")

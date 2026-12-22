@@ -512,6 +512,9 @@
                                     <button type="button" onclick="closeReportOptionsMenu(); exportToExcel()" class="w-full px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                         <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Exportar Excel
                                     </button>
+                                    <button type="button" onclick="closeReportOptionsMenu(); openAsisSendModal()" class="w-full px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center justify-center gap-2 border border-brass-500">
+                                        <i data-lucide="stamp" class="w-4 h-4 text-amber-300"></i> Enviar a la Comisión
+                                    </button>
                                     <button type="button" onclick="closeReportOptionsMenu(); exportAttendanceToPdf()" class="w-full px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
                                         <i data-lucide="file-text" class="w-4 h-4"></i> Exportar PDF
                                     </button>
@@ -850,8 +853,10 @@
                 </div>
             </div>
             <div class="bg-navy-950 border-t border-navy-800 px-3 sm:px-4 py-2 w-full">
-                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-4 gap-1">
+                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-3 sm:grid-cols-6 gap-1">
                     <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega</button>
+                    <button type="button" id="evTabConsol" onclick="setEvaluationTab('consol')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Consolidados</button>
+                    <button type="button" id="evTabAsis" onclick="setEvaluationTab('asis')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Asistencia</button>
                     <button type="button" id="evTabRiesgo" onclick="setEvaluationTab('riesgo')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">En riesgo</button>
                     <button type="button" id="evTabStats" onclick="setEvaluationTab('stats')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Estadísticas</button>
                     <button type="button" id="evTabTop" onclick="setEvaluationTab('top')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold leading-tight">Alumnos distinguidos</button>
@@ -896,6 +901,26 @@
     </div>
 
     <!-- Firma del maestro: se dibuja con el dedo una vez y se guarda -->
+    <!-- Enviar asistencia del mes a la Comisión de Evaluación -->
+    <div id="asisSendModal" onclick="if(event.target === this) closeAsisSendModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs flex flex-col" style="max-height: 92vh; max-height: 92dvh;">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 class="font-bold text-navy-900 text-sm flex items-center gap-2"><i data-lucide="stamp" class="w-5 h-5"></i> Enviar asistencia a la Comisión</h3>
+                <button type="button" onclick="closeAsisSendModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="asisSendBody" class="overflow-y-auto min-h-0"></div>
+        </div>
+    </div>
+    <!-- Comisión: revisar y sellar (o devolver) un consolidado o una asistencia -->
+    <div id="docSealModal" onclick="if(event.target === this) closeDocSeal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border-t-4 border-emerald-600 flex flex-col" style="max-height: 92vh; max-height: 92dvh;">
+            <div class="flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-slate-100">
+                <h3 id="docSealTitle" class="font-bold text-navy-900 text-sm leading-tight flex items-center gap-2"><i data-lucide="stamp" class="w-5 h-5 text-emerald-700"></i> Revisar</h3>
+                <button type="button" onclick="closeDocSeal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="docSealBody" class="overflow-y-auto px-4 py-3 min-h-0 text-xs"></div>
+        </div>
+    </div>
     <div id="signatureModal" onclick="if(event.target === this) closeSignatureModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs">
             <div class="flex items-center justify-between gap-2 mb-2">
@@ -4295,7 +4320,15 @@
         }
         // Huella corta del contenido de un consolidado (si cambia una nota, la firma del guía ya no vale).
         function consolidadoHuella(data) {
-            const str = JSON.stringify([data.targetUnit, (data.rows || []).map(r => [r.num, r.retired, (r.scores || []).map(v => v === null ? null : Math.round(v * 100) / 100)])]);
+            return shortHash(JSON.stringify([data.targetUnit, (data.rows || []).map(r => [r.num, r.retired, (r.scores || []).map(v => v === null ? null : Math.round(v * 100) / 100)])]));
+        }
+        // JSON con las llaves ordenadas (para comparar datos que vienen de Firestore en cualquier orden)
+        function stableStringify(v) {
+            if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+            if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+            return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+        }
+        function shortHash(str) {
             let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
             for (let i = 0; i < str.length; i++) {
                 const ch = str.charCodeAt(i);
@@ -5805,7 +5838,7 @@
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
             const xEnd = M + W;
             const H_IMG = Math.round(W * 142 / 1169);
-            const H_TITLE = 18, H_INFO = 14, H_BAR = 15, H_ROT = 120, H_COLHDR = 14, H_SIG = sealed ? 100 : 48;
+            const H_TITLE = 18, H_INFO = 14, H_BAR = 15, H_ROT = 120, H_COLHDR = 14, H_SIG = sealed ? 100 : (guideSig ? 84 : 48);
             const fixedH = H_IMG + H_TITLE + H_INFO * 2 + H_BAR + H_ROT + H_COLHDR + H_SIG;
             const rowH = Math.max(8, Math.min(21, (PAGE_H - M * 2 - fixedH) / Math.max(1, rows.length)));
             const fontRow = Math.min(10, rowH * 0.62);
@@ -5894,7 +5927,7 @@
             });
             // Línea del docente (guía) a la izquierda; línea de la comisión a la derecha con el sello a su lado.
             // Las dos líneas tienen el mismo largo y las firmas van sobre su línea.
-            const sigY = y + H_SIG - (sealed ? 40 : 12);
+            const sigY = y + H_SIG - (sealed ? 40 : (guideSig ? 22 : 12));
             const LINE = 150;
             const gX1 = M + 20, gX2 = gX1 + LINE;
             const cX2 = xEnd - 76, cX1 = cX2 - LINE;
@@ -5920,7 +5953,7 @@
             return pdf;
         }
 
-        window.exportConsolidatedGradesToPdf = async (unitArg) => {
+        window.exportConsolidatedGradesToPdf = async (unitArg, mode = 'sin') => {
             let JsPDF;
             try {
                 JsPDF = await loadJsPdf();
@@ -5930,14 +5963,101 @@
             }
             const data = await prepareConsolidatedData(unitArg);
             if (!data) return;
+            // Sin sello: nunca lleva el sello de la comisión. Con sello: solo si la comisión selló este mismo consolidado.
+            let sealImg = null, signatures = [];
+            if (mode === 'con') {
+                let sent = null;
+                try { sent = await loadConsolSentDoc(data.cls, data.targetUnit); } catch (_) {}
+                const sl = consolSealOf(sent);
+                if (!sl) { alert(`La Comisión de Evaluación todavía no ha sellado el consolidado de ${data.targetUnit}.\n\nUse "Enviar consolidado a la Comisión" y espere a que lo selle.`); return; }
+                if (sent.huella !== consolidadoHuella(data)) { alert(`El consolidado de ${data.targetUnit} cambió después de que la Comisión lo selló.\n\nEnvíelo de nuevo a la Comisión para que lo vuelva a sellar.`); return; }
+                data.seals = [sl];
+                sealImg = await sealImageDataUrl();
+                const sg = await loadSignature(sl.porUid);
+                signatures = sg ? [sg] : [];
+            } else {
+                data.seals = [];
+            }
             const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
-            const sealImg = (data.seals && data.seals.length) ? await sealImageDataUrl() : null;
-            const sealerUids = [...new Set((data.seals || []).map(x => x.porUid).filter(Boolean))];
-            const signatures = (await Promise.all(sealerUids.map(u => loadSignature(u)))).filter(Boolean);
             const guideSig = await consolidadoGuideSignature(data);
             const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg, signatures, guideSig);
-            pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad.pdf`.replace(/\s+/g, '_'));
+            pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad${mode === 'con' ? '_Sellado' : ''}.pdf`.replace(/\s+/g, '_'));
             showToast('Consolidado en PDF generado. Imprímelo en hoja carta a tamaño real (100 %).', 'success');
+        };
+
+        // ===== Consolidado enviado a la Comisión (aulas_catalogo/{sección}/consolidados_enviados/{unidad}) =====
+        const consolSentByClass = {};   // clsId → { unidad: documento }
+        async function loadConsolSentForClass(cls) {
+            consolSentByClass[cls.id] = consolSentByClass[cls.id] || {};
+            try {
+                const snap = await getDocsFromServer(collection(db, "aulas_catalogo", cls._docId || cls.id, "consolidados_enviados"));
+                const map = {};
+                snap.forEach(d => { map[d.id] = d.data(); });
+                consolSentByClass[cls.id] = map;
+            } catch (_) {}
+        }
+        async function loadConsolSentDoc(cls, unit) {
+            const snap = await getDocFromServer(doc(db, "aulas_catalogo", cls._docId || cls.id, "consolidados_enviados", unit));
+            const data = snap.exists() ? snap.data() : null;
+            consolSentByClass[cls.id] = consolSentByClass[cls.id] || {};
+            if (data) consolSentByClass[cls.id][unit] = data; else delete consolSentByClass[cls.id][unit];
+            return data;
+        }
+        function consolSentDoc(cls, unit) {
+            return ((consolSentByClass[cls.id] || {})[unit]) || null;
+        }
+        // Mismas reglas que la asistencia: sello válido si es de la versión enviada; devolución vigente si es posterior al envío.
+        function consolSealOf(d) { return asisSealOf(d); }
+        function consolDevolucionOf(d) { return asisDevolucionOf(d); }
+        function consolStateOf(d) { return asisStateOf(d); }
+        function consolStatusHtml(cls, unit) {
+            const d = consolSentDoc(cls, unit);
+            const st = consolStateOf(d);
+            if (st === 'sellado') { const sl = consolSealOf(d); return `<div class="text-[11px] font-bold text-white bg-emerald-600 rounded-lg px-2.5 py-1.5">✓ Consolidado sellado por la Comisión${sl.porNombre ? ' (' + escapeAttr(sl.porNombre) + (sealDayText(sl) ? ', ' + escapeAttr(sealDayText(sl)) : '') + ')' : ''}</div>`; }
+            if (st === 'devuelto') { const dv = consolDevolucionOf(d); return `<div class="text-[11px] text-white rounded-lg px-2.5 py-1.5" style="background-color:#F97316"><b>Consolidado devuelto por la Comisión.</b> Motivo: ${escapeAttr(dv.motivo || 'sin motivo escrito')}. Corríjalo y vuelva a enviarlo.</div>`; }
+            if (st === 'pendiente') return '<div class="text-[11px] font-bold text-navy-900 bg-sky-100 rounded-lg px-2.5 py-1.5">Consolidado enviado a la Comisión: por sellar.</div>';
+            return '';
+        }
+        window.consolSendToCommission = async (unit) => {
+            const cls = getActiveClass();
+            if (!cls || !currentUser || !isCurrentUserGuide(cls)) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) { showToast('Sin conexión a internet: no se envió.', 'error'); return; }
+            if (!(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.consolSendToCommission(unit), 'El consolidado llega firmado a la Comisión. Antes de enviarlo, registre su firma con el dedo dentro del recuadro. Se guarda una sola vez.');
+                return;
+            }
+            const data = await prepareConsolidatedData(unit);
+            if (!data) return;
+            const huella = consolidadoHuella(data);
+            try {
+                const ref = doc(db, "aulas_catalogo", cls._docId || cls.id, "consolidados_enviados", data.targetUnit);
+                const prevSnap = await getDocFromServer(ref);
+                const prev = prevSnap.exists() ? prevSnap.data() : null;
+                if (consolSealOf(prev)) {
+                    if (prev.huella === huella) showToast(`El consolidado de ${data.targetUnit} ya está sellado por la Comisión.`, 'success');
+                    else alert(`El consolidado de ${data.targetUnit} ya fue SELLADO por la Comisión y ahora tiene cambios.\n\nPida a la Comisión que se lo devuelva para poder enviarlo de nuevo.`);
+                    return;
+                }
+                const at = new Date().toISOString();
+                await setDoc(ref, {
+                    unit: data.targetUnit, classId: cls.id, grade: cls.grade || '', section: cls.section || '',
+                    senderUid: currentUser.uid, senderName: commissionMemberName(),
+                    rows: data.rows,
+                    meta: { roman: data.roman, year: data.year, teacherName: data.teacherName, gradeFull: data.gradeFull, gradeWordCap: data.gradeWordCap, section: data.section },
+                    huella, enviadoAt: at, enviadoServidor: serverTimestamp(),
+                    ...(prev && prev.sello ? { sello: prev.sello } : {}),
+                    ...(prev && prev.devolucion ? { devolucion: prev.devolucion } : {})
+                });
+                // Llega firmado por el guía (misma firma que "Mi firma → Firmar consolidado")
+                await updateDoc(doc(db, "aulas_catalogo", cls._docId || cls.id), new FieldPath('firmaConsolidado', data.targetUnit), {
+                    porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp(), huella
+                }).catch(() => {});
+                await loadConsolSentDoc(cls, data.targetUnit);
+                showToast(`Consolidado de ${data.targetUnit} firmado y enviado a la Comisión de Evaluación.`, 'success');
+                renderGradesUI();
+            } catch (err) {
+                showToast('No se pudo enviar el consolidado: ' + (err.code || err.message) + (/permission/i.test(err.code || '') ? '. El administrador debe publicar las reglas nuevas.' : ''), 'error');
+            }
         };
 
         let unitFoldersByClass = {};
@@ -6077,6 +6197,7 @@
         function renderUnitFolders(cls, items, visible) {
             const box = document.getElementById('unitFoldersContainer');
             if (!box || !visible || !cls) return;
+            if (!consolSentByClass[cls.id]) loadConsolSentForClass(cls).then(() => { if (showReceivedPanel) renderGradesUI(); });
             const state = unitFoldersState[cls.id];
             if (state === 'error') {
                 box.innerHTML = '<p class="text-[11px] text-crimson-600">No se pudieron cargar las carpetas. Revisa tu conexión y vuelve a abrir Cuadro cursos.</p>';
@@ -6163,11 +6284,20 @@
                     </summary>
                     <div class="px-3 pb-3 space-y-1.5">
                         ${rows}
+                        ${consolStatusHtml(cls, unit)}
                         <div class="flex flex-wrap justify-end gap-1.5 pt-1">
-                            <button type="button" onclick="exportConsolidatedGradesToPdf('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-300"></i>
-                                <span>Consolidado PDF</span>
+                            <button type="button" onclick="consolSendToCommission('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-navy-900 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="stamp" class="w-3.5 h-3.5 text-crimson-600"></i>
+                                <span>Enviar consolidado a la Comisión</span>
                             </button>
+                            <button type="button" onclick="exportConsolidatedGradesToPdf('${jsUnit}', 'sin')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-300"></i>
+                                <span>Consolidado sin sello</span>
+                            </button>
+                            ${(() => { const ok = Boolean(consolSealOf(consolSentDoc(cls, unit))); return `<button type="button" ${ok ? `onclick="exportConsolidatedGradesToPdf('${jsUnit}', 'con')"` : 'disabled title="Se habilita cuando la Comisión selle el consolidado"'} class="px-3 py-1.5 rounded-lg ${ok ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white/20 text-white/50 cursor-not-allowed'} text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="stamp" class="w-3.5 h-3.5"></i>
+                                <span>Consolidado con sello</span>
+                            </button>`; })()}
                             <button type="button" onclick="exportConsolidatedGradesToExcel('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
                                 <i data-lucide="table-2" class="w-3.5 h-3.5 text-amber-300"></i>
                                 <span>Consolidado Excel</span>
@@ -7500,7 +7630,7 @@
         window.setEvaluationTab = (tab) => {
             evTab = tab === 'recup' ? 'top' : tab;
             tab = evTab;
-            const tabs = { entrega: 'evTabEntrega', riesgo: 'evTabRiesgo', stats: 'evTabStats', top: 'evTabTop' };
+            const tabs = { entrega: 'evTabEntrega', consol: 'evTabConsol', asis: 'evTabAsis', riesgo: 'evTabRiesgo', stats: 'evTabStats', top: 'evTabTop' };
             Object.keys(tabs).forEach(k => document.getElementById(tabs[k]).classList.toggle('is-active', k === tab));
             renderEvaluationBody();
         };
@@ -7535,6 +7665,8 @@
                     evConfigCursos = (cfgSnap && cfgSnap.exists() && Array.isArray(cfgSnap.data().cursos))
                         ? cfgSnap.data().cursos.filter(x => typeof x === 'string' && x.trim()) : [];
                     evData = { sections, loadedAt: new Date(), stale: false };
+                    evConsData = null;
+                    evAsisData = {};
                     const total = sections.reduce((n, s) => n + s.items.length, 0);
                     if (status) status.textContent = `${sections.length} secciones • ${total} cuadros recibidos • actualizado ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`;
                 } catch (err) {
@@ -7587,6 +7719,8 @@
                 return;
             }
             if (evTab === 'entrega') body.innerHTML = evRenderEntrega();
+            else if (evTab === 'consol') body.innerHTML = evRenderConsol();
+            else if (evTab === 'asis') body.innerHTML = evRenderAsis();
             else if (evTab === 'riesgo') body.innerHTML = evRenderRiesgo();
             else if (evTab === 'stats') body.innerHTML = evRenderStats();
             else body.innerHTML = evRenderTop();
@@ -7686,6 +7820,373 @@
             if (!sentToCommission(item, evUnit)) return `<td class="text-center bg-slate-50" title="${escapeAttr(title + ' • el maestro lo envió al guía, pero todavía no a la comisión')}"><span class="inline-block px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold text-[10px] leading-tight">No enviado</span></td>`;
             return `<td class="text-center bg-amber-50 cursor-pointer" ${click} title="${escapeAttr(title + ' • falta sellar')}"><span class="inline-block px-1.5 py-0.5 rounded bg-amber-400 text-navy-950 font-extrabold text-[10px] underline">Sellar</span></td>`;
         }
+
+        // ---------- Consolidados y asistencia: la comisión los revisa y los sella ----------
+        let evConsData = null;      // clsId → { unidad: documento }
+        let evConsLoading = null;
+        let evAsisData = {};        // 'AAAA-MM' → [documentos] o { error }
+        let evAsisLoading = {};
+        let evAsisYM = '';
+        let docSealCtx = null;      // { kind: 'consol'|'asis', clsId, unit, id, huella }
+        let docSealBusy = false;
+
+        function evStateChip(st, click, extraTitle = '') {
+            const t = escapeAttr(extraTitle);
+            if (st === 'sellado') return `<button type="button" ${click} title="${t}" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-extrabold text-[10px]">✓ Sellado</button>`;
+            if (st === 'devuelto') return `<button type="button" ${click} title="${t}" class="px-1.5 py-0.5 rounded text-white font-extrabold text-[10px]" style="background-color:#F97316">Devuelto</button>`;
+            if (st === 'pendiente') return `<button type="button" ${click} title="${t}" class="px-1.5 py-0.5 rounded bg-amber-400 text-navy-950 font-extrabold text-[10px] underline">Sellar</button>`;
+            return '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-crimson-700 text-white font-extrabold text-[10px]" title="Todavía no lo han enviado">✗</span>';
+        }
+
+        async function evLoadConsol() {
+            if (evConsLoading) return evConsLoading;
+            evConsLoading = (async () => {
+                const out = {};
+                await Promise.all((evData ? evData.sections : []).map(async (sec) => {
+                    try {
+                        const snap = await getDocsFromServer(collection(db, "aulas_catalogo", sec.cls._docId || sec.cls.id, "consolidados_enviados"));
+                        const map = {};
+                        snap.forEach(d => { map[d.id] = d.data(); });
+                        out[sec.cls.id] = map;
+                    } catch (err) {
+                        out[sec.cls.id] = { _error: err.code || err.message };
+                    }
+                }));
+                evConsData = out;
+            })().finally(() => { evConsLoading = null; });
+            return evConsLoading;
+        }
+        function evRenderConsol() {
+            if (!evConsData) {
+                evLoadConsol().then(() => renderEvaluationBody());
+                return '<p class="text-slate-500 py-6 text-center">Cargando consolidados...</p>';
+            }
+            const secs = evFilteredSections();
+            const counts = { sellado: 0, pendiente: 0, devuelto: 0, noEnviado: 0 };
+            const rows = secs.map((sec) => {
+                const map = evConsData[sec.cls.id] || {};
+                if (map._error) return `<tr class="border-b border-slate-100"><td class="px-2 py-2 font-bold text-navy-900">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-crimson-700" colspan="2">No se pudo leer (${escapeAttr(map._error)})</td></tr>`;
+                const d = map[evUnit] || null;
+                const st = asisStateOf(d);
+                counts[st]++;
+                const click = d ? `onclick="evOpenDocSeal('consol', '${escapeAttr(escapeJsSingle(sec.cls.id))}', '${escapeAttr(escapeJsSingle(evUnit))}')"` : '';
+                const info = d ? `${escapeAttr(d.senderName || sec.cls.guideName || '')}${asisSentMs(d) ? ' • enviado ' + escapeAttr(new Date(asisSentMs(d)).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit' })) : ''}` : '<span class="text-slate-400">El guía no lo ha enviado</span>';
+                return `<tr class="border-b border-slate-100"><td class="px-2 py-2 font-bold text-navy-900">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-slate-600">${info}</td><td class="px-2 py-2 text-center">${evStateChip(st, click)}</td></tr>`;
+            }).join('');
+            return `
+                <div class="flex flex-wrap items-center gap-2 mb-2">${evUnitSelectHtml('evSetUnit(this.value)')}${evSectionSelectHtml(true)}</div>
+                <div class="flex flex-wrap gap-2 mb-2">
+                    <span class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">Sellados: ${counts.sellado}</span>
+                    <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">Por sellar: ${counts.pendiente}</span>
+                    ${counts.devuelto ? `<span class="px-2 py-1 rounded-lg text-white font-bold" style="background-color:#F97316">Devueltos: ${counts.devuelto}</span>` : ''}
+                    <span class="px-2 py-1 rounded-lg bg-red-50 text-crimson-700 font-bold">✗ Sin enviar: ${counts.noEnviado}</span>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full border-collapse">
+                        <thead style="background-color:#0B1F3F"><tr><th class="px-2 py-1.5 text-left text-white text-[10px] font-bold">Sección</th><th class="px-2 py-1.5 text-left text-white text-[10px] font-bold">Guía</th><th class="px-2 py-1.5 text-white text-[10px] font-bold">Consolidado ${escapeAttr(evUnit)}</th></tr></thead>
+                        <tbody>${rows || '<tr><td colspan="3" class="px-2 py-4 text-center text-slate-500">No hay secciones.</td></tr>'}</tbody>
+                    </table>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-1">El guía envía el consolidado de cada unidad cuando todos sus cuadros ya están sellados. Toque "Sellar" para revisarlo y sellarlo, o devolverlo con un motivo.</p>`;
+        }
+
+        async function evLoadAsis(ym) {
+            if (evAsisLoading[ym]) return evAsisLoading[ym];
+            evAsisLoading[ym] = (async () => {
+                try {
+                    const snap = await getDocsFromServer(query(collection(db, "asistencias_enviadas"), where('mes', '==', ym)));
+                    const list = [];
+                    snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+                    evAsisData[ym] = list;
+                } catch (err) {
+                    evAsisData[ym] = { error: err.code || err.message };
+                }
+            })().finally(() => { delete evAsisLoading[ym]; });
+            return evAsisLoading[ym];
+        }
+        window.evSetAsisMonth = (ym) => { if (/^\d{4}-\d{2}$/.test(ym)) { evAsisYM = ym; renderEvaluationBody(); } };
+        function evAsisClassLabel(d) {
+            const cls = (catalogClasses || []).find(c => c.id === d.classId);
+            return cls ? evSectionLabel(cls) : `${d.grade || ''} - ${d.section || ''}`;
+        }
+        function evRenderAsis() {
+            if (!evAsisYM) evAsisYM = getTodayStr().slice(0, 7);
+            const ym = evAsisYM;
+            const head = `<div class="flex flex-wrap items-center gap-2 mb-2"><label class="inline-flex items-center gap-1.5"><span class="font-semibold text-slate-600">Mes</span>
+                <input type="month" value="${escapeAttr(ym)}" onchange="evSetAsisMonth(this.value)" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900"></label></div>`;
+            const data = evAsisData[ym];
+            if (!data) {
+                evLoadAsis(ym).then(() => renderEvaluationBody());
+                return head + '<p class="text-slate-500 py-6 text-center">Cargando asistencias...</p>';
+            }
+            if (data.error) return head + `<p class="text-crimson-700 py-6 text-center">No se pudieron cargar (${escapeAttr(data.error)}). Si dice permission-denied, el administrador debe publicar las reglas nuevas.</p>`;
+            if (data.length === 0) return head + '<p class="text-slate-500 py-6 text-center">Ningún maestro ha enviado asistencia de este mes.</p>';
+            const byTeacher = new Map();
+            data.forEach((d) => {
+                if (!byTeacher.has(d.senderUid)) byTeacher.set(d.senderUid, []);
+                byTeacher.get(d.senderUid).push(d);
+            });
+            const groups = Array.from(byTeacher.values()).sort((a, b) => String(a[0].senderName || '').localeCompare(String(b[0].senderName || ''), 'es'));
+            const cards = groups.map((list) => {
+                list.sort((a, b) => evAsisClassLabel(a).localeCompare(evAsisClassLabel(b), 'es', { numeric: true }));
+                const name = list[0].senderName || 'Maestro sin nombre';
+                const sealed = list.filter(d => asisStateOf(d) === 'sellado').length;
+                const pend = list.filter(d => asisStateOf(d) === 'pendiente').length;
+                const dev = list.filter(d => asisStateOf(d) === 'devuelto').length;
+                const jsUid = escapeAttr(escapeJsSingle(list[0].senderUid));
+                const rows = list.map((d) => {
+                    const st = asisStateOf(d);
+                    const days = Object.keys(d.dias || {}).length;
+                    const click = `onclick="evOpenDocSeal('asis', '', '', '${escapeAttr(escapeJsSingle(d.id))}')"`;
+                    return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                        <span class="flex-1 min-w-0"><b class="text-navy-900">${escapeAttr(evAsisClassLabel(d))}</b> <span class="text-slate-500">• ${days} ${days === 1 ? 'día' : 'días'}</span></span>
+                        ${evStateChip(st, click)}
+                    </div>`;
+                }).join('');
+                return `<details class="border border-slate-200 rounded-xl bg-slate-50">
+                    <summary class="cursor-pointer px-3 py-2.5 flex flex-wrap items-center gap-2">
+                        <i data-lucide="user-round" class="w-4 h-4 text-navy-900"></i>
+                        <span class="font-bold text-navy-900 flex-1 min-w-0">Asistencia ${escapeAttr(name)}</span>
+                        <span class="text-[10px] font-extrabold ${sealed === list.length ? 'bg-emerald-600 text-white' : 'bg-white text-navy-900 border border-slate-300'} px-1.5 py-0.5 rounded">${sealed}/${list.length} selladas</span>
+                        ${pend ? `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">${pend} por sellar</span>` : ''}
+                        ${dev ? `<span class="text-[10px] font-extrabold text-white px-1.5 py-0.5 rounded" style="background-color:#F97316">${dev} devuelta${dev > 1 ? 's' : ''}</span>` : ''}
+                    </summary>
+                    <div class="px-3 pb-3 space-y-1.5">
+                        ${rows}
+                        ${pend ? `<div class="flex justify-end pt-1"><button type="button" onclick="evAsisSealAll('${jsUid}')" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center gap-1.5"><i data-lucide="stamp" class="w-3.5 h-3.5"></i> Sellar todas las pendientes (${pend})</button></div>` : ''}
+                    </div>
+                </details>`;
+            }).join('');
+            return head + `<div class="space-y-2">${cards}</div>
+                <p class="text-[10px] text-slate-500 mt-2">Cada maestro envía la asistencia del mes de los grados donde da clases. Toque un maestro para ver sus secciones; toque "Sellar" para revisarla y sellarla, o devolverla con un motivo.</p>`;
+        }
+
+        function docSealFind() {
+            if (!docSealCtx) return null;
+            if (docSealCtx.kind === 'consol') {
+                const d = ((evConsData || {})[docSealCtx.clsId] || {})[docSealCtx.unit] || null;
+                const cls = (catalogClasses || []).find(c => c.id === docSealCtx.clsId) || null;
+                return d && cls ? { d, cls } : null;
+            }
+            const list = Array.isArray(evAsisData[evAsisYM]) ? evAsisData[evAsisYM] : [];
+            const d = list.find(x => x.id === docSealCtx.id) || null;
+            const cls = d ? ((catalogClasses || []).find(c => c.id === d.classId) || null) : null;
+            return d ? { d, cls } : null;
+        }
+        window.evOpenDocSeal = async (kind, clsId, unit, id = '') => {
+            docSealCtx = { kind, clsId, unit, id };
+            const f = docSealFind();
+            if (!f) return;
+            docSealCtx.huella = f.d.huella;
+            if (f.cls && f.cls._studentsLoaded === false) await ensureClassStudentsLoaded(f.cls).catch(() => false);
+            document.getElementById('docSealModal').classList.remove('hidden');
+            renderDocSeal();
+        };
+        window.closeDocSeal = () => { document.getElementById('docSealModal').classList.add('hidden'); docSealCtx = null; };
+
+        // Totales de asistencia por alumno (mismas reglas que el PDF para los días sin marca)
+        function asisTotalsFor(d, cls) {
+            const ym = d.mes;
+            const [y, m] = ym.split('-').map(Number);
+            const nDays = new Date(y, m, 0).getDate();
+            const dias = d.dias || {};
+            const firstDay = d.primerDia || Object.keys(dias).sort()[0] || '';
+            const until = d.hasta || getTodayStr();
+            const had = {};
+            for (let i = 1; i <= nDays; i++) {
+                const iso = `${ym}-${String(i).padStart(2, '0')}`;
+                const recs = dias[iso] || {};
+                if (recs[NO_CLASS_KEY]) continue;
+                const dow = new Date(y, m - 1, i).getDay();
+                const hasMarks = Object.keys(recs).some(k => k !== NO_CLASS_KEY && recs[k] && recs[k].status);
+                if (hasMarks || (dow >= 1 && dow <= 5 && iso >= firstDay && iso <= until)) had[iso] = true;
+            }
+            return (cls ? cls.students || [] : []).map((st) => {
+                let a = 0, ii = 0, p = 0;
+                Object.keys(had).forEach((iso) => {
+                    const rec = (dias[iso] || {})[st.id];
+                    if (rec && rec.status === 'ASISTENTE') a++;
+                    else if (rec && rec.status === 'PERMISO') p++;
+                    else if (rec || st.active !== false) ii++;
+                });
+                return { st, a, i: ii, p };
+            });
+        }
+
+        function renderDocSeal() {
+            const body = document.getElementById('docSealBody');
+            const f = docSealFind();
+            if (!body || !f) return;
+            const { d, cls } = f;
+            const st = asisStateOf(d);
+            const sl = asisSealOf(d), dv = asisDevolucionOf(d);
+            const isConsol = docSealCtx.kind === 'consol';
+            document.getElementById('docSealTitle').innerHTML = `<i data-lucide="stamp" class="w-5 h-5 text-emerald-700"></i> ${isConsol ? 'Consolidado' : 'Asistencia'} — ${escapeAttr(cls ? evSectionLabel(cls) : `${d.grade || ''} - ${d.section || ''}`)}`;
+            const sentTxt = asisSentMs(d) ? new Date(asisSentMs(d)).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            let info, table;
+            if (isConsol) {
+                const areas = CNB_AREAS.map((a, i) => ({ a, i }));
+                info = `<b>Guía:</b> ${escapeAttr(d.senderName || '')} • <b>Unidad:</b> ${escapeAttr(d.unit || docSealCtx.unit)} • <b>Enviado:</b> ${escapeAttr(sentTxt)}`;
+                table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">No.</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(x => `<th class="px-1 py-1 text-white text-[9px] font-bold" title="${escapeAttr(x.a)}">${escapeAttr(x.a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Prom.</th></tr></thead><tbody>
+                    ${(d.rows || []).map(r => `<tr class="border-b border-slate-100 ${r.retired ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(r.num))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(`${r.apellidos || ''} ${r.nombres || ''}`)}</td>${(r.scores || []).map(v => `<td class="px-1 py-1 text-center ${v !== null && v < 60 ? 'text-crimson-700 font-bold' : ''}">${v === null || v === undefined ? '' : escapeAttr(evFormatGrade(v))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold">${r.avg === null || r.avg === undefined ? '' : escapeAttr(evFormatGrade(r.avg))}</td></tr>`).join('')}
+                </tbody></table>`;
+            } else {
+                const tot = asisTotalsFor(d, cls);
+                info = `<b>Maestro:</b> ${escapeAttr(d.senderName || '')} • <b>Mes:</b> ${escapeAttr(d.mes)} • <b>Días con registro:</b> ${Object.keys(d.dias || {}).length} • <b>Enviado:</b> ${escapeAttr(sentTxt)}`;
+                table = cls ? `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">Clave</th><th class="px-1.5 py-1 text-white text-left">Alumno</th><th class="px-1.5 py-1 text-white">A</th><th class="px-1.5 py-1 text-white">I</th><th class="px-1.5 py-1 text-white">P</th></tr></thead><tbody>
+                    ${tot.map(t => `<tr class="border-b border-slate-100 ${t.st.active === false ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(Number(t.st.id) || t.st.id))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(t.st.name || '')}${t.st.active === false ? ' (retirado)' : ''}</td><td class="px-1.5 py-1 text-center text-emerald-700 font-bold">${t.a}</td><td class="px-1.5 py-1 text-center text-crimson-700 font-bold">${t.i}</td><td class="px-1.5 py-1 text-center text-amber-700 font-bold">${t.p}</td></tr>`).join('')}
+                </tbody></table>` : '<p class="text-crimson-700">Esta sección ya no existe en la app.</p>';
+            }
+            const status = sl ? `<div class="rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-900 px-3 py-2"><b>✓ SELLADO</b> por ${escapeAttr(sl.porNombre || '')}${sealDayText(sl) ? ' (' + escapeAttr(sealDayText(sl)) + ')' : ''}.</div>`
+                : dv ? `<div class="rounded-xl border-2 px-3 py-2" style="border-color:#F97316;background-color:#FFF7ED;color:#7C2D12"><b>DEVUELTO</b>: ${escapeAttr(dv.motivo || '')}${dv.porNombre ? ' — ' + escapeAttr(dv.porNombre) : ''}. Espera que lo corrijan y lo vuelvan a enviar.</div>` : '';
+            body.innerHTML = `
+                <p class="text-slate-600 mb-2">${info}</p>
+                ${status}
+                <div class="overflow-x-auto border border-slate-200 rounded-xl my-2 max-h-[40vh] overflow-y-auto">${table}</div>
+                <button type="button" onclick="docSealPdf()" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold inline-flex items-center gap-1.5"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> Ver PDF${sl ? ' sellado' : ''}</button>
+                ${st === 'pendiente' ? `<button type="button" id="docSealDoButton" onclick="docSealDo()" class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="stamp" class="w-4 h-4"></i> Sellar</button>` : ''}
+                ${st !== 'devuelto' ? `<div class="mt-3 border-t border-slate-100 pt-3">
+                    <label class="font-semibold text-slate-600">Devolver ${sl ? '(quita el sello) ' : ''}con motivo</label>
+                    <textarea id="docReturnReason" rows="2" maxlength="500" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" placeholder="Qué deben corregir"></textarea>
+                    <button type="button" id="docReturnButton" onclick="docReturnDo()" class="mt-1 px-3 py-1.5 rounded-lg text-white font-bold disabled:opacity-50" style="background-color:#F97316">Devolver</button>
+                </div>` : ''}`;
+            lucide.createIcons();
+        }
+
+        window.docSealPdf = async () => {
+            const f = docSealFind();
+            if (!f || !f.cls) return;
+            const { d, cls } = f;
+            if (cls._studentsLoaded === false) await ensureClassStudentsLoaded(cls).catch(() => false);
+            const sl = asisSealOf(d);
+            if (docSealCtx.kind === 'asis') {
+                await buildAttendancePdf(cls, d.mes, d.dias || {}, {
+                    docenteName: d.senderName || 'Docente', firstDay: d.primerDia || '', todayKey: d.hasta || '',
+                    seal: sl, teacherUid: asisFirmaValida(d) ? d.senderUid : null
+                });
+                return;
+            }
+            let JsPDF;
+            try { JsPDF = await loadJsPdf(); } catch (_) { showToast('No se pudo abrir la herramienta para hacer el PDF.', 'error'); return; }
+            const meta = d.meta || {};
+            const data = { cls, targetUnit: d.unit, roman: meta.roman || '', year: meta.year || new Date().getFullYear(), teacherName: meta.teacherName || cls.guideName || '',
+                gradeFull: meta.gradeFull || '', gradeWordCap: meta.gradeWordCap || '', section: meta.section || '', rows: d.rows || [], seals: sl ? [sl] : [] };
+            const headerDataUrl = await loadImageAsDataUrl('encabezado1.png');
+            const sealImg = sl ? await sealImageDataUrl() : null;
+            const sg = sl ? await loadSignature(sl.porUid) : null;
+            const guideSig = await consolidadoGuideSignature(data);
+            const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg, sg ? [sg] : [], guideSig);
+            pdf.save(`Consolidado_Notas_${cls.grade}_${cls.section}_${data.roman}_Unidad${sl ? '_Sellado' : ''}.pdf`.replace(/\s+/g, '_'));
+        };
+
+        function docSealRef(f) {
+            return docSealCtx.kind === 'consol'
+                ? doc(db, "aulas_catalogo", f.cls._docId || f.cls.id, "consolidados_enviados", docSealCtx.unit)
+                : doc(db, "asistencias_enviadas", docSealCtx.id);
+        }
+        async function docSealReload(f) {
+            const snap = await getDocFromServer(docSealRef(f));
+            const fresh = snap.exists() ? snap.data() : null;
+            if (docSealCtx.kind === 'consol') {
+                evConsData[docSealCtx.clsId] = evConsData[docSealCtx.clsId] || {};
+                if (fresh) evConsData[docSealCtx.clsId][docSealCtx.unit] = fresh; else delete evConsData[docSealCtx.clsId][docSealCtx.unit];
+            } else {
+                const list = evAsisData[evAsisYM];
+                if (Array.isArray(list)) {
+                    const idx = list.findIndex(x => x.id === docSealCtx.id);
+                    if (idx >= 0) { if (fresh) list[idx] = { ...fresh, id: docSealCtx.id }; else list.splice(idx, 1); }
+                }
+            }
+            return fresh;
+        }
+        window.docSealDo = async () => {
+            if (docSealBusy || !currentUser) return;
+            const f = docSealFind();
+            if (!f) return;
+            if (!(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.docSealDo());
+                return;
+            }
+            docSealBusy = true;
+            const btn = document.getElementById('docSealDoButton');
+            if (btn) btn.disabled = true;
+            try {
+                const shown = docSealCtx.huella;
+                const fresh = await docSealReload(f);
+                if (!fresh || fresh.huella !== shown) {
+                    alert('Lo volvieron a enviar mientras lo revisaba. Revíselo otra vez antes de sellarlo.');
+                    renderDocSeal(); renderEvaluationBody();
+                    return;
+                }
+                const at = new Date().toISOString();
+                await updateDoc(docSealRef(f), {
+                    sello: { porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp(), huella: fresh.huella },
+                    devolucion: deleteField()
+                });
+                await docSealReload(f);
+                showToast(docSealCtx.kind === 'consol' ? 'Consolidado sellado.' : 'Asistencia sellada.', 'success');
+                renderEvaluationBody();
+                window.closeDocSeal();
+            } catch (err) {
+                showToast('No se pudo sellar: ' + (err.code || err.message) + '. Si dice permission-denied, el administrador debe publicar las reglas nuevas.', 'error');
+            } finally {
+                docSealBusy = false;
+                if (btn) btn.disabled = false;
+            }
+        };
+        window.docReturnDo = async () => {
+            if (docSealBusy || !currentUser) return;
+            const f = docSealFind();
+            if (!f) return;
+            const motivo = (document.getElementById('docReturnReason')?.value || '').trim().slice(0, 500);
+            if (!motivo) { showToast('Escriba el motivo para que sepan qué corregir.', 'error'); document.getElementById('docReturnReason')?.focus(); return; }
+            if (asisSealOf(f.d) && !confirm('¿Quitar el sello y devolverlo?')) return;
+            docSealBusy = true;
+            try {
+                const at = new Date().toISOString();
+                await updateDoc(docSealRef(f), {
+                    devolucion: { motivo, porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp() },
+                    sello: deleteField()
+                });
+                await docSealReload(f);
+                showToast('Devuelto con el motivo. Lo verán al abrirlo.', 'success');
+                renderEvaluationBody();
+                window.closeDocSeal();
+            } catch (err) {
+                showToast('No se pudo devolver: ' + (err.code || err.message), 'error');
+            } finally {
+                docSealBusy = false;
+            }
+        };
+        // Sella de una vez todas las asistencias pendientes de un maestro en el mes elegido.
+        window.evAsisSealAll = async (uid) => {
+            if (docSealBusy || !currentUser) return;
+            const list = (Array.isArray(evAsisData[evAsisYM]) ? evAsisData[evAsisYM] : []).filter(d => d.senderUid === uid && asisStateOf(d) === 'pendiente');
+            if (!list.length) return;
+            if (!(await loadSignature(currentUser.uid))) { window.openSignatureModal(() => window.evAsisSealAll(uid)); return; }
+            if (!confirm(`¿Sellar ${list.length} ${list.length === 1 ? 'asistencia' : 'asistencias'} de ${list[0].senderName || 'este maestro'}?\n\n${list.map(d => '• ' + evAsisClassLabel(d)).join('\n')}`)) return;
+            docSealBusy = true;
+            let ok = 0;
+            const fails = [];
+            for (const d of list) {
+                try {
+                    const ref = doc(db, "asistencias_enviadas", d.id);
+                    const snap = await getDocFromServer(ref);
+                    const fresh = snap.exists() ? snap.data() : null;
+                    if (!fresh || fresh.huella !== d.huella || asisStateOf(fresh) !== 'pendiente') { fails.push(`${evAsisClassLabel(d)}: cambió, revísela`); continue; }
+                    const at = new Date().toISOString();
+                    await updateDoc(ref, { sello: { porUid: currentUser.uid, porNombre: commissionMemberName(), at, atServidor: serverTimestamp(), huella: fresh.huella }, devolucion: deleteField() });
+                    ok++;
+                } catch (err) {
+                    fails.push(`${evAsisClassLabel(d)}: ${err.code || err.message}`);
+                }
+            }
+            docSealBusy = false;
+            if (ok) showToast(`${ok} ${ok === 1 ? 'asistencia sellada' : 'asistencias selladas'}.`, 'success');
+            if (fails.length) alert('No se pudieron sellar:\n\n' + fails.join('\n'));
+            delete evAsisData[evAsisYM];
+            renderEvaluationBody();
+        };
 
         function evSealImageSectionHtml() {
             const img = sealConfigCache && typeof sealConfigCache.imagen === 'string' && sealConfigCache.imagen.startsWith('data:image/') ? sealConfigCache.imagen : '';
@@ -11683,6 +12184,25 @@
         window.exportAttendanceToPdf = async () => {
             const cls = getActiveClass();
             if (!cls) return;
+            const selMonthEl = document.getElementById('exportMonthSelector');
+            const selectedYM = (selMonthEl && selMonthEl.value) || getTodayStr().slice(0, 7);
+            const classAttendance = getClassAttendance(cls.id);
+            // Si la Comisión ya selló esta asistencia (y no ha cambiado), sale con el sello y las firmas.
+            const opts = {};
+            try {
+                const sent = await loadMyAsisSubmission(cls, selectedYM);
+                if (sent && asisSealOf(sent) && sent.huella === asisMonthHuella(classAttendance, selectedYM)) {
+                    opts.seal = asisSealOf(sent);
+                    opts.docenteName = sent.senderName || commissionMemberName();
+                    if (asisFirmaValida(sent)) opts.teacherUid = currentUser.uid;
+                }
+            } catch (_) {}
+            await buildAttendancePdf(cls, selectedYM, classAttendance, opts);
+        };
+
+        // PDF de asistencia de un mes. opts: seal (sello de la comisión), teacherUid (firma del docente),
+        // docenteName (nombre en la línea del docente), firstDay y todayKey (para los días sin marca).
+        async function buildAttendancePdf(cls, selectedYM, classAttendance, opts = {}) {
             let JsPDF;
             try {
                 JsPDF = await loadJsPdf();
@@ -11690,14 +12210,15 @@
                 showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
                 return;
             }
-            const selMonthEl = document.getElementById('exportMonthSelector');
-            const selectedYM = (selMonthEl && selMonthEl.value) || getTodayStr().slice(0, 7);
+            const seal = opts.seal || null;
+            const sealImg = seal ? await sealImageDataUrl() : null;
+            const sealSigImg = seal ? await loadSignature(seal.porUid) : null;
+            const teacherSigImg = opts.teacherUid ? await loadSignature(opts.teacherUid) : null;
             const [yearStr, monthStr] = selectedYM.split('-');
             const yearNum = parseInt(yearStr, 10);
             const monthIdx = parseInt(monthStr, 10) - 1;
             const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
             const monthLabelUpper = monthNames[monthIdx] || 'MES';
-            const classAttendance = getClassAttendance(cls.id);
             const totalDaysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
             const dayCols = Array.from({ length: totalDaysInMonth }, (_, i) => {
                 const day = i + 1;
@@ -11705,10 +12226,10 @@
                 return { iso, day, dow: new Date(yearNum, monthIdx, day).getDay() };
             });
             // Mismas reglas que el Excel para marcar inasistencias en días sin marca
-            const todayKey = getTodayStr();
+            const todayKey = opts.todayKey || getTodayStr();
             const recordedDays = Object.keys(classAttendance)
                 .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && Object.keys(classAttendance[k] || {}).some(id => id !== NO_CLASS_KEY));
-            const firstAttendanceDay = recordedDays.length > 0 ? recordedDays.sort()[0] : todayKey;
+            const firstAttendanceDay = opts.firstDay || (recordedDays.length > 0 ? recordedDays.sort()[0] : todayKey);
             const dayHadAttendance = {};
             const noClassReason = {};
             dayCols.forEach((dObj) => {
@@ -11754,7 +12275,7 @@
             const box = (x, y, w, h, fill) => {
                 if (fill) { pdf.setFillColor(...fill); pdf.rect(x, y, w, h, 'FD'); } else { pdf.rect(x, y, w, h); }
             };
-            const H_IMG = 60, H_TITLE = 16, H_INFO = 14, H_SCHED = 30, H_DAYS = 14, H_SIG = 44;
+            const H_IMG = 60, H_TITLE = 16, H_INFO = 14, H_SCHED = 30, H_DAYS = 14, H_SIG = seal ? 100 : (teacherSigImg ? 84 : 44);
             const fixedFirst = H_IMG + H_TITLE + H_INFO + H_SCHED + H_DAYS;
             const students = cls.students || [];
             const rowH = Math.max(10, Math.min(16, (PH - M * 2 - fixedFirst - H_SIG - 1) / Math.max(1, students.length)));
@@ -11876,19 +12397,213 @@
                 y += rowH;
             });
             drawReasons(pageRowsTop, y);
-            const sigY = y + H_SIG - 14;
+            // Línea del docente a la izquierda; línea de la comisión a la derecha con el sello a su lado.
+            const sigY = y + H_SIG - (seal ? 40 : (teacherSigImg ? 22 : 14));
+            const LINE = 210;
+            const dX1 = M + 20, dX2 = dX1 + LINE;
+            const cX2 = xEnd - 76, cX1 = cX2 - LINE;
+            if (teacherSigImg) drawSignatureOnPdf(pdf, teacherSigImg, (dX1 + dX2) / 2, sigY + 6, LINE * 0.8, 42);
+            if (seal) {
+                drawSignatureOnPdf(pdf, sealSigImg, (cX1 + cX2) / 2, sigY + 6, LINE * 0.8, 42);
+                drawSealOnPdf(pdf, sealImg, cX2 + 38, sigY + 36, 60);
+            }
+            pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
-            const lx1 = colX[1], lx2 = colX[3] + dayW * 4;
-            pdf.line(lx1, sigY, lx2, sigY);
-            txt(`DOCENTE GUÍA: ${guideUpper}`, lx1, sigY + 1, lx2 - lx1, 11, { bold: true, size: 8 });
-            const rx1 = colX[3 + Math.max(0, dayCols.length - 14)];
-            pdf.line(rx1, sigY, xEnd, sigY);
-            txt('Comisión de Evaluación', rx1, sigY + 1, xEnd - rx1, 11, { size: 8 });
+            pdf.line(dX1, sigY, dX2, sigY);
+            txt(opts.docenteName ? `DOCENTE: ${String(opts.docenteName).toUpperCase()}` : `DOCENTE GUÍA: ${guideUpper}`, dX1 - 15, sigY + 1, LINE + 30, 11, { bold: true, size: 8 });
+            pdf.line(cX1, sigY, cX2, sigY);
+            txt('COMISIÓN DE EVALUACIÓN', cX1 - 15, sigY + 1, LINE + 30, 11, { bold: true, size: 8 });
+            if (seal) {
+                const sealTxt = `Sellado por: ${String(seal.porNombre || '').toUpperCase()}${sealDayText(seal) ? ' • ' + sealDayText(seal) : ''}`;
+                txt(sealTxt, cX1 - 15, sigY + 14, LINE + 30, 9, { size: pdfFitSize(pdf, sealTxt, LINE + 30, 6.5) });
+            }
             const safeGrade = gradeUpper.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
             const safeSection = sectionClean.replace(/[^A-Z0-9ÁÉÍÓÚÑ]/gi, '_');
-            const fileName = `Asistencia_${safeGrade}_Sección_${safeSection}_${monthLabelUpper}_${yearStr}.pdf`;
+            const fileName = `Asistencia_${safeGrade}_Sección_${safeSection}_${monthLabelUpper}_${yearStr}${opts.docenteName ? '_' + String(opts.docenteName).replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_') : ''}.pdf`;
             pdf.save(fileName);
             showToast(`PDF ${fileName} descargado. Imprímelo en hoja carta horizontal a tamaño real (100 %).`, 'success');
+        }
+
+        // ===== Asistencia enviada a la Comisión de Evaluación (colección asistencias_enviadas) =====
+        // Un documento por maestro, sección y mes: { senderUid, senderName, classId, grade, section, mes, dias, primerDia,
+        // hasta, huella, enviadoAt, enviadoServidor, firmaDocente:{at,huella}, sello:{...,huella}, devolucion:{motivo,...} }
+        function asisDocIdFor(uid, clsId, ym) {
+            return `${uid}_${String(clsId).replace(/[\/\\]+/g, '_')}_${ym}`;
+        }
+        function asisMonthData(classAttendance, ym) {
+            const out = {};
+            Object.keys(classAttendance || {}).filter(k => k.startsWith(ym + '-') && /^\d{4}-\d{2}-\d{2}$/.test(k)).forEach((k) => {
+                const recs = classAttendance[k] || {};
+                if (Object.keys(recs).length) out[k] = JSON.parse(JSON.stringify(recs));
+            });
+            return out;
+        }
+        function asisMonthHuella(classAttendance, ym) {
+            return shortHash(stableStringify(asisMonthData(classAttendance, ym)));
+        }
+        function asisSentMs(d) {
+            if (!d) return 0;
+            const p = Date.parse(d.enviadoAt || '');
+            return tsToMillis(d.enviadoServidor) || (Number.isFinite(p) ? p : 0);
+        }
+        function asisSealOf(d) {
+            return d && d.sello && typeof d.sello === 'object' && d.sello.huella === d.huella ? d.sello : null;
+        }
+        function asisDevolucionOf(d) {
+            return d && d.devolucion && typeof d.devolucion === 'object' && sealMs(d.devolucion) > asisSentMs(d) ? d.devolucion : null;
+        }
+        function asisFirmaValida(d) {
+            return Boolean(d && d.firmaDocente && d.firmaDocente.huella === d.huella);
+        }
+        function asisStateOf(d) {
+            if (!d) return 'noEnviado';
+            if (asisSealOf(d)) return 'sellado';
+            if (asisDevolucionOf(d)) return 'devuelto';
+            return 'pendiente';
+        }
+        async function loadMyAsisSubmission(cls, ym) {
+            if (!currentUser || !cls) return null;
+            const id = asisDocIdFor(currentUser.uid, cls.id, ym);
+            const ref = doc(db, "asistencias_enviadas", id);
+            // Siempre lo más reciente del servidor (la comisión pudo sellarla hace un momento); sin internet, lo guardado.
+            const snap = await getDocFromServer(ref).catch(() => getDoc(ref));
+            const data = snap.exists() ? snap.data() : null;
+            return data;
+        }
+        function asisHasMonth(classAttendance, ym) {
+            return Object.keys(asisMonthData(classAttendance, ym)).length > 0;
+        }
+        function asisFirstDay(classAttendance) {
+            const days = Object.keys(classAttendance || {})
+                .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && Object.keys(classAttendance[k] || {}).some(id => id !== NO_CLASS_KEY)).sort();
+            return days[0] || '';
+        }
+
+        let asisSendYM = '';
+        let asisSendMine = null;   // classId → documento enviado (o null)
+        let asisSendBusy = false;
+        window.openAsisSendModal = () => {
+            if (!currentUser) return;
+            const sel = document.getElementById('exportMonthSelector');
+            asisSendYM = (sel && sel.value) || getTodayStr().slice(0, 7);
+            document.getElementById('asisSendModal').classList.remove('hidden');
+            asisSendLoad();
+        };
+        window.closeAsisSendModal = () => document.getElementById('asisSendModal').classList.add('hidden');
+        window.asisSendSetMonth = (ym) => { if (/^\d{4}-\d{2}$/.test(ym)) { asisSendYM = ym; asisSendLoad(); } };
+        function asisSendClasses() {
+            return (catalogClasses || []).filter(c => asisHasMonth(getClassAttendance(c.id), asisSendYM));
+        }
+        async function asisSendLoad() {
+            asisSendMine = null;
+            renderAsisSend();
+            const ym = asisSendYM;
+            try {
+                const snap = await getDocsFromServer(query(collection(db, "asistencias_enviadas"), where('senderUid', '==', currentUser.uid), where('mes', '==', ym)));
+                if (ym !== asisSendYM) return;
+                const map = {};
+                snap.forEach((d) => { const data = d.data(); map[data.classId] = data; });
+                asisSendMine = map;
+            } catch (err) {
+                if (ym === asisSendYM) asisSendMine = { _error: err.code || err.message };
+            }
+            renderAsisSend();
+        }
+        function renderAsisSend() {
+            const body = document.getElementById('asisSendBody');
+            if (!body || document.getElementById('asisSendModal').classList.contains('hidden')) return;
+            const classes = asisSendClasses();
+            let list;
+            if (asisSendMine === null) list = '<p class="text-slate-500 py-4 text-center">Revisando lo que ya envió...</p>';
+            else if (asisSendMine._error) list = `<p class="text-crimson-700 py-4 text-center">No se pudo revisar (${escapeAttr(asisSendMine._error)}). Revise su conexión. Si dice permission-denied, el administrador debe publicar las reglas nuevas.</p>`;
+            else if (classes.length === 0) list = '<p class="text-slate-500 py-4 text-center">No tiene asistencia registrada en este mes.</p>';
+            else {
+                list = '<div class="space-y-1.5">' + classes.map((c) => {
+                    const att = getClassAttendance(c.id);
+                    const days = Object.keys(asisMonthData(att, asisSendYM)).length;
+                    const sent = asisSendMine[c.id] || null;
+                    const st = asisStateOf(sent);
+                    const changed = sent && st !== 'sellado' && sent.huella !== asisMonthHuella(att, asisSendYM);
+                    const dv = asisDevolucionOf(sent);
+                    const badge = st === 'sellado' ? '<span class="text-[10px] font-extrabold bg-emerald-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap">✓ Sellada</span>'
+                        : st === 'devuelto' ? '<span class="text-[10px] font-extrabold text-white px-1.5 py-0.5 rounded whitespace-nowrap" style="background-color:#F97316">Devuelta</span>'
+                        : changed ? '<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded whitespace-nowrap">Cambió: reenviar</span>'
+                        : st === 'pendiente' ? '<span class="text-[10px] font-bold bg-sky-100 text-sky-900 px-1.5 py-0.5 rounded whitespace-nowrap">Enviada: por sellar</span>'
+                        : '<span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded whitespace-nowrap">Sin enviar</span>';
+                    const canSend = st !== 'sellado';
+                    const checked = canSend && (st === 'noEnviado' || st === 'devuelto' || changed);
+                    return `<label class="flex items-start gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 ${canSend ? 'cursor-pointer hover:bg-slate-50' : ''}">
+                        ${canSend ? `<input type="checkbox" class="asis-send-check w-4 h-4 mt-0.5 shrink-0" value="${escapeAttr(c.id)}" ${checked ? 'checked' : ''} onchange="asisSendCount()">` : '<span class="w-4 text-center text-emerald-600 font-extrabold shrink-0">✓</span>'}
+                        <span class="flex-1 min-w-0"><b class="text-navy-900">${escapeAttr(`${c.grade || ''} - ${c.section || ''}`)}</b> <span class="text-slate-500">• ${days} ${days === 1 ? 'día' : 'días'}</span>
+                            ${dv ? `<span class="block text-[10px] text-orange-800 mt-0.5"><b>Motivo:</b> ${escapeAttr(dv.motivo || '')}</span>` : ''}</span>
+                        ${badge}
+                    </label>`;
+                }).join('') + '</div>' + `<button type="button" id="asisSendButton" onclick="asisSendDo()" class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="send" class="w-4 h-4"></i> <span id="asisSendCountLbl">Enviar</span></button>`;
+            }
+            body.innerHTML = `
+                <label class="flex items-center gap-2 mb-2"><span class="font-semibold text-slate-600">Mes</span>
+                    <input type="month" value="${escapeAttr(asisSendYM)}" onchange="asisSendSetMonth(this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900"></label>
+                <p class="text-slate-500 mb-2">Marque los grados y secciones que quiere enviar. Llegan firmados con su firma; la Comisión los revisa y los sella. Una asistencia sellada ya no se puede volver a enviar.</p>
+                ${list}`;
+            window.asisSendCount();
+            lucide.createIcons();
+        }
+        window.asisSendCount = () => {
+            const n = document.querySelectorAll('.asis-send-check:checked').length;
+            const lbl = document.getElementById('asisSendCountLbl');
+            const btn = document.getElementById('asisSendButton');
+            if (lbl) lbl.textContent = n ? `Enviar ${n} ${n === 1 ? 'asistencia' : 'asistencias'} a la Comisión` : 'Marque al menos una';
+            if (btn) btn.disabled = n === 0 || asisSendBusy;
+        };
+        window.asisSendDo = async (picksArg = null) => {
+            if (asisSendBusy || !currentUser) return;
+            const picks = Array.isArray(picksArg) ? picksArg : Array.from(document.querySelectorAll('.asis-send-check:checked')).map(x => x.value);
+            if (!picks.length) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) { showToast('Sin conexión a internet: no se envió.', 'error'); return; }
+            if (!(await loadSignature(currentUser.uid))) {
+                window.openSignatureModal(() => window.asisSendDo(picks), 'La asistencia llega firmada a la Comisión. Antes de enviarla, registre su firma con el dedo dentro del recuadro. Se guarda una sola vez.');
+                return;
+            }
+            asisSendBusy = true;
+            window.asisSendCount();
+            const ym = asisSendYM;
+            let ok = 0;
+            const fails = [];
+            for (const clsId of picks) {
+                const cls = (catalogClasses || []).find(c => c.id === clsId);
+                if (!cls) continue;
+                const label = `${cls.grade || ''} - ${cls.section || ''}`;
+                try {
+                    const id = asisDocIdFor(currentUser.uid, cls.id, ym);
+                    const ref = doc(db, "asistencias_enviadas", id);
+                    const prevSnap = await getDocFromServer(ref);
+                    const prev = prevSnap.exists() ? prevSnap.data() : null;
+                    if (asisSealOf(prev)) { fails.push(`${label}: ya está sellada`); continue; }
+                    const att = getClassAttendance(cls.id);
+                    const dias = asisMonthData(att, ym);
+                    const huella = shortHash(stableStringify(dias));
+                    const at = new Date().toISOString();
+                    const lastDay = `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate()).padStart(2, '0')}`;
+                    const today = getTodayStr();
+                    const body = {
+                        id, senderUid: currentUser.uid, senderName: commissionMemberName(),
+                        classId: cls.id, grade: cls.grade || '', section: cls.section || '', guideName: cls.guideName || '',
+                        mes: ym, dias, primerDia: asisFirstDay(att), hasta: today < lastDay ? today : lastDay,
+                        huella, enviadoAt: at, enviadoServidor: serverTimestamp(),
+                        firmaDocente: { at, huella },
+                        ...(prev && prev.sello ? { sello: prev.sello } : {}),
+                        ...(prev && prev.devolucion ? { devolucion: prev.devolucion } : {})
+                    };
+                    await setDoc(ref, body);
+                    ok++;
+                } catch (err) {
+                    fails.push(`${label}: ${err.code || err.message}`);
+                }
+            }
+            asisSendBusy = false;
+            if (ok) showToast(ok === 1 ? 'Asistencia firmada y enviada a la Comisión.' : `${ok} asistencias firmadas y enviadas a la Comisión.`, 'success');
+            if (fails.length) alert('No se pudieron enviar:\n\n' + fails.join('\n') + (fails.some(f => /permission/i.test(f)) ? '\n\nSi dice permission-denied, el administrador debe publicar las reglas nuevas.' : ''));
+            await asisSendLoad();
         };
 
         window.exportToExcel = async () => {
@@ -12226,7 +12941,7 @@
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
             ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'],
-            ['signatureModal', 'closeSignatureModal']
+            ['asisSendModal', 'closeAsisSendModal'], ['docSealModal', 'closeDocSeal'], ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
         function currentMainTab() {
