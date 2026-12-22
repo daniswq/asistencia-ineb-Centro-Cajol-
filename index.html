@@ -554,6 +554,10 @@
                                     <span>Cuadro cursos</span>
                                     <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
                                 </button>
+                                <button type="button" id="btnSubtabFirmas" onclick="openFirmasModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                    <i data-lucide="pen-line" class="w-4 h-4 text-amber-300 shrink-0"></i>
+                                    <span>Mi firma</span>
+                                </button>
                             </div>
                         </div>
                         <div id="myCoursesPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
@@ -616,9 +620,6 @@
                                     </button>
                                     <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('excel')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
                                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel Cotejo
-                                    </button>
-                                    <button type="button" onclick="event.stopPropagation(); document.querySelectorAll('.sent-item-menu').forEach(e => e.classList.add('hidden')); openSignatureModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-navy-900">
-                                        <i data-lucide="pen-line" class="w-3.5 h-3.5"></i> Mi firma
                                     </button>
                                     <button type="button" onclick="event.stopPropagation(); pcCourseOptionsAction('pdf')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-crimson-600">
                                         <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF Cotejo
@@ -883,6 +884,15 @@
     </div>
 
     <!-- Firma del maestro: se dibuja con el dedo una vez y se guarda -->
+    <div id="firmasModal" onclick="if(event.target === this) closeFirmasModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <h3 id="firmasModalTitle" class="font-bold text-navy-900 text-sm flex items-center gap-2"><i data-lucide="pen-line" class="w-5 h-5"></i> Mi firma</h3>
+                <button type="button" onclick="closeFirmasModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="firmasModalBody"></div>
+        </div>
+    </div>
     <div id="signatureModal" onclick="if(event.target === this) closeSignatureModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-t-4 border-navy-900 p-4 text-xs">
             <div class="flex items-center justify-between gap-2 mb-2">
@@ -982,10 +992,6 @@
                 <button type="button" onclick="closeGradesOptionsModal(); exportGradesToExcel();" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-2.5 text-left">
                     <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
                     <span>Excel Cotejo</span>
-                </button>
-                <button type="button" onclick="closeGradesOptionsModal(); openSignatureModal();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center gap-2.5 text-left">
-                    <i data-lucide="pen-line" class="w-4 h-4 text-navy-900 shrink-0"></i>
-                    <span>Mi firma</span>
                 </button>
                 <button type="button" onclick="closeGradesOptionsModal(); exportGradesToPdf();" class="w-full px-3.5 py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-2.5 text-left">
                     <i data-lucide="file-text" class="w-4 h-4 text-white shrink-0"></i>
@@ -4058,6 +4064,8 @@
                         unidadesEnviadasServidor: { ...((prev && prev.unidadesEnviadasServidor) || {}), [activeGradeUnit]: serverTimestamp() },
                         cambiosPorUnidad: { ...((prev && prev.cambiosPorUnidad) || {}), [activeGradeUnit]: JSON.stringify(changedCells) },
                         units: finalUnits,
+                        // Firmas del docente por unidad (valen mientras la unidad no cambie)
+                        ...(prev && prev.firmaDocente ? { firmaDocente: prev.firmaDocente } : {}),
                         // Unidades enviadas a la comisión (con la huella de lo que se le envió). Al enviar solo al guía
                         // no se marca: si el cuadro cambia, la comisión no lo ve como enviado hasta que se le vuelva a enviar.
                         ...((toCommission || (prev && prev.enviadoComision)) ? {
@@ -4257,6 +4265,26 @@
             if (st !== 'pendiente') return st;
             return sentToCommission(item, unit) ? 'pendiente' : 'noEnviado';
         }
+        // Firma del docente en su cuadro: vale solo si la unidad sigue igual que cuando la firmó.
+        function firmaDocenteOf(item, unit) {
+            const e = item ? pickUnitEntry(item.firmaDocente, unit) : null;
+            if (!e || typeof e !== 'object') return null;
+            const uObj = getUnitObjByName(item, unit);
+            return uObj && e.huella === gradeUnitFingerprint(uObj) ? e : null;
+        }
+        // Huella corta del contenido de un consolidado (si cambia una nota, la firma del guía ya no vale).
+        function consolidadoHuella(data) {
+            const str = JSON.stringify([data.targetUnit, (data.rows || []).map(r => [r.num, r.retired, (r.scores || []).map(v => v === null ? null : Math.round(v * 100) / 100)])]);
+            let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+            for (let i = 0; i < str.length; i++) {
+                const ch = str.charCodeAt(i);
+                h1 = Math.imul(h1 ^ ch, 2654435761);
+                h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0') + ':' + str.length;
+        }
         function sealDateText(entry) {
             const ms = sealMs(entry);
             return ms ? new Date(ms).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -4450,15 +4478,25 @@
         window.downloadSentGradebookPdf = async (payloadId) => {
             const cls = getActiveClass();
             if (!cls || !isCurrentUserGuide(cls)) return;
-            const item = getGuideOnlyReceivedList(cls).find(x => x.id === payloadId);
+            let item = getGuideOnlyReceivedList(cls).find(x => x.id === payloadId);
             if (!item) return;
+            // Se vuelve a leer del servidor para que salgan la firma del docente y el sello más recientes.
+            try {
+                const snap = await getDocFromServer(doc(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados", payloadId));
+                if (snap.exists()) {
+                    const fresh = snap.data();
+                    if (gradeUnitFingerprint(getUnitObjByName(fresh, activeGradeUnit) || {}) === gradeUnitFingerprint(getUnitObjByName(item, activeGradeUnit) || {})) {
+                        item = { ...item, sellos: fresh.sellos, devoluciones: fresh.devoluciones, firmaDocente: fresh.firmaDocente };
+                    }
+                }
+            } catch (_) {}
             await exportGradebookDataToPdf(cls, {
                 courseName: item.courseName || 'ÁREA / CURSO',
                 teacherName: item.senderName || 'Docente',
                 unitName: activeGradeUnit,
                 unitObj: getActiveReadOnlyUnitObj(item),
                 seal: sealOf(item, activeGradeUnit),
-                teacherUid: item.senderUid || null
+                teacherUid: firmaDocenteOf(item, activeGradeUnit) ? (item.senderUid || null) : null
             });
         };
 
@@ -5308,18 +5346,13 @@
                     unitName: activeGradeUnit,
                     unitObj: getActiveReadOnlyUnitObj(loadedReadOnlyItem),
                     seal: sealOf(loadedReadOnlyItem, activeGradeUnit),
-                    teacherUid: loadedReadOnlyItem.senderUid || null
+                    teacherUid: firmaDocenteOf(loadedReadOnlyItem, activeGradeUnit) ? (loadedReadOnlyItem.senderUid || null) : null
                 });
                 return;
             }
             const gb = getOrCreateClassGradebook(cls.id);
             const teacherName = document.getElementById('currentTeacherName')?.textContent?.trim() || (currentUser && (currentUser.displayName || currentUser.email)) || 'Docente';
             if (!currentUser) return;
-            if (!(await loadSignature(currentUser.uid))) {
-                window.openSignatureModal(() => window.exportGradesToPdf(),
-                    'Antes de generar el PDF, registre su firma: firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en sus cuadros.');
-                return;
-            }
             const mine = (mySentStatusCache[myPayloadIdFor()] || {}).data;
             const mySeal = mine ? sealOf(mine, activeGradeUnit) : null;
             await exportGradebookDataToPdf(cls, {
@@ -5327,7 +5360,10 @@
                 teacherName,
                 unitName: activeGradeUnit,
                 unitObj: gb.units[activeGradeUnit],
-                teacherUid: currentUser.uid,
+                teacherUid: (() => {
+                    const f = mine ? firmaDocenteOf(mine, activeGradeUnit) : null;
+                    return f && gb.units[activeGradeUnit] && gradeUnitFingerprint(gb.units[activeGradeUnit]) === f.huella ? currentUser.uid : null;
+                })(),
                 seal: (mySeal && gb.units[activeGradeUnit] && gradeUnitFingerprint(gb.units[activeGradeUnit]) === mySeal.huella) ? mySeal : null
             });
         };
@@ -5720,7 +5756,7 @@
         };
 
         // PDF del consolidado: hoja carta (8.5 x 11), márgenes mínimos, centrado; sale igual en cualquier impresora.
-        function drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg = null, signatures = []) {
+        function drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg = null, signatures = [], guideSig = null) {
             const sealed = Array.isArray(data.seals) && data.seals.length > 0;
             const { roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
             const PAGE_H = 792;
@@ -5825,6 +5861,8 @@
                 y += rowH;
             });
             const sigY = y + H_SIG - (sealed ? 22 : 12);
+            if (guideSig) drawSignatureOnPdf(pdf, guideSig, colX[1] + colW[1] / 2, sigY + 6, colW[1] - 20, 40);
+            pdf.setDrawColor(0, 0, 0);
             pdf.setLineWidth(0.8);
             pdf.line(colX[1] + 10, sigY, colX[1] + colW[1] - 10, sigY);
             txt('Docente', colX[1], sigY + 2, colW[1], 12, { size: 9 });
@@ -5862,7 +5900,8 @@
             const sealImg = (data.seals && data.seals.length) ? await sealImageDataUrl() : null;
             const sealerUids = [...new Set((data.seals || []).map(x => x.porUid).filter(Boolean))];
             const signatures = (await Promise.all(sealerUids.map(u => loadSignature(u)))).filter(Boolean);
-            const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg, signatures);
+            const guideSig = await consolidadoGuideSignature(data);
+            const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg, signatures, guideSig);
             pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad.pdf`.replace(/\s+/g, '_'));
             showToast('Consolidado en PDF generado. Imprímelo en hoja carta a tamaño real (100 %).', 'success');
         };
@@ -7685,6 +7724,251 @@
             requestAnimationFrame(setupSignaturePad);
             lucide.createIcons();
         };
+        // ===== Mi firma: registrar la firma, firmar cuadros y firmar el consolidado =====
+        let firmasView = 'menu';
+        let firmasClsId = '';
+        let firmasUnit = '';
+        let firmasItems = null;      // cuadros enviados del maestro en el grado elegido
+        let firmasLoadingCls = '';
+        let firmasClassDoc = null;   // datos del grado (firma del consolidado)
+        let firmasBusy = false;
+
+        function firmasGuideClasses() {
+            return (catalogClasses || []).filter(c => isCurrentUserGuide(c));
+        }
+        function firmasClassLabel(cls) {
+            return `${cls.grade || ''} - ${cls.section || ''}`.trim();
+        }
+        window.openFirmasModal = () => {
+            if (!currentUser) return;
+            firmasView = 'menu';
+            document.getElementById('firmasModal').classList.remove('hidden');
+            renderFirmasModal();
+            loadSignature(currentUser.uid).then(() => renderFirmasModal());
+        };
+        window.closeFirmasModal = () => document.getElementById('firmasModal').classList.add('hidden');
+        window.firmasGo = (view) => {
+            firmasView = view;
+            const active = getActiveClass();
+            if (view === 'cuadros') {
+                if (!firmasClsId || !(catalogClasses || []).some(c => c.id === firmasClsId)) firmasClsId = active ? active.id : ((catalogClasses || [])[0] || {}).id || '';
+                firmasLoadMySent();
+            } else if (view === 'consolidado') {
+                const g = firmasGuideClasses();
+                if (!g.some(c => c.id === firmasClsId)) firmasClsId = (active && isCurrentUserGuide(active)) ? active.id : ((g[0] || {}).id || '');
+                if (!firmasUnit) firmasUnit = activeGradeUnit || UNIT_KEYS[0];
+                firmasLoadClassDoc();
+            }
+            renderFirmasModal();
+        };
+        window.firmasSetClass = (id) => {
+            firmasClsId = id;
+            if (firmasView === 'cuadros') firmasLoadMySent(); else firmasLoadClassDoc();
+            renderFirmasModal();
+        };
+        window.firmasSetUnit = (u) => { firmasUnit = u; renderFirmasModal(); };
+
+        async function firmasLoadMySent() {
+            const cls = (catalogClasses || []).find(c => c.id === firmasClsId);
+            firmasItems = null;
+            if (!cls || !currentUser) return;
+            firmasLoadingCls = cls.id;
+            try {
+                const ref = collection(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados");
+                const snap = await getDocsFromServer(query(ref, where('senderUid', '==', currentUser.uid)));
+                if (firmasClsId !== cls.id) return;
+                const list = [];
+                snap.forEach((d) => {
+                    const data = { ...d.data(), id: d.data().id || d.id };
+                    mySentStatusCache[d.id] = { data, at: Date.now() };
+                    list.push(data);
+                });
+                list.sort((a, b) => (a.courseName || '').localeCompare(b.courseName || '', 'es'));
+                firmasItems = list;
+            } catch (err) {
+                if (firmasClsId === cls.id) firmasItems = { error: err.code || err.message };
+            } finally {
+                if (firmasLoadingCls === cls.id) firmasLoadingCls = '';
+                renderFirmasModal();
+            }
+        }
+        async function firmasLoadClassDoc() {
+            const cls = (catalogClasses || []).find(c => c.id === firmasClsId);
+            firmasClassDoc = null;
+            if (!cls) return;
+            try {
+                const snap = await getDocFromServer(doc(db, "aulas_catalogo", cls._docId || cls.id));
+                if (firmasClsId === cls.id) firmasClassDoc = snap.exists() ? snap.data() : {};
+            } catch (_) {
+                if (firmasClsId === cls.id) firmasClassDoc = {};
+            }
+            renderFirmasModal();
+        }
+
+        function renderFirmasModal() {
+            const modal = document.getElementById('firmasModal');
+            const body = document.getElementById('firmasModalBody');
+            if (!modal || !body || modal.classList.contains('hidden') || !currentUser) return;
+            const mySig = signatureValues[currentUser.uid] || null;
+            const back = `<button type="button" onclick="firmasGo('menu')" class="mb-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center gap-1"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Volver</button>`;
+            const title = document.getElementById('firmasModalTitle');
+            let html = '';
+            if (firmasView === 'menu') {
+                title.innerHTML = '<i data-lucide="pen-line" class="w-5 h-5"></i> Mi firma';
+                const isGuide = firmasGuideClasses().length > 0;
+                html = `
+                    <div class="flex items-center gap-3 border border-slate-200 rounded-xl p-2.5 mb-3">
+                        <div class="w-32 h-16 rounded-lg border border-dashed border-slate-300 flex items-center justify-center bg-white shrink-0">
+                            ${mySig ? `<img src="${escapeAttr(mySig)}" alt="Mi firma" class="max-w-full max-h-full">` : '<span class="text-slate-400 text-[10px]">Sin firma</span>'}
+                        </div>
+                        <p class="text-slate-600">${mySig ? 'Esta es su firma guardada. Sale en los cuadros y consolidados que usted firme.' : 'Todavía no ha registrado su firma. Regístrela para poder firmar sus cuadros.'}</p>
+                    </div>
+                    <div class="space-y-2">
+                        <button type="button" onclick="openSignatureModal(null, 'Firme con el dedo dentro del recuadro. Se guarda una sola vez y sale en los cuadros y consolidados que usted firme.')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-navy-900 font-bold flex items-center gap-2.5 text-left">
+                            <i data-lucide="pen-line" class="w-4 h-4 text-crimson-600 shrink-0"></i><span>${mySig ? 'Cambiar mi firma' : 'Registrar mi firma'}</span>
+                        </button>
+                        <button type="button" onclick="firmasGo('cuadros')" class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold flex items-center gap-2.5 text-left">
+                            <i data-lucide="file-signature" class="w-4 h-4 text-amber-300 shrink-0"></i><span>Firmar cuadros</span>
+                        </button>
+                        <button type="button" onclick="${isGuide ? "firmasGo('consolidado')" : ''}" ${isGuide ? '' : 'disabled'} class="w-full px-3.5 py-2.5 rounded-xl ${isGuide ? 'bg-emerald-700 hover:bg-emerald-800 text-white' : 'bg-slate-100 text-slate-400 cursor-not-allowed'} font-bold flex items-center gap-2.5 text-left">
+                            <i data-lucide="file-check-2" class="w-4 h-4 shrink-0"></i><span>Firmar consolidado${isGuide ? '' : ' (solo el maestro guía)'}</span>
+                        </button>
+                    </div>`;
+            } else if (firmasView === 'cuadros') {
+                title.innerHTML = '<i data-lucide="file-signature" class="w-5 h-5"></i> Firmar cuadros';
+                const opts = (catalogClasses || []).map(c => `<option value="${escapeAttr(c.id)}" ${c.id === firmasClsId ? 'selected' : ''}>${escapeAttr(firmasClassLabel(c))}</option>`).join('');
+                let list = '';
+                if (firmasItems === null) list = '<p class="text-slate-500 py-4 text-center">Cargando sus cuadros...</p>';
+                else if (firmasItems.error) list = `<p class="text-crimson-700 py-4 text-center">No se pudieron cargar sus cuadros (${escapeAttr(firmasItems.error)}). Revise su conexión.</p>`;
+                else {
+                    const rows = [];
+                    firmasItems.forEach((it) => getSentUnitsOfItem(it).forEach((u) => {
+                        if (!getUnitObjByName(it, u)) return;
+                        const f = firmaDocenteOf(it, u);
+                        const old = !f && pickUnitEntry(it.firmaDocente, u);
+                        rows.push(`<label class="flex items-center gap-2 px-2.5 py-2 border-b border-slate-100 last:border-0 ${f ? '' : 'cursor-pointer hover:bg-slate-50'}">
+                            ${f ? '<span class="w-4 text-center text-emerald-600 font-extrabold">✓</span>' : `<input type="checkbox" class="firma-cuadro-check w-4 h-4" value="${escapeAttr(it.id + '|' + u)}" checked onchange="firmasUpdateCount()">`}
+                            <span class="flex-1 min-w-0"><b class="text-navy-900">${escapeAttr((it.courseName || '').trim() || 'Curso')}</b> <span class="text-slate-500">— ${escapeAttr(u)}</span></span>
+                            ${f ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded whitespace-nowrap">Firmado</span>`
+                                : old ? `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded whitespace-nowrap" title="Cambió después de firmarlo">Volver a firmar</span>`
+                                : `<span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded whitespace-nowrap">Sin firmar</span>`}
+                        </label>`);
+                    }));
+                    list = rows.length
+                        ? `<div class="border border-slate-200 rounded-xl max-h-[45vh] overflow-y-auto">${rows.join('')}</div>
+                           <button type="button" id="firmasSignCuadrosBtn" onclick="firmasSignCuadros()" class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="pen-line" class="w-4 h-4"></i> <span id="firmasSignCount">Firmar</span></button>`
+                        : '<p class="text-slate-500 py-4 text-center">No ha enviado cuadros en este grado. Primero envíe su cuadro y después fírmelo aquí.</p>';
+                }
+                html = `${back}
+                    <label class="flex items-center gap-2 mb-2"><span class="font-semibold text-slate-600">Grado y sección</span>
+                        <select onchange="firmasSetClass(this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">${opts}</select></label>
+                    <p class="text-slate-500 mb-2">Su firma sale en el PDF del cuadro (línea "DOCENTE") que descargan usted, el guía y la Comisión. Si cambia notas y lo vuelve a enviar, tendrá que firmarlo otra vez.</p>
+                    ${list}`;
+            } else {
+                title.innerHTML = '<i data-lucide="file-check-2" class="w-5 h-5"></i> Firmar consolidado';
+                const g = firmasGuideClasses();
+                const opts = g.map(c => `<option value="${escapeAttr(c.id)}" ${c.id === firmasClsId ? 'selected' : ''}>${escapeAttr(firmasClassLabel(c))}</option>`).join('');
+                const unitOpts = UNIT_KEYS.map(u => `<option value="${u}" ${u === firmasUnit ? 'selected' : ''}>${u}</option>`).join('');
+                const fc = firmasClassDoc ? pickUnitEntry(firmasClassDoc.firmaConsolidado, firmasUnit) : null;
+                const status = firmasClassDoc === null ? '<p class="text-slate-500">Revisando...</p>'
+                    : fc ? `<div class="rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2">✓ Firmado (${escapeAttr(sealDateText(fc))}). Si después cambia alguna nota del consolidado, tendrá que firmarlo otra vez.</div>`
+                    : '<div class="rounded-xl border border-slate-300 bg-slate-50 text-slate-700 px-3 py-2">Este consolidado todavía no tiene su firma.</div>';
+                html = `${back}
+                    <label class="flex items-center gap-2 mb-2"><span class="font-semibold text-slate-600">Grado y sección</span>
+                        <select onchange="firmasSetClass(this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">${opts}</select></label>
+                    <label class="flex items-center gap-2 mb-2"><span class="font-semibold text-slate-600">Unidad</span>
+                        <select onchange="firmasSetUnit(this.value)" class="flex-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">${unitOpts}</select></label>
+                    <p class="text-slate-500 mb-2">Su firma sale en la línea "Docente" del consolidado. Solo se puede firmar cuando la Comisión ya selló todos los cuadros de la unidad.</p>
+                    ${status}
+                    <button type="button" onclick="firmasSignConsolidado()" ${firmasBusy ? 'disabled' : ''} class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="pen-line" class="w-4 h-4"></i> ${fc ? 'Firmar de nuevo' : 'Firmar consolidado'}</button>`;
+            }
+            body.innerHTML = html;
+            if (firmasView === 'cuadros') window.firmasUpdateCount();
+            lucide.createIcons();
+        }
+        window.firmasUpdateCount = () => {
+            const n = document.querySelectorAll('.firma-cuadro-check:checked').length;
+            const lbl = document.getElementById('firmasSignCount');
+            const btn = document.getElementById('firmasSignCuadrosBtn');
+            if (lbl) lbl.textContent = n ? `Firmar ${n} ${n === 1 ? 'cuadro' : 'cuadros'}` : 'Todos firmados';
+            if (btn) btn.disabled = n === 0 || firmasBusy;
+        };
+        async function firmasNeedSignature(next) {
+            if (await loadSignature(currentUser.uid)) return false;
+            window.openSignatureModal(next, 'Antes de firmar, registre su firma: firme con el dedo dentro del recuadro. Se guarda una sola vez.');
+            return true;
+        }
+        window.firmasSignCuadros = async (picksArg = null) => {
+            if (firmasBusy || !currentUser) return;
+            const picks = Array.isArray(picksArg) ? picksArg : Array.from(document.querySelectorAll('.firma-cuadro-check:checked')).map(x => x.value);
+            if (picks.length === 0) return;
+            if (await firmasNeedSignature(() => window.firmasSignCuadros(picks))) return;
+            const cls = (catalogClasses || []).find(c => c.id === firmasClsId);
+            if (!cls) return;
+            firmasBusy = true;
+            window.firmasUpdateCount();
+            let ok = 0;
+            const fails = [];
+            for (const pick of picks) {
+                const i = pick.lastIndexOf('|');
+                const id = pick.slice(0, i), unit = pick.slice(i + 1);
+                try {
+                    const ref = doc(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados", id);
+                    const snap = await getDocFromServer(ref);
+                    const data = snap.exists() ? snap.data() : null;
+                    const uObj = data ? getUnitObjByName(data, unit) : null;
+                    if (!uObj) { fails.push(`${id} (${unit}): ya no existe`); continue; }
+                    await updateDoc(ref, new FieldPath('firmaDocente', unit), { at: new Date().toISOString(), atServidor: serverTimestamp(), huella: gradeUnitFingerprint(uObj) });
+                    ok++;
+                } catch (err) {
+                    fails.push(`${unit}: ${err.code || err.message}`);
+                }
+            }
+            firmasBusy = false;
+            if (ok) showToast(ok === 1 ? 'Cuadro firmado.' : `${ok} cuadros firmados.`, 'success');
+            if (fails.length) alert('No se pudieron firmar:\n\n' + fails.join('\n'));
+            await firmasLoadMySent();
+            refreshMySentForClass(cls, true);
+        };
+        // Firma del guía en el consolidado: se guarda en el grado, con la huella del consolidado firmado.
+        window.firmasSignConsolidado = async () => {
+            if (firmasBusy || !currentUser) return;
+            const cls = firmasGuideClasses().find(c => c.id === firmasClsId);
+            if (!cls) return;
+            if (await firmasNeedSignature(() => window.firmasSignConsolidado())) return;
+            firmasBusy = true;
+            renderFirmasModal();
+            try {
+                const active = getActiveClass();
+                if (!active || active.id !== cls.id) {
+                    const sel = document.getElementById('activeClassSelector');
+                    if (sel) { sel.value = cls.id; await window.handleClassChange(); }
+                }
+                const data = await prepareConsolidatedData(firmasUnit);
+                if (!data) return;
+                await updateDoc(doc(db, "aulas_catalogo", cls._docId || cls.id), new FieldPath('firmaConsolidado', firmasUnit), {
+                    porUid: currentUser.uid, porNombre: commissionMemberName(), at: new Date().toISOString(), atServidor: serverTimestamp(), huella: consolidadoHuella(data)
+                });
+                showToast(`Consolidado de ${firmasUnit} firmado.`, 'success');
+            } catch (err) {
+                showToast('No se pudo firmar el consolidado: ' + (err.code || err.message), 'error');
+            } finally {
+                firmasBusy = false;
+                await firmasLoadClassDoc();
+            }
+        };
+        // Firma del guía para el PDF del consolidado (solo si firmó este mismo contenido).
+        async function consolidadoGuideSignature(data) {
+            try {
+                const snap = await getDocFromServer(doc(db, "aulas_catalogo", data.cls._docId || data.cls.id));
+                const fc = snap.exists() ? pickUnitEntry(snap.data().firmaConsolidado, data.targetUnit) : null;
+                if (!fc || fc.huella !== consolidadoHuella(data) || !fc.porUid) return null;
+                return await loadSignature(fc.porUid);
+            } catch (_) {
+                return null;
+            }
+        }
+
         window.closeSignatureModal = () => {
             document.getElementById('signatureModal').classList.add('hidden');
             sigAfterSave = null;
@@ -7713,6 +7997,7 @@
                 window.closeSignatureModal();
                 showToast('Firma guardada.', 'success');
                 renderEvaluationBody();
+                renderFirmasModal();
                 if (next) next();
             } catch (err) {
                 showToast('No se pudo guardar la firma: ' + (err.code || err.message) + '. Si dice permission-denied, el administrador debe publicar las reglas nuevas.', 'error');
@@ -7870,7 +8155,7 @@
                 unitName: unit,
                 unitObj: getUnitObjByName(item, unit) || {},
                 seal: sealOf(item, unit),
-                teacherUid: item.senderUid || null
+                teacherUid: firmaDocenteOf(item, unit) ? (item.senderUid || null) : null
             });
         };
 
@@ -11834,7 +12119,7 @@
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
             ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'],
-            ['signatureModal', 'closeSignatureModal']
+            ['firmasModal', 'closeFirmasModal'], ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
         function currentMainTab() {
