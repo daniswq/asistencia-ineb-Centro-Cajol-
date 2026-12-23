@@ -568,6 +568,22 @@
                         <span>Instalar App</span>
                     </button>
                     <div class="hidden" aria-hidden="true"><div id="aiStatusBadge"><span id="aiStatusDot"></span><span id="aiStatusText"></span></div></div>
+                    <div class="relative shrink-0" id="hdrMenuWrap">
+                        <button type="button" id="hdrMenuBtn" onclick="toggleHeaderMenu(event)" class="hdr-icon-btn" title="Menú" aria-label="Menú" aria-haspopup="true" aria-expanded="false">
+                            <i data-lucide="menu" class="w-5 h-5"></i>
+                        </button>
+                        <div id="hdrMenu" class="hidden menu-pop absolute right-0 top-full mt-2 w-64 z-[60] text-left" role="menu">
+                            <button type="button" onclick="toggleDarkMode()" class="menu-item justify-between" role="menuitemcheckbox" id="themeMenuItem" aria-checked="false">
+                                <span class="flex items-center gap-2.5"><i data-lucide="moon" class="w-4 h-4"></i> Modo oscuro</span>
+                                <span class="theme-switch" aria-hidden="true"><span></span></span>
+                            </button>
+                            <div class="menu-sep"></div>
+                            <button type="button" onclick="closeHeaderMenu(); toggleGuideInfoPopover()" class="menu-item" role="menuitem"><i data-lucide="info" class="w-4 h-4"></i> Maestro guía</button>
+                            <button type="button" onclick="closeHeaderMenu(); openNewClassModal()" class="menu-item" role="menuitem"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo grado / sección</button>
+                            <div class="menu-sep"></div>
+                            <button type="button" onclick="closeHeaderMenu(); logoutTeacher()" class="menu-item menu-item-danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Cerrar sesión</button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="hdr-bar px-4 pb-3 w-full">
@@ -577,23 +593,6 @@
                             <i data-lucide="layers" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#FF2A2A] pointer-events-none"></i>
                             <select id="activeClassSelector" onchange="handleClassChange()" class="w-full truncate" aria-label="Grado y sección"></select>
                             <i data-lucide="chevron-down" class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
-                        </div>
-                        <div class="relative shrink-0" id="hdrMenuWrap">
-                            <button type="button" id="hdrMenuBtn" onclick="toggleHeaderMenu(event)" class="hdr-ghost px-[11px] sm:px-3" title="Más opciones" aria-label="Más opciones" aria-haspopup="true" aria-expanded="false">
-                                <i data-lucide="more-vertical" class="w-4 h-4 text-slate-300"></i>
-                                <span class="hidden sm:inline">Más</span>
-                            </button>
-                            <div id="hdrMenu" class="hidden menu-pop absolute right-0 top-full mt-2 w-64 z-[60] text-left" role="menu">
-                                <button type="button" onclick="toggleDarkMode()" class="menu-item justify-between" role="menuitemcheckbox" id="themeMenuItem" aria-checked="false">
-                                    <span class="flex items-center gap-2.5"><i data-lucide="moon" class="w-4 h-4"></i> Modo oscuro</span>
-                                    <span class="theme-switch" aria-hidden="true"><span></span></span>
-                                </button>
-                                <div class="menu-sep"></div>
-                                <button type="button" onclick="closeHeaderMenu(); toggleGuideInfoPopover()" class="menu-item" role="menuitem"><i data-lucide="info" class="w-4 h-4"></i> Maestro guía</button>
-                                <button type="button" onclick="closeHeaderMenu(); openNewClassModal()" class="menu-item" role="menuitem"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo grado / sección</button>
-                                <div class="menu-sep"></div>
-                                <button type="button" onclick="closeHeaderMenu(); logoutTeacher()" class="menu-item menu-item-danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Cerrar sesión</button>
-                            </div>
                         </div>
                     </div>
                     <div class="hdr-actions flex items-stretch gap-2 w-full sm:w-auto shrink-0">
