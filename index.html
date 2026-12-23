@@ -1206,6 +1206,7 @@
             </div>
             <div class="flex flex-wrap gap-2 mt-3">
                 <button type="button" onclick="clearSignaturePad()" class="px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center gap-1.5"><i data-lucide="eraser" class="w-4 h-4"></i> Borrar</button>
+                <button type="button" id="signatureUndoButton" onclick="undoSignatureStroke()" disabled class="px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed" title="Quitar el último trazo"><i data-lucide="undo-2" class="w-4 h-4"></i> Atrás</button>
                 <span class="flex-1"></span>
                 <button type="button" id="signatureSaveButton" onclick="saveSignaturePad()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center gap-1.5"><i data-lucide="check" class="w-4 h-4"></i> Guardar firma</button>
             </div>
@@ -8525,7 +8526,7 @@
             ctx.lineJoin = 'round';
             ctx.strokeStyle = '#1E3A8A';
             ctx.lineWidth = 2.6;
-            const pad = { canvas, ctx, dpr, drawing: false, last: null, ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+            const pad = { canvas, ctx, dpr, drawing: false, last: null, ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, strokes: [] };
             const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
             const mark = (pt) => { pad.minX = Math.min(pad.minX, pt.x); pad.minY = Math.min(pad.minY, pt.y); pad.maxX = Math.max(pad.maxX, pt.x); pad.maxY = Math.max(pad.maxY, pt.y); };
             canvas.onpointerdown = (e) => {
@@ -8534,6 +8535,7 @@
                 pad.drawing = true;
                 pad.last = pos(e);
                 mark(pad.last);
+                pad.strokes.push([pad.last]);
                 ctx.beginPath();
                 ctx.arc(pad.last.x, pad.last.y, ctx.lineWidth / 2, 0, Math.PI * 2);
                 ctx.fillStyle = ctx.strokeStyle;
@@ -8552,15 +8554,50 @@
                     ctx.stroke();
                     pad.last = pt;
                     mark(pt);
+                    const cur = pad.strokes[pad.strokes.length - 1];
+                    if (cur) cur.push(pt);
                 });
             };
-            canvas.onpointerup = canvas.onpointercancel = () => { pad.drawing = false; };
+            canvas.onpointerup = canvas.onpointercancel = () => { pad.drawing = false; updateSignatureUndoButton(); };
             sigPad = pad;
+            updateSignatureUndoButton();
         }
+        function updateSignatureUndoButton() {
+            const b = document.getElementById('signatureUndoButton');
+            if (b) b.disabled = !(sigPad && sigPad.strokes.length);
+        }
+        // Atrás: quita solo el último trazo (lo que se dibujó desde que se puso el dedo hasta que se levantó)
+        window.undoSignatureStroke = () => {
+            if (!sigPad || !sigPad.strokes.length) return;
+            sigPad.strokes.pop();
+            const { ctx, canvas } = sigPad;
+            ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
+            Object.assign(sigPad, { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+            sigPad.strokes.forEach((st) => {
+                const p0 = st[0];
+                ctx.beginPath();
+                ctx.arc(p0.x, p0.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fill();
+                if (st.length > 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(p0.x, p0.y);
+                    for (let i = 1; i < st.length; i++) ctx.lineTo(st[i].x, st[i].y);
+                    ctx.stroke();
+                }
+                st.forEach((pt) => {
+                    sigPad.minX = Math.min(sigPad.minX, pt.x); sigPad.minY = Math.min(sigPad.minY, pt.y);
+                    sigPad.maxX = Math.max(sigPad.maxX, pt.x); sigPad.maxY = Math.max(sigPad.maxY, pt.y);
+                });
+            });
+            sigPad.ink = sigPad.strokes.length > 0;
+            updateSignatureUndoButton();
+        };
         window.clearSignaturePad = () => {
             if (!sigPad) return;
             sigPad.ctx.clearRect(0, 0, sigPad.canvas.width, sigPad.canvas.height);
-            Object.assign(sigPad, { ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+            Object.assign(sigPad, { ink: false, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, strokes: [] });
+            updateSignatureUndoButton();
         };
         window.openSignatureModal = (afterSave = null, hint = '') => {
             sigAfterSave = typeof afterSave === 'function' ? afterSave : null;
