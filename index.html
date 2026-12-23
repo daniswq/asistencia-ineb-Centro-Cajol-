@@ -6285,24 +6285,33 @@
                     <div class="px-3 pb-3 space-y-1.5">
                         ${rows}
                         ${consolStatusHtml(cls, unit)}
-                        <div class="flex flex-wrap justify-end gap-1.5 pt-1">
-                            <button type="button" onclick="consolSendToCommission('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-navy-900 text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                                <i data-lucide="stamp" class="w-3.5 h-3.5 text-crimson-600"></i>
-                                <span>Enviar consolidado a la Comisión</span>
-                            </button>
-                            <button type="button" onclick="exportConsolidatedGradesToPdf('${jsUnit}', 'sin')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-300"></i>
-                                <span>Consolidado sin sello</span>
-                            </button>
-                            ${(() => { const ok = Boolean(consolSealOf(consolSentDoc(cls, unit))); return `<button type="button" ${ok ? `onclick="exportConsolidatedGradesToPdf('${jsUnit}', 'con')"` : 'disabled title="Se habilita cuando la Comisión selle el consolidado"'} class="px-3 py-1.5 rounded-lg ${ok ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white/20 text-white/50 cursor-not-allowed'} text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                                <i data-lucide="stamp" class="w-3.5 h-3.5"></i>
-                                <span>Consolidado con sello</span>
-                            </button>`; })()}
-                            <button type="button" onclick="exportConsolidatedGradesToExcel('${jsUnit}')" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-                                <i data-lucide="table-2" class="w-3.5 h-3.5 text-amber-300"></i>
-                                <span>Consolidado Excel</span>
-                            </button>
-                        </div>
+                        ${(() => {
+                            const ok = Boolean(consolSealOf(consolSentDoc(cls, unit)));
+                            const mk = `consol_${UNIT_KEYS.indexOf(unit)}`;
+                            const close = "document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden'));";
+                            return `<div class="flex justify-end pt-1">
+                            <div class="relative" onclick="event.stopPropagation()">
+                                <button type="button" onclick="toggleSentItemMenu('${mk}', event)" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-300"></i>
+                                    <span>Consolidado</span>
+                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <div id="sentItemMenu_${mk}" class="sent-item-menu hidden absolute right-0 top-full mt-1 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                    <button type="button" onclick="${close} consolSendToCommission('${jsUnit}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                                        <i data-lucide="stamp" class="w-3.5 h-3.5 text-crimson-600"></i> Enviar consolidado a la Comisión
+                                    </button>
+                                    <button type="button" onclick="${close} exportConsolidatedGradesToPdf('${jsUnit}', 'sin')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Consolidado sin sello
+                                    </button>
+                                    <button type="button" ${ok ? `onclick="${close} exportConsolidatedGradesToPdf('${jsUnit}', 'con')"` : 'disabled title="Se habilita cuando la Comisión selle el consolidado"'} class="w-full px-3 py-2 text-left flex items-center gap-2 ${ok ? 'hover:bg-slate-50 text-emerald-700' : 'text-slate-400 cursor-not-allowed'}">
+                                        <i data-lucide="stamp" class="w-3.5 h-3.5"></i> Consolidado con sello${ok ? '' : ' <span class="text-[10px] font-normal">(aún no sellado)</span>'}
+                                    </button>
+                                    <button type="button" onclick="${close} exportConsolidatedGradesToExcel('${jsUnit}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-800 flex items-center gap-2">
+                                        <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Consolidado Excel
+                                    </button>
+                                </div>
+                            </div>
+                        </div>`; })()}
                     </div>
                 </details>`;
             }).join('');
