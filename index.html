@@ -369,6 +369,8 @@
         [aria-checked="true"] > .theme-switch { background: #B3141E; }
         [aria-checked="true"] > .theme-switch > span { transform: translateX(14px); }
         #hdrMenu .menu-item { width: 100%; }
+        #hdrMenu .menu-item-danger, #hdrMenu .menu-item-danger svg { color: #B3141E !important; }
+        html.theme-dark #hdrMenu .menu-item-danger, html.theme-dark #hdrMenu .menu-item-danger svg { color: #FF2A2A !important; }
         /* ===== Modo oscuro (el maestro lo elige; si no, sigue al aparato) ===== */
         html.theme-dark { color-scheme: dark; --paper: #0A1222; --line: #22304A; --line-strong: #2E3F5F; --ink: #E6EBF3; --muted: #FFFFFF; --soft: #16223A; }
         html.theme-dark body, html.theme-dark body.bg-slate-50 { background: #0A1222 !important; color: #E6EBF3; }
@@ -569,9 +571,6 @@
                         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
                         <span id="aiStatusText">IA...</span>
                     </div>
-                    <button onclick="logoutTeacher()" class="hdr-icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">
-                        <i data-lucide="log-out" class="w-4 h-4"></i>
-                    </button>
                 </div>
             </div>
             <div class="hdr-bar px-4 pb-3 w-full">
@@ -595,6 +594,8 @@
                                 <div class="menu-sep"></div>
                                 <button type="button" onclick="closeHeaderMenu(); toggleGuideInfoPopover()" class="menu-item" role="menuitem"><i data-lucide="info" class="w-4 h-4"></i> Maestro guía</button>
                                 <button type="button" onclick="closeHeaderMenu(); openNewClassModal()" class="menu-item" role="menuitem"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo grado / sección</button>
+                                <div class="menu-sep"></div>
+                                <button type="button" onclick="closeHeaderMenu(); logoutTeacher()" class="menu-item menu-item-danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Cerrar sesión</button>
                             </div>
                         </div>
                     </div>
