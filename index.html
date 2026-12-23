@@ -7846,6 +7846,10 @@
         let docSealCtx = null;      // { kind: 'consol'|'asis', clsId, unit, id, huella }
         let docSealBusy = false;
 
+        function evViewBtn(kind, clsId, unit, id) {
+            const a = [kind, clsId, unit, id].map(x => `'${escapeAttr(escapeJsSingle(x || ''))}'`).join(', ');
+            return `<button type="button" onclick="evOpenDocSeal(${a}, true)" class="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-navy-900 font-bold text-[10px] inline-flex items-center gap-1" title="Ver sin sellar"><i data-lucide="eye" class="w-3 h-3"></i> Ver</button>`;
+        }
         function evStateChip(st, click, extraTitle = '') {
             const t = escapeAttr(extraTitle);
             if (st === 'sellado') return `<button type="button" ${click} title="${t}" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-extrabold text-[10px]">✓ Sellado</button>`;
@@ -7887,7 +7891,7 @@
                 counts[st]++;
                 const click = d ? `onclick="evOpenDocSeal('consol', '${escapeAttr(escapeJsSingle(sec.cls.id))}', '${escapeAttr(escapeJsSingle(evUnit))}')"` : '';
                 const info = d ? `${escapeAttr(d.senderName || sec.cls.guideName || '')}${asisSentMs(d) ? ' • enviado ' + escapeAttr(new Date(asisSentMs(d)).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit' })) : ''}` : '<span class="text-slate-400">El guía no lo ha enviado</span>';
-                return `<tr class="border-b border-slate-100"><td class="px-2 py-2 font-bold text-navy-900">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-slate-600">${info}</td><td class="px-2 py-2 text-center">${evStateChip(st, click)}</td></tr>`;
+                return `<tr class="border-b border-slate-100"><td class="px-2 py-2 font-bold text-navy-900">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-slate-600">${info}</td><td class="px-2 py-2 text-center"><span class="inline-flex items-center gap-1">${d ? evViewBtn('consol', sec.cls.id, evUnit, '') : ''}${evStateChip(st, click)}</span></td></tr>`;
             }).join('');
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">${evUnitSelectHtml('evSetUnit(this.value)')}${evSectionSelectHtml(true)}</div>
@@ -7956,7 +7960,7 @@
                     const click = `onclick="evOpenDocSeal('asis', '', '', '${escapeAttr(escapeJsSingle(d.id))}')"`;
                     return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2">
                         <span class="flex-1 min-w-0"><b class="text-navy-900">${escapeAttr(evAsisClassLabel(d))}</b> <span class="text-slate-500">• ${days} ${days === 1 ? 'día' : 'días'}</span></span>
-                        ${evStateChip(st, click)}
+                        ${evViewBtn('asis', '', '', d.id)}${evStateChip(st, click)}
                     </div>`;
                 }).join('');
                 return `<details class="border border-slate-200 rounded-xl bg-slate-50">
@@ -7989,8 +7993,8 @@
             const cls = d ? ((catalogClasses || []).find(c => c.id === d.classId) || null) : null;
             return d ? { d, cls } : null;
         }
-        window.evOpenDocSeal = async (kind, clsId, unit, id = '') => {
-            docSealCtx = { kind, clsId, unit, id };
+        window.evOpenDocSeal = async (kind, clsId, unit, id = '', viewOnly = false) => {
+            docSealCtx = { kind, clsId, unit, id, viewOnly: viewOnly === true };
             const f = docSealFind();
             if (!f) return;
             docSealCtx.huella = f.d.huella;
@@ -8037,7 +8041,7 @@
             const st = asisStateOf(d);
             const sl = asisSealOf(d), dv = asisDevolucionOf(d);
             const isConsol = docSealCtx.kind === 'consol';
-            document.getElementById('docSealTitle').innerHTML = `<i data-lucide="stamp" class="w-5 h-5 text-emerald-700"></i> ${isConsol ? 'Consolidado' : 'Asistencia'} — ${escapeAttr(cls ? evSectionLabel(cls) : `${d.grade || ''} - ${d.section || ''}`)}`;
+            document.getElementById('docSealTitle').innerHTML = `<i data-lucide="${docSealCtx.viewOnly ? 'eye' : 'stamp'}" class="w-5 h-5 text-emerald-700"></i> ${isConsol ? 'Consolidado' : 'Asistencia'} — ${escapeAttr(cls ? evSectionLabel(cls) : `${d.grade || ''} - ${d.section || ''}`)}`;
             const sentTxt = asisSentMs(d) ? new Date(asisSentMs(d)).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
             let info, table;
             if (isConsol) {
@@ -8058,14 +8062,14 @@
             body.innerHTML = `
                 <p class="text-slate-600 mb-2">${info}</p>
                 ${status}
-                <div class="overflow-x-auto border border-slate-200 rounded-xl my-2 max-h-[40vh] overflow-y-auto">${table}</div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl my-2 ${docSealCtx.viewOnly ? 'max-h-[62vh]' : 'max-h-[40vh]'} overflow-y-auto">${table}</div>
                 <button type="button" onclick="docSealPdf()" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold inline-flex items-center gap-1.5"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> Ver PDF${sl ? ' sellado' : ''}</button>
-                ${st === 'pendiente' ? `<button type="button" id="docSealDoButton" onclick="docSealDo()" class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="stamp" class="w-4 h-4"></i> Sellar</button>` : ''}
+                ${docSealCtx.viewOnly ? '' : `${st === 'pendiente' ? `<button type="button" id="docSealDoButton" onclick="docSealDo()" class="mt-3 w-full px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"><i data-lucide="stamp" class="w-4 h-4"></i> Sellar</button>` : ''}
                 ${st !== 'devuelto' ? `<div class="mt-3 border-t border-slate-100 pt-3">
                     <label class="font-semibold text-slate-600">Devolver ${sl ? '(quita el sello) ' : ''}con motivo</label>
                     <textarea id="docReturnReason" rows="2" maxlength="500" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" placeholder="Qué deben corregir"></textarea>
                     <button type="button" id="docReturnButton" onclick="docReturnDo()" class="mt-1 px-3 py-1.5 rounded-lg text-white font-bold disabled:opacity-50" style="background-color:#F97316">Devolver</button>
-                </div>` : ''}`;
+                </div>` : ''}`}`;
             lucide.createIcons();
         }
 
