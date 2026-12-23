@@ -567,10 +567,7 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Instalar App</span>
                     </button>
-                    <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/5 text-amber-300 border border-amber-400/30">
-                        <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                        <span id="aiStatusText">IA...</span>
-                    </div>
+                    <div class="hidden" aria-hidden="true"><div id="aiStatusBadge"><span id="aiStatusDot"></span><span id="aiStatusText"></span></div></div>
                 </div>
             </div>
             <div class="hdr-bar px-4 pb-3 w-full">
@@ -706,8 +703,9 @@
                             <canvas id="attendanceCanvas"></canvas>
                             <div id="videoPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-navy-950/95 text-slate-200">
                                 <div class="w-16 h-16 rounded-2xl border border-white/10 bg-white/5 flex items-center justify-center mb-4"><i data-lucide="scan-face" class="w-8 h-8 text-[#FF2A2A]"></i></div>
-                                <p class="font-semibold text-white text-[15px]">Cámara y micrófono listos</p>
-                                <p class="text-[13px] text-slate-400 mt-1 max-w-xs">Toque "Iniciar Cámara" para reconocer rostros o "Voz" para dictar la lista.</p>
+                                <p id="facePhTitle" class="font-semibold text-white text-[15px]">Preparando el escáner…</p>
+                                <p id="facePhText" class="text-[13px] text-slate-400 mt-1 max-w-xs">Espere unos segundos. El botón "Iniciar Cámara" se activa cuando esté listo.</p>
+                                <p id="facePhStatus" class="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-amber-300"><span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Cargando…</span></p>
                             </div>
                             <div id="lastDetectedBanner" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 bg-navy-900/95 border-l-4 border-emerald-400 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3">
                                 <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
@@ -11497,8 +11495,30 @@
             showToast('Aula eliminada.', 'success');
         };
 
+        // Estado del reconocimiento facial: se muestra dentro del recuadro de la cámara (sin la palabra "IA")
+        function setFaceStatus(state) {
+            const t = document.getElementById('facePhTitle'), x = document.getElementById('facePhText'), st = document.getElementById('facePhStatus');
+            if (!t || !x || !st) return;
+            if (state === 'ready') {
+                t.textContent = 'Cámara y micrófono listos';
+                x.textContent = 'Toque "Iniciar Cámara" para reconocer rostros o "Voz" para dictar la lista.';
+                st.className = 'mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-emerald-300';
+                st.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Listo para escanear</span>';
+            } else if (state === 'error') {
+                t.textContent = 'No se pudo preparar el escáner';
+                x.textContent = 'Revise su internet y recargue la página. Mientras tanto puede usar "Voz" o marcar en Lista.';
+                st.className = 'mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#FF3B3B]';
+                st.innerHTML = '<span class="w-2 h-2 rounded-full bg-[#FF2A2A]"></span><span>Sin reconocimiento facial</span>';
+            } else {
+                t.textContent = 'Preparando el escáner…';
+                x.textContent = 'Espere unos segundos. El botón "Iniciar Cámara" se activa cuando esté listo.';
+                st.className = 'mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-amber-300';
+                st.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Cargando…</span>';
+            }
+        }
+
         async function loadFaceApiModels() {
-            if (modelsLoaded) return;
+            if (modelsLoaded) { setFaceStatus('ready'); return; }
             const badge = document.getElementById('aiStatusBadge');
             const dot = document.getElementById('aiStatusDot');
             const text = document.getElementById('aiStatusText');
@@ -11507,6 +11527,7 @@
                     throw new Error('Librería face-api no disponible');
                 }
                 text.textContent = 'Cargando IA...';
+                setFaceStatus('loading');
                 if (faceapi.tf && faceapi.tf.setBackend) {
                     try {
                         await faceapi.tf.setBackend('webgl');
@@ -11533,6 +11554,7 @@
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
                 text.textContent = 'IA Lista';
+                setFaceStatus('ready');
                 rebuildFaceMatcher();
                 updateCameraButtonState();
             } catch (err) {
@@ -11540,6 +11562,7 @@
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-crimson-600/25 text-[#FF3B3B] border border-[#FF2A2A]/50';
                 dot.className = 'w-2 h-2 rounded-full bg-[#FF2A2A]';
                 text.textContent = 'Error IA';
+                setFaceStatus('error');
             }
         }
 
