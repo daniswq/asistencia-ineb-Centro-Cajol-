@@ -98,32 +98,7 @@
         body .rounded-2xl { border-radius: 12px; }
         body .rounded-xl  { border-radius: 9px; }
         body .rounded-lg  { border-radius: 7px; }
-        body header.sticky {
-            background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
-            border-bottom: 3px solid var(--brass);
-            box-shadow: 0 8px 22px -12px rgba(7,20,41,.65);
-        }
-        body header .bg-navy-950 { background: rgba(7,20,41,.55); border-color: rgba(255,255,255,.08); }
-        body header .border-crimson-600 { border-color: var(--brass); }
-        body header select { border-color: rgba(255,255,255,.18); }
-        body nav.bg-white { border-bottom: 1px solid var(--line); }
-        body .tab-btn { transition: color .15s, background-color .15s; letter-spacing: .01em; }
-        body .tab-btn.border-crimson-600 { border-bottom-color: var(--brass); background: #FAFBFD; }
-        body .tab-btn i { color: var(--burgundy); }
         body .bg-white.rounded-2xl { border: 1px solid var(--line); box-shadow: var(--shadow); }
-        body #view-scanner .grid > div, body #view-scanner .grid > div p { text-transform: none; letter-spacing: .01em; }
-        body #view-scanner .grid > div > p:first-child { font-size: 12px; font-weight: 600; }
-        body #statTotal, body #statPresent, body #statAbsent {
-            font-family: 'Source Serif 4', Georgia, serif; font-weight: 600;
-            font-variant-numeric: tabular-nums; font-size: 1.6rem; line-height: 1.2;
-        }
-        body #view-scanner .grid > .bg-navy-900 {
-            background: linear-gradient(160deg, var(--navy) 0%, #14284F 100%);
-            border-bottom: 3px solid var(--brass);
-        }
-        body #view-scanner .grid > .bg-white { border: 1px solid var(--line); box-shadow: var(--shadow); }
-        body #view-scanner .grid > .border-navy-800\/20 { border-bottom: 3px solid #2F7D5B; }
-        body #view-scanner .grid > .border-crimson-600\/25 { border-bottom: 3px solid var(--burgundy); }
         body button { font-weight: 600; letter-spacing: .01em; transition: background-color .15s, box-shadow .15s, transform .1s; }
         body button:active:not(:disabled) { transform: translateY(1px); }
         body button.bg-crimson-600 { box-shadow: 0 1px 0 rgba(255,255,255,.14) inset, 0 6px 12px -6px rgba(140,29,47,.6); }
@@ -134,18 +109,6 @@
             outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(176,141,76,.3);
         }
         body label.block { color: var(--navy); font-weight: 600; letter-spacing: .01em; }
-        body #authScreen {
-            background:
-                radial-gradient(900px 500px at 12% -10%, rgba(176,141,76,.18), transparent 60%),
-                linear-gradient(160deg, var(--navy-deep) 0%, var(--navy) 55%, #14284F 100%);
-        }
-        body #authScreen > div { border-top: 0; box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); position: relative; overflow: hidden; }
-        body #authScreen > div::before {
-            content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
-            background: linear-gradient(90deg, var(--burgundy), var(--brass));
-        }
-        body #authScreen .bg-slate-100 { background: var(--soft); }
-        body #authScreen button.bg-white { box-shadow: 0 1px 3px rgba(11,31,63,.14); }
         .video-wrapper { position: relative; width: 100%; overflow: hidden; border-radius: 12px; background-color: var(--navy-deep); }
         .video-wrapper video { width: 100%; height: auto; display: block; object-fit: cover; }
         .video-wrapper canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -201,10 +164,112 @@
         body .fixed.inset-0.z-50 > .bg-white, body .fixed.inset-0.z-50 > form.bg-white {
             box-shadow: 0 30px 60px -20px rgba(7,20,41,.55);
         }
-        body footer { background: var(--navy-deep); border-top: 3px solid var(--brass); color: #AEB8CC; }
         @keyframes slideInUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         .toast-enter { animation: slideInUp .25s ease-out forwards; }
         body :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+        /* ================= Diseño institucional (2026) ================= */
+        :root {
+            --paper: #F5F6F8; --line: #E3E7EE; --line-strong: #D3D9E3; --ink: #0B1F3F; --muted: #5B6B85;
+            --shadow: 0 1px 2px rgba(11,31,63,.05), 0 4px 16px -8px rgba(11,31,63,.14);
+            --shadow-lg: 0 24px 48px -20px rgba(7,20,41,.45);
+            --radius: 14px;
+        }
+        body.bg-slate-50 { background: var(--paper); color: var(--ink); }
+        body .bg-white.rounded-2xl { border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: var(--radius); }
+        /* Tipografía */
+        .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #9A7B42; }
+        .card-title { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 19px; line-height: 1.25; color: var(--ink); letter-spacing: -.005em; }
+        /* Botones */
+        .btn-primary, .btn-secondary {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            height: 40px; padding: 0 16px; border-radius: 10px; font-size: 13.5px; font-weight: 600; letter-spacing: 0;
+            transition: background-color .15s, border-color .15s, box-shadow .15s, color .15s; white-space: nowrap;
+        }
+        .btn-primary { background: var(--ink); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 1px 2px rgba(7,20,41,.3); }
+        .btn-primary:hover:not(:disabled) { background: #14284F; }
+        .btn-primary:disabled { background: #C5CCD8; color: #F1F4F8; box-shadow: none; cursor: not-allowed; }
+        .btn-secondary { background: #fff; color: var(--ink); border: 1px solid var(--line-strong); }
+        .btn-secondary:hover:not(:disabled) { background: #F3F5F9; border-color: #C3CBD8; }
+        /* Campos */
+        .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+        .field { width: 100%; height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong) !important; background: #FBFCFD; font-size: 15px; color: var(--ink); }
+        .field::placeholder { color: #A3AEC0; }
+        .field:focus { background: #fff; border-color: var(--ink) !important; box-shadow: 0 0 0 3px rgba(11,31,63,.1) !important; }
+        .link-quiet { font-size: 12.5px; font-weight: 600; color: #5B6B85; }
+        .link-quiet:hover { color: var(--ink); text-decoration: underline; }
+        /* Control segmentado */
+        .seg { background: #EEF1F5; padding: 4px; border-radius: 12px; }
+        .seg-btn { height: 36px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: #6B7A92; transition: background-color .15s, color .15s, box-shadow .15s; }
+        .seg-btn:hover { color: var(--ink); }
+        .seg-btn.is-active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(11,31,63,.12), 0 1px 0 rgba(11,31,63,.04); }
+        /* Inicio de sesión */
+        body #authScreen, body #pendingApprovalScreen, body #loadingOverlay {
+            background:
+                radial-gradient(700px 420px at 50% -8%, rgba(201,168,106,.16), transparent 65%),
+                linear-gradient(180deg, #0B1F3F 0%, #071429 100%);
+        }
+        .auth-logo { width: 76px; height: 76px; border-radius: 50%; background: #fff; padding: 8px; box-shadow: 0 0 0 1px rgba(201,168,106,.55), 0 0 0 7px rgba(255,255,255,.04), 0 18px 40px -12px rgba(0,0,0,.6); }
+        .auth-brand h1 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; letter-spacing: -.01em; }
+        .auth-kicker { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #C9A86A; font-weight: 600; }
+        .auth-card { background: #fff; border-radius: 18px; box-shadow: var(--shadow-lg); }
+        .auth-foot { font-size: 11.5px; color: rgba(203,213,225,.55); letter-spacing: .02em; }
+        /* Encabezado */
+        .app-header { background: #0B1F3F; box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 10px 24px -18px rgba(7,20,41,.9); }
+        .app-header::after { content: ""; display: block; height: 1px; background: linear-gradient(90deg, transparent, rgba(201,168,106,.55) 20%, rgba(201,168,106,.55) 80%, transparent); }
+        .hdr-logo { width: 40px; height: 40px; border-radius: 50%; background: #fff; padding: 4px; box-shadow: 0 0 0 1px rgba(201,168,106,.6); }
+        .hdr-title { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 17px; letter-spacing: -.005em; color: #fff; line-height: 1.2; }
+        .hdr-icon-btn { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #CBD5E1; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background-color .15s, color .15s; }
+        .hdr-icon-btn:hover { background: rgba(255,255,255,.1); color: #fff; }
+        .hdr-select select {
+            -webkit-appearance: none; appearance: none; height: 40px; padding: 0 36px 0 36px; border-radius: 10px;
+            background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1) !important; color: #fff; font-size: 14px; font-weight: 600;
+        }
+        .hdr-select select:focus { border-color: rgba(201,168,106,.7) !important; box-shadow: 0 0 0 3px rgba(201,168,106,.18) !important; }
+        .hdr-select select option { color: #0B1F3F; background: #fff; }
+        .hdr-ghost {
+            display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 10px;
+            font-size: 13px; font-weight: 600; color: #E2E8F0; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+            transition: background-color .15s, border-color .15s; white-space: nowrap;
+        }
+        .hdr-ghost:hover { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.18); }
+        .hdr-ghost-brass { color: #F3E6CB; border-color: rgba(201,168,106,.45); }
+        .hdr-ghost-brass i, .hdr-ghost-brass svg { color: #C9A86A; }
+        .hdr-actions:not(:has(> button:not(.hidden))) { display: none; }
+        /* Pestañas: arriba en PC, barra inferior en teléfono */
+        .main-tabs { background: #fff; border-bottom: 1px solid var(--line); }
+        .tab-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0;
+            padding: 8px 4px 9px; color: #7A879C; font-weight: 600; transition: color .15s; }
+        .tab-btn:hover { color: var(--ink); }
+        .tab-ico { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: 999px; transition: background-color .2s; }
+        .tab-lbl { font-size: 11.5px; letter-spacing: .01em; }
+        .tab-btn.is-active { color: var(--ink); }
+        .tab-btn.is-active .tab-ico { background: #E8EDF5; }
+        .tab-btn.is-active .tab-lbl { font-weight: 700; }
+        .tab-count { position: absolute; top: -3px; right: 4px; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 999px; background: #0B1F3F; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+        @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+            .tab-btn { flex-direction: row; gap: 8px; padding: 0 16px; height: 48px; }
+            .tab-ico { width: auto; height: auto; background: none !important; }
+            .tab-count { position: static; box-shadow: none; background: #E8EDF5; color: var(--ink); margin-left: 6px; }
+            .tab-lbl { font-size: 14px; }
+            .tab-btn::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: transparent; }
+            .tab-btn.is-active::after { background: var(--ink); }
+        }
+        @media (hover: none), (pointer: coarse), (max-width: 639px) {
+            .main-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-bottom: 0; border-top: 1px solid var(--line);
+                padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 24px -18px rgba(11,31,63,.35); }
+            #appContainer { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+            #toastContainer { left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)) !important; align-items: center; }
+        }
+        /* Indicadores del día */
+        .kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+        .kpi { padding: 14px 16px; min-width: 0; }
+        .kpi + .kpi { border-left: 1px solid var(--line); }
+        .kpi-lbl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+        .kpi-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+        .kpi-val { font-family: 'Source Serif 4', Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+        body .video-wrapper { border-radius: 12px; background: #071429; box-shadow: 0 0 0 1px rgba(11,31,63,.9); }
+        .app-footer { background: transparent; color: #8A96AB; border-top: 1px solid var(--line); }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
         }
@@ -212,8 +277,9 @@
 </head>
 <body class="bg-slate-50 text-navy-900 min-h-screen flex flex-col">
     <div id="loadingOverlay" class="fixed inset-0 z-50 bg-navy-950 flex flex-col items-center justify-center text-white gap-3">
-        <div class="w-12 h-12 border-4 border-crimson-600 border-t-transparent rounded-full animate-spin"></div>
-        <p class="text-sm font-bold tracking-wide">Conectando con la Nube INEB...</p>
+        <div class="auth-logo mb-2"><img src="logoineb.png" alt="" class="w-full h-full object-contain"></div>
+        <div class="w-6 h-6 border-2 border-white/20 border-t-[#C9A86A] rounded-full animate-spin"></div>
+        <p class="text-[13px] text-slate-300 tracking-wide">Conectando con la nube INEB…</p>
     </div>
     <div id="pendingApprovalScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-t-8 border-amber-500 space-y-4 text-center">
@@ -229,76 +295,73 @@
             </div>
         </div>
     </div>
-    <div id="authScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-t-8 border-crimson-600 space-y-6">
-            <div class="text-center space-y-2">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-[#0A1E40] p-2 flex items-center justify-center overflow-hidden">
-                    <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
-                </div>
-                <h1 class="font-extrabold text-navy-900 text-xl tracking-wide">INEB CENTRO CAJOLÁ</h1>
-                <p class="text-xs text-slate-500 font-medium">Aula Virtual • Control de Asistencia y Punteos</p>
+    <div id="authScreen" class="hidden min-h-screen flex flex-col items-center justify-center px-5 py-10">
+        <div class="auth-brand text-center mb-7">
+            <div class="auth-logo mx-auto mb-4">
+                <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
             </div>
-            <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-                <button type="button" id="btnShowLogin" onclick="toggleAuthMode('login')" class="py-2 rounded-lg bg-white text-navy-900 shadow-xs transition-all">Iniciar Sesión</button>
-                <button type="button" id="btnShowRegister" onclick="toggleAuthMode('register')" class="py-2 rounded-lg text-slate-500 hover:text-navy-900 transition-all">Crear Cuenta</button>
+            <h1 class="text-white text-[26px] leading-tight">INEB Centro Cajolá</h1>
+            <p class="auth-kicker mt-2">Aula virtual · Asistencia y punteos</p>
+        </div>
+        <div class="auth-card w-full max-w-[400px] p-6 sm:p-7 space-y-5">
+            <div class="seg grid grid-cols-2">
+                <button type="button" id="btnShowLogin" onclick="toggleAuthMode('login')" class="seg-btn is-active">Iniciar sesión</button>
+                <button type="button" id="btnShowRegister" onclick="toggleAuthMode('register')" class="seg-btn">Crear cuenta</button>
             </div>
             <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-navy-900 mb-1">Correo Electrónico</label>
-                    <input type="email" id="loginEmail" required placeholder="docente@ineb.edu.gt" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
+                    <label class="field-label" for="loginEmail">Correo electrónico</label>
+                    <input type="email" id="loginEmail" required autocomplete="email" placeholder="docente@ineb.edu.gt" class="field">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-navy-900 mb-1">Contraseña</label>
+                    <div class="flex items-baseline justify-between">
+                        <label class="field-label" for="loginPassword">Contraseña</label>
+                        <button type="button" id="btnForgotPassword" onclick="handleForgotPassword()" class="link-quiet">¿La olvidó?</button>
+                    </div>
                     <div class="relative">
-                        <input type="password" id="loginPassword" required placeholder="••••••••" class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
-                        <button type="button" onclick="togglePasswordVisibility('loginPassword', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-navy-900" title="Mostrar contraseña" aria-label="Mostrar contraseña">
+                        <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••" class="field pr-11">
+                        <button type="button" onclick="togglePasswordVisibility('loginPassword', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-navy-900" title="Mostrar contraseña" aria-label="Mostrar contraseña">
                             <i data-lucide="eye" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>
-                <div class="text-right -mt-2">
-                    <button type="button" id="btnForgotPassword" onclick="handleForgotPassword()" class="text-xs font-bold text-navy-800 hover:text-crimson-600 hover:underline">¿Olvidaste tu contraseña?</button>
-                </div>
-                <button type="submit" id="btnLoginSubmit" class="w-full py-3 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-sm shadow-md transition-all">
-                    Ingresar a mis Aulas
-                </button>
+                <button type="submit" id="btnLoginSubmit" class="btn-primary w-full h-12 text-[15px]">Ingresar a mis Aulas</button>
             </form>
-            <form id="registerForm" onsubmit="handleRegisterTeacher(event)" class="hidden space-y-3.5">
+            <form id="registerForm" onsubmit="handleRegisterTeacher(event)" class="hidden space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Docente</label>
-                    <input type="text" id="regTeacherName" required placeholder="Ej. Prof. Nelson Danilo Pérez Díaz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
+                    <label class="field-label" for="regTeacherName">Nombre del docente</label>
+                    <input type="text" id="regTeacherName" required autocomplete="name" placeholder="Ej. Prof. Nelson Danilo Pérez Díaz" class="field">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-navy-900 mb-1">Correo Electrónico</label>
-                    <input type="email" id="regTeacherEmail" required placeholder="docente@ineb.edu.gt" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
+                    <label class="field-label" for="regTeacherEmail">Correo electrónico</label>
+                    <input type="email" id="regTeacherEmail" required autocomplete="email" placeholder="docente@ineb.edu.gt" class="field">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-navy-900 mb-1">Crear Contraseña (Mín. 6 caracteres)</label>
+                    <label class="field-label" for="regTeacherPassword">Crear contraseña</label>
                     <div class="relative">
-                        <input type="password" id="regTeacherPassword" required minlength="8" placeholder="Mínimo 8 caracteres" class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-800">
-                        <button type="button" onclick="togglePasswordVisibility('regTeacherPassword', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-navy-900" title="Mostrar contraseña" aria-label="Mostrar contraseña">
+                        <input type="password" id="regTeacherPassword" required minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres" class="field pr-11">
+                        <button type="button" onclick="togglePasswordVisibility('regTeacherPassword', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-navy-900" title="Mostrar contraseña" aria-label="Mostrar contraseña">
                             <i data-lucide="eye" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>
-                <button type="submit" id="btnRegSubmit" class="w-full py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-sm shadow-md transition-all">
-                    Crear Cuenta
-                </button>
+                <button type="submit" id="btnRegSubmit" class="btn-primary w-full h-12 text-[15px]">Crear Cuenta</button>
             </form>
         </div>
+        <p class="auth-foot mt-6">Instituto Nacional de Educación Básica · Cajolá</p>
     </div>
     <div id="appContainer" class="hidden flex-1 flex flex-col w-full max-w-full overflow-x-clip">
-        <header class="bg-navy-900 text-white sticky top-0 z-30 shadow-md border-b-4 border-crimson-600 w-full">
-            <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white p-1 border-2 border-crimson-600 flex items-center justify-center shrink-0 overflow-hidden">
+        <header id="appHeader" class="app-header text-white sticky top-0 z-30 w-full">
+            <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-4 pt-3 pb-2.5 flex items-center justify-between gap-3 min-w-0">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="hdr-logo shrink-0">
                         <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
                     </div>
                     <div class="min-w-0">
-                        <h1 class="font-extrabold text-white text-xs sm:text-lg tracking-wide truncate">INEB CENTRO CAJOLÁ</h1>
-                        <p class="text-[11px] text-slate-300 truncate flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                            <span id="currentTeacherName" class="font-bold text-white truncate"></span>
+                        <h1 class="hdr-title truncate">INEB Centro Cajolá</h1>
+                        <p class="text-[12px] text-slate-400 truncate flex items-center gap-1.5 leading-tight mt-0.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                            <span id="currentTeacherName" class="text-slate-200 font-medium truncate"></span>
                         </p>
                     </div>
                 </div>
@@ -307,39 +370,41 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Instalar App</span>
                     </button>
-                    <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold bg-navy-800 text-amber-300 border border-amber-400/40">
+                    <div id="aiStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/5 text-amber-300 border border-amber-400/30">
                         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
                         <span id="aiStatusText">IA...</span>
                     </div>
-                    <button onclick="logoutTeacher()" class="p-2 rounded-xl bg-navy-800 hover:bg-crimson-600 text-slate-200 hover:text-white transition-colors" title="Cerrar Sesión">
+                    <button onclick="logoutTeacher()" class="hdr-icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">
                         <i data-lucide="log-out" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
-            <div class="bg-navy-950 border-t border-navy-800 px-3 sm:px-4 py-2 w-full">
+            <div class="hdr-bar px-4 pb-3 w-full">
                 <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                        <i data-lucide="layers" class="w-4 h-4 text-crimson-600 shrink-0"></i>
-                        <select id="activeClassSelector" onchange="handleClassChange()" class="bg-navy-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-700 focus:outline-none focus:border-crimson-600 min-w-0 flex-1 sm:max-w-xs truncate">
-                        </select>
-                        <button type="button" onclick="toggleGuideInfoPopover()" class="shrink-0 inline-flex items-center gap-1 bg-navy-800 hover:bg-navy-700 text-slate-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-700" title="Ver información del maestro guía">
-                            <i data-lucide="info" class="w-3.5 h-3.5 text-emerald-400"></i>
-                            <span>Guía</span>
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <div class="hdr-select relative min-w-0 flex-1 sm:max-w-sm">
+                            <i data-lucide="layers" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#C9A86A] pointer-events-none"></i>
+                            <select id="activeClassSelector" onchange="handleClassChange()" class="w-full truncate" aria-label="Grado y sección"></select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+                        </div>
+                        <button type="button" onclick="toggleGuideInfoPopover()" class="hdr-ghost shrink-0 px-[11px] sm:px-3" title="Ver información del maestro guía" aria-label="Maestro guía">
+                            <i data-lucide="info" class="w-4 h-4 text-slate-300"></i>
+                            <span class="hidden sm:inline">Guía</span>
+                        </button>
+                        <button onclick="openNewClassModal()" class="hdr-ghost shrink-0 px-[11px] sm:px-3" title="Nuevo grado / sección (guía)" aria-label="Nuevo grado o sección">
+                            <i data-lucide="plus" class="w-4 h-4 shrink-0 text-slate-300"></i> <span class="hidden sm:inline">Nuevo grado / sección</span>
                         </button>
                     </div>
-                    <div class="flex items-stretch gap-2 w-full sm:w-auto shrink-0">
-                        <button onclick="openNewClassModal()" class="flex-1 sm:flex-none min-w-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all">
-                            <i data-lucide="plus-circle" class="w-3.5 h-3.5 shrink-0"></i> <span class="truncate">Nuevo Grado / Sección (Guía)</span>
+                    <div class="hdr-actions flex items-stretch gap-2 w-full sm:w-auto shrink-0">
+                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden hdr-ghost flex-1 sm:flex-none shrink-0 justify-center" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
+                            <i data-lucide="siren" class="w-4 h-4 shrink-0 text-red-300"></i> Emergencia
                         </button>
-                        <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
-                            <i data-lucide="siren" class="w-3.5 h-3.5 shrink-0"></i> Emergencia
-                        </button>
-                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold bg-navy-800 hover:bg-navy-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 border border-brass-400/60 transition-all" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
-                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5 shrink-0 text-brass-400"></i> <span>Evaluación</span>
+                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden hdr-ghost hdr-ghost-brass flex-1 sm:flex-none shrink-0 justify-center" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
+                            <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i> <span>Evaluación</span>
                         </button>
                     </div>
                 </div>
-                <div id="guideInfoBox" class="hidden max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto mt-2 bg-navy-900 border border-navy-700 rounded-xl px-3 py-2 text-xs text-slate-200 flex items-center justify-between gap-2">
+                <div id="guideInfoBox" class="hidden max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto mt-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 flex items-center justify-between gap-2">
                     <span class="truncate">Maestro Guía: <strong id="classGuideInfo" class="text-white"></strong></span>
                     <div class="flex items-center gap-2 shrink-0">
                         <button type="button" id="btnEditGuideName" onclick="openEditGuideModal()" class="hidden inline-flex items-center gap-1 bg-crimson-600 hover:bg-crimson-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
@@ -350,23 +415,23 @@
                     </div>
                 </div>
             </div>
-            <nav class="bg-white border-b border-slate-200 w-full">
-                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-1.5 sm:px-4 grid grid-cols-4 gap-1">
-                    <button onclick="switchTab('scanner')" id="tab-scanner" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0">
-                        <i data-lucide="camera" class="w-4 h-4 text-crimson-600 shrink-0"></i>
-                        <span class="truncate">1. Escáner</span>
+            <nav id="mainTabs" class="main-tabs w-full" aria-label="Secciones">
+                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-2 sm:px-4 grid grid-cols-4 sm:flex sm:gap-1">
+                    <button onclick="switchTab('scanner')" id="tab-scanner" class="tab-btn is-active">
+                        <span class="tab-ico"><i data-lucide="scan-face" class="w-5 h-5"></i></span>
+                        <span class="tab-lbl">Escáner</span>
                     </button>
-                    <button onclick="switchTab('register')" id="tab-register" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
-                        <i data-lucide="user-plus" class="w-4 h-4 shrink-0"></i>
-                        <span class="truncate">2. Alumnos (<span id="badgeStudentCount">0</span>)</span>
+                    <button onclick="switchTab('register')" id="tab-register" class="tab-btn">
+                        <span class="tab-ico"><i data-lucide="users" class="w-5 h-5"></i><span id="badgeStudentCount" class="tab-count">0</span></span>
+                        <span class="tab-lbl">Alumnos</span>
                     </button>
-                    <button onclick="switchTab('report')" id="tab-report" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
-                        <span class="truncate">3. Lista/Excel</span>
+                    <button onclick="switchTab('report')" id="tab-report" class="tab-btn">
+                        <span class="tab-ico"><i data-lucide="list-checks" class="w-5 h-5"></i></span>
+                        <span class="tab-lbl">Lista</span>
                     </button>
-                    <button onclick="switchTab('grades')" id="tab-grades" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0">
-                        <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
-                        <span class="truncate">4. Punteos</span>
+                    <button onclick="switchTab('grades')" id="tab-grades" class="tab-btn">
+                        <span class="tab-ico"><i data-lucide="book-open-check" class="w-5 h-5"></i></span>
+                        <span class="tab-lbl">Punteos</span>
                     </button>
                 </div>
             </nav>
@@ -382,38 +447,39 @@
             </div>
             <div id="workspaceViews" class="space-y-4 min-w-0">
                 <section id="view-scanner" class="space-y-4 min-w-0">
-                    <div class="grid grid-cols-3 gap-2 sm:gap-4">
-                        <div class="bg-navy-900 text-white p-2.5 sm:p-3 rounded-2xl text-center">
-                            <p class="text-[10px] sm:text-[11px] text-slate-300 font-semibold uppercase">Alumnos</p>
-                            <p id="statTotal" class="text-lg sm:text-xl font-extrabold mt-0.5">0</p>
+                    <div class="kpi-row">
+                        <div class="kpi">
+                            <p class="kpi-lbl"><span class="kpi-dot bg-navy-900"></span>Alumnos</p>
+                            <p id="statTotal" class="kpi-val">0</p>
                         </div>
-                        <div class="bg-white p-2.5 sm:p-3 rounded-2xl border-2 border-navy-800/20 text-center">
-                            <p class="text-[10px] sm:text-[11px] text-navy-800 font-bold uppercase">Asistentes</p>
-                            <p id="statPresent" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5">0</p>
+                        <div class="kpi">
+                            <p class="kpi-lbl"><span class="kpi-dot bg-emerald-600"></span>Asistentes</p>
+                            <p id="statPresent" class="kpi-val text-emerald-700">0</p>
                         </div>
-                        <div class="bg-white p-2.5 sm:p-3 rounded-2xl border-2 border-crimson-600/25 text-center">
-                            <p class="text-[10px] sm:text-[11px] text-crimson-600 font-bold uppercase">Faltas</p>
-                            <p id="statAbsent" class="text-lg sm:text-xl font-extrabold text-crimson-600 mt-0.5">0</p>
+                        <div class="kpi">
+                            <p class="kpi-lbl"><span class="kpi-dot bg-crimson-600"></span>Faltas</p>
+                            <p id="statAbsent" class="kpi-val text-crimson-600">0</p>
                         </div>
                     </div>
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-4 min-w-0">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                             <div class="min-w-0">
-                                <h2 class="font-bold text-navy-900 text-sm sm:text-base truncate">Escáner Facial y Voz: <span id="scannerClassTitle" class="text-crimson-600"></span></h2>
-                                <p class="text-xs text-slate-500">Guarda tu asistencia privada en la nube en tiempo real.</p>
+                                <p class="eyebrow">Asistencia de hoy</p>
+                                <h2 class="card-title truncate">Escáner facial y voz <span class="text-slate-300 font-normal">·</span> <span id="scannerClassTitle" class="text-navy-700"></span></h2>
+                                <p class="text-[13px] text-slate-500 mt-0.5">Su asistencia se guarda en la nube, en tiempo real y solo usted la ve.</p>
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                <button id="btnVoiceAttendance" type="button" onclick="toggleVoiceAttendance()" class="flex items-center gap-1.5 bg-navy-800 hover:bg-navy-900 text-white font-bold px-3 py-2 rounded-xl text-xs transition-all">
-                                    <i data-lucide="mic" id="voiceIcon" class="w-4 h-4 text-emerald-400"></i>
+                            <div class="flex items-center gap-2 pt-1 sm:pt-0">
+                                <button id="btnVoiceAttendance" type="button" onclick="toggleVoiceAttendance()" class="btn-secondary">
+                                    <i data-lucide="mic" id="voiceIcon" class="w-4 h-4 text-emerald-600"></i>
                                     <span id="btnVoiceText">Voz</span>
                                 </button>
-                                <button id="btnToggleCamera" onclick="toggleAttendanceCamera()" disabled class="flex items-center gap-1.5 bg-crimson-600 hover:bg-crimson-700 disabled:bg-slate-300 text-white font-bold px-3 py-2 rounded-xl text-xs">
+                                <button id="btnToggleCamera" onclick="toggleAttendanceCamera()" disabled class="btn-primary flex-1 sm:flex-none order-first sm:order-none">
                                     <i data-lucide="video" class="w-4 h-4"></i>
                                     <span id="btnToggleCameraText">Iniciar Cámara</span>
                                 </button>
-                                <button onclick="switchCameraFacing()" class="flex items-center gap-1 bg-navy-900 hover:bg-navy-800 text-white font-semibold px-2.5 py-2 rounded-xl text-xs">
+                                <button onclick="switchCameraFacing()" class="btn-secondary px-[11px] sm:px-4" title="Cambiar cámara (frontal / trasera)" aria-label="Cambiar cámara">
                                     <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                                    <span id="facingLabel">Trasera</span>
+                                    <span id="facingLabel" class="hidden sm:inline">Trasera</span>
                                 </button>
                             </div>
                         </div>
@@ -431,13 +497,13 @@
                             <p id="voiceTranscriptText" class="text-xs italic text-slate-600">Esperando tu voz...</p>
                             <p id="voiceResultSummary" class="text-xs font-semibold text-emerald-700"></p>
                         </div>
-                        <div class="video-wrapper aspect-[4/3] sm:aspect-video max-h-[58vh] xl:max-w-2xl xl:mx-auto flex items-center justify-center border-2 border-navy-900">
+                        <div class="video-wrapper aspect-[4/3] sm:aspect-video max-h-[58vh] xl:max-w-2xl xl:mx-auto flex items-center justify-center">
                             <video id="attendanceVideo" autoplay muted playsinline></video>
                             <canvas id="attendanceCanvas"></canvas>
                             <div id="videoPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-navy-950/95 text-slate-200">
-                                <i data-lucide="scan-face" class="w-12 h-12 text-crimson-600 mb-2"></i>
-                                <p class="font-bold text-white text-sm">Cámara o Micrófono Listos</p>
-                                <p class="text-xs text-slate-400 mt-1">Usa "Iniciar Cámara" para escanear rostros o "Voz" para dictar tu lista.</p>
+                                <div class="w-16 h-16 rounded-2xl border border-white/10 bg-white/5 flex items-center justify-center mb-4"><i data-lucide="scan-face" class="w-8 h-8 text-[#C9A86A]"></i></div>
+                                <p class="font-semibold text-white text-[15px]">Cámara y micrófono listos</p>
+                                <p class="text-[13px] text-slate-400 mt-1 max-w-xs">Toque "Iniciar Cámara" para reconocer rostros o "Voz" para dictar la lista.</p>
                             </div>
                             <div id="lastDetectedBanner" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 bg-navy-900/95 border-l-4 border-emerald-400 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3">
                                 <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
@@ -679,7 +745,7 @@
                 </section>
             </div>
         </main>
-        <footer class="bg-navy-950 text-slate-300 border-t-2 border-navy-800 py-3 px-4 text-center text-xs mt-auto">
+        <footer class="app-footer py-4 px-4 text-center text-xs mt-auto">
             <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span>INEB Centro Cajolá • Aula Virtual</span>
                 <div id="adminBackupControls" class="hidden flex-wrap items-center justify-center gap-2">
@@ -711,7 +777,7 @@
                     </div>
                     <input type="file" id="restoreBackupFileInput" accept="application/json,.json" onchange="restoreFullBackupJson(event)" class="hidden">
                 </div>
-                <span class="font-semibold text-white">Desarrollador Web / CEO: <span id="developerCeoName" class="text-emerald-400">Nelson Danilo Pérez Díaz</span></span>
+                <span class="text-slate-500">Desarrollador Web / CEO: <span id="developerCeoName" class="font-semibold text-navy-900">Nelson Danilo Pérez Díaz</span></span>
             </div>
         </footer>
     </div>
@@ -10111,12 +10177,10 @@
             const btnReg = document.getElementById('btnShowRegister');
             if (mode === 'login') {
                 loginForm.classList.remove('hidden'); regForm.classList.add('hidden');
-                btnLogin.className = 'py-2 rounded-lg bg-white text-navy-900 shadow-xs transition-all';
-                btnReg.className = 'py-2 rounded-lg text-slate-500 hover:text-navy-900 transition-all';
+                btnLogin.classList.add('is-active'); btnReg.classList.remove('is-active');
             } else {
                 loginForm.classList.add('hidden'); regForm.classList.remove('hidden');
-                btnReg.className = 'py-2 rounded-lg bg-white text-navy-900 shadow-xs transition-all';
-                btnLogin.className = 'py-2 rounded-lg text-slate-500 hover:text-navy-900 transition-all';
+                btnReg.classList.add('is-active'); btnLogin.classList.remove('is-active');
             }
         };
 
@@ -12699,9 +12763,8 @@
             ['scanner', 'register', 'report', 'grades'].forEach(t => {
                 document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
                 const btn = document.getElementById(`tab-${t}`);
-                btn.className = t === tabName
-                    ? 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-bold border-b-4 border-crimson-600 text-navy-900 bg-slate-50/80 min-w-0'
-                    : 'tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 text-[10px] sm:text-sm font-semibold border-b-4 border-transparent text-slate-500 hover:text-navy-900 min-w-0';
+                btn.classList.toggle('is-active', t === tabName);
+                if (t === tabName) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
             });
             if (tabName === 'grades') {
                 const cls = getActiveClass();
