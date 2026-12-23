@@ -641,14 +641,21 @@
                             <div id="receivedGradebooksList" class="hidden"></div>
                             <div id="unitFoldersContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start"></div>
                             <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
-                                <button type="button" onclick="exportReportCardsToPdf()" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                    <i data-lucide="file-text" class="w-4 h-4"></i>
-                                    <span>Tarjetas PDF</span>
-                                </button>
-                                <button type="button" onclick="exportReportCardsToExcel()" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                    <i data-lucide="id-card" class="w-4 h-4"></i>
-                                    <span>Tarjetas Excel</span>
-                                </button>
+                                <div class="relative" onclick="event.stopPropagation()">
+                                    <button type="button" onclick="toggleSentItemMenu('tarjetas', event)" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                                        <i data-lucide="id-card" class="w-4 h-4"></i>
+                                        <span>Tarjetas</span>
+                                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                                    </button>
+                                    <div id="sentItemMenu_tarjetas" class="sent-item-menu hidden absolute right-0 bottom-full mb-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                                        <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden')); exportReportCardsToPdf()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Tarjetas PDF
+                                        </button>
+                                        <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden')); exportReportCardsToExcel()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-800 flex items-center gap-2">
+                                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tarjetas Excel
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
