@@ -270,6 +270,62 @@
         .kpi-val { font-family: 'Source Serif 4', Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
         body .video-wrapper { border-radius: 12px; background: #071429; box-shadow: 0 0 0 1px rgba(11,31,63,.9); }
         .app-footer { background: transparent; color: #8A96AB; border-top: 1px solid var(--line); }
+
+        /* ---------- Fase 2: componentes en toda la app ---------- */
+        /* Botón de acción principal: azul institucional (antes rojo). En fondos oscuros se queda como estaba. */
+        body button.bg-crimson-600:not(.bg-navy-900 *):not(.bg-navy-950 *):not(.app-header *) {
+            background: #0B1F3F; box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 1px 2px rgba(7,20,41,.3);
+        }
+        body button.bg-crimson-600:not(.bg-navy-900 *):not(.bg-navy-950 *):not(.app-header *):hover { background: #14284F; }
+        body button.bg-crimson-600.text-white i, body button.bg-crimson-600.text-white svg { color: inherit; }
+        body button.bg-navy-900.border-brass-500, body button.bg-navy-800.border-brass-500 { border-color: transparent; }
+        body button.shadow-md, body button.shadow-sm { box-shadow: 0 1px 2px rgba(7,20,41,.18); }
+        #toastContainer > div { box-shadow: 0 16px 32px -12px rgba(7,20,41,.45); }
+        /* Menús desplegables */
+        .menu-pop { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 40px -16px rgba(11,31,63,.35); padding: 6px; }
+        .menu-head { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #94A0B4; padding: 8px 10px 4px; }
+        .menu-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--ink); text-align: left; }
+        .menu-item:hover { background: #F2F4F8; }
+        .menu-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+        .menu-select { height: 38px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-strong) !important; background: #FBFCFD; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+        body .sent-item-menu { border-color: var(--line) !important; border-radius: 14px !important; box-shadow: 0 18px 40px -16px rgba(11,31,63,.35) !important; padding: 6px !important; }
+        body .sent-item-menu > button { border-radius: 9px; font-size: 13px; padding-top: 9px; padding-bottom: 9px; }
+        /* Punteos: subpestañas */
+        #gradesSubjectBanner.subtab-bar { background: transparent !important; color: inherit !important; padding: 0 0 12px; border-bottom: 1px solid var(--line); border-radius: 0; }
+        .grades-action-scroll > button.subtab {
+            align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+            color: #4A5A74; background: #fff; border: 1px solid var(--line-strong); box-shadow: none;
+        }
+        .grades-action-scroll > button.subtab:hover { background: #F3F5F9; color: var(--ink); }
+        .grades-action-scroll > button.subtab.is-selected-subtab { background: #0B1F3F; color: #fff; border-color: #0B1F3F; box-shadow: none; }
+        .grades-action-scroll > button.subtab svg { color: currentColor !important; opacity: .85; }
+        .subtab-count { font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; border-radius: 999px; background: #EEF1F5; color: var(--ink); text-align: center; }
+        .is-selected-subtab .subtab-count { background: rgba(255,255,255,.16); color: #fff; }
+        /* Lista de asistencia */
+        body #view-report thead { background: #F7F8FA !important; }
+        body #view-report thead th { color: #6B7A92 !important; font-size: 11px !important; font-weight: 700; letter-spacing: .07em; border-bottom: 1px solid var(--line) !important; padding-top: 11px; padding-bottom: 11px; }
+        /* Controles del cuadro de notas */
+        #gradebookTopControls select, #gradebookTopControls #gradebookSheetPickerBtn { height: 42px; border-radius: 10px; border-color: var(--line-strong); background: #FBFCFD; font-size: 14px; }
+        #gradebookTopControls > div.bg-slate-50 { height: 42px; border-radius: 10px; background: #fff; border-color: var(--line); font-size: 12.5px; }
+        /* Ventanas */
+        body .fixed.inset-0.z-50 > .bg-white, body .fixed.inset-0.z-50 > form.bg-white, body .fixed.inset-0.z-40 > .bg-white {
+            border-radius: 18px !important; border-top-width: 0 !important; box-shadow: 0 30px 70px -24px rgba(7,20,41,.6) !important;
+        }
+        body .fixed.inset-0.z-50 h3, body .fixed.inset-0.z-50 h2 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; letter-spacing: -.005em; }
+        body .fixed.inset-0.z-50 :is(input[type=text], input[type=email], input[type=tel], input[type=password], input[type=date], input[type=month], input:not([type]), select, textarea):not(.field) {
+            border-radius: 10px; background-color: #FBFCFD; border-color: var(--line-strong); font-size: 15px;
+        }
+        body .fixed.inset-0.z-50 :is(input[type=text], input[type=email], input[type=tel], input[type=password], input:not([type]), select):not(.field):not([class*="w-1"]):not([class*="w-2"]) { min-height: 42px; }
+        body .fixed.inset-0.z-50 :is(input, select, textarea):focus { background-color: #fff; border-color: #0B1F3F; box-shadow: 0 0 0 3px rgba(11,31,63,.1); }
+        body .fixed.inset-0.z-50 label { font-size: 13px; }
+        /* Evaluación y Emergencia: pestañas */
+        .ev-tab { background: transparent; color: #AEB9CC; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; font-weight: 600; }
+        .ev-tab:hover { background: rgba(255,255,255,.06); color: #fff; }
+        .ev-tab.is-active { background: #FFFFFF; color: #0B1F3F; border-color: #FFFFFF; }
+        .em-tab { background: #F1F4F8; color: #4A5A74; border-radius: 10px; font-weight: 600; }
+        .em-tab.is-active { background: #0B1F3F; color: #fff; }
+        /* Tarjetas de alumnos */
+        body #registeredStudentsList > div { border-radius: 12px; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
         }
@@ -555,7 +611,7 @@
                                 <select id="reportDateSelector" onchange="handleReportDateChange()" class="hidden" tabindex="-1" aria-hidden="true"></select>
                                 <!-- Lista de fechas pequeña (la del celular ocupaba toda la pantalla) -->
                                 <div class="relative" id="reportDatePickerWrap">
-                                    <button type="button" id="reportDateButton" onclick="toggleReportDatePanel(event)" class="px-2.5 py-1 rounded-lg bg-navy-900 text-white border border-brass-500 text-xs font-bold shadow-xs flex items-center gap-1.5">
+                                    <button type="button" id="reportDateButton" onclick="toggleReportDatePanel(event)" class="btn-secondary h-9 px-3 text-[13px]">
                                         <span id="reportDateButtonLabel"></span>
                                         <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                                     </button>
@@ -565,25 +621,20 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <div class="relative" id="reportOptionsWrapper">
-                                <button type="button" onclick="toggleReportOptionsMenu(event)" class="px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white border border-brass-500 text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                    <i data-lucide="settings" class="w-4 h-4"></i> OPCIONES
+                                <button type="button" onclick="toggleReportOptionsMenu(event)" class="btn-secondary h-9 px-3 text-[13px]">
+                                    <i data-lucide="settings-2" class="w-4 h-4 text-slate-500"></i> Opciones
                                     <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <div id="reportOptionsMenu" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-2 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-2">
-                                    <button type="button" onclick="closeReportOptionsMenu(); resetTodayAttendance()" class="w-full px-3 py-2 rounded-xl bg-navy-800 hover:bg-navy-900 text-white border border-brass-500/70 text-xs font-bold shadow-xs text-left">Reiniciar Día</button>
-                                    <button type="button" onclick="closeReportOptionsMenu(); openNoClassReasonModal()" class="w-full px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
-                                        <i data-lucide="calendar-x" class="w-4 h-4"></i> Sin clases / Motivo
-                                    </button>
-                                    <select id="exportMonthSelector" class="w-full px-2.5 py-2 rounded-xl bg-navy-900 text-white border border-brass-500 text-xs font-bold shadow-xs"></select>
-                                    <button type="button" onclick="closeReportOptionsMenu(); exportToExcel()" class="w-full px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Exportar Excel
-                                    </button>
-                                    <button type="button" onclick="closeReportOptionsMenu(); openAsisSendModal()" class="w-full px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center justify-center gap-2 border border-brass-500">
-                                        <i data-lucide="stamp" class="w-4 h-4 text-amber-300"></i> Enviar a la Comisión
-                                    </button>
-                                    <button type="button" onclick="closeReportOptionsMenu(); exportAttendanceToPdf()" class="w-full px-3.5 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                        <i data-lucide="file-text" class="w-4 h-4"></i> Exportar PDF
-                                    </button>
+                                <div id="reportOptionsMenu" class="menu-pop hidden absolute left-0 sm:left-auto sm:right-0 mt-2 z-30 w-64">
+                                    <p class="menu-head">Este día</p>
+                                    <button type="button" onclick="closeReportOptionsMenu(); resetTodayAttendance()" class="menu-item"><i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-500"></i> Reiniciar día</button>
+                                    <button type="button" onclick="closeReportOptionsMenu(); openNoClassReasonModal()" class="menu-item"><i data-lucide="calendar-x" class="w-4 h-4 text-amber-600"></i> Sin clases / motivo</button>
+                                    <div class="menu-sep"></div>
+                                    <p class="menu-head">Mes</p>
+                                    <div class="px-2 pb-1"><select id="exportMonthSelector" class="menu-select w-full"></select></div>
+                                    <button type="button" onclick="closeReportOptionsMenu(); exportToExcel()" class="menu-item"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-700"></i> Exportar Excel</button>
+                                    <button type="button" onclick="closeReportOptionsMenu(); exportAttendanceToPdf()" class="menu-item"><i data-lucide="file-text" class="w-4 h-4 text-crimson-600"></i> Exportar PDF</button>
+                                    <button type="button" onclick="closeReportOptionsMenu(); openAsisSendModal()" class="menu-item"><i data-lucide="stamp" class="w-4 h-4 text-[#9A7B42]"></i> Enviar a la Comisión</button>
                                 </div>
                             </div>
                         </div>
@@ -606,24 +657,24 @@
                 <section id="view-grades" class="hidden space-y-4 min-w-0">
                     <div id="returnedOtherBanner" class="hidden rounded-xl px-3 py-2.5 text-xs border-2" style="border-color:#F97316; background-color:#FFF7ED; color:#7C2D12;"></div>
                     <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 min-w-0">
-                        <div id="gradesSubjectBanner" class="border-b border-slate-100 pb-3 rounded-xl px-3 py-2.5 transition-colors" style="background-color: #0B1F3F; color: #FFFFFF;">
+                        <div id="gradesSubjectBanner" class="subtab-bar transition-colors">
                             <div class="grades-action-scroll">
-                                <button type="button" id="btnSubtabMyCourses" onclick="openMyCoursesPanel()" class="is-selected-subtab px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabMyCourses" onclick="openMyCoursesPanel()" class="is-selected-subtab subtab flex">
                                     <i data-lucide="book-open" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <span>Mis Cursos</span>
-                                    <span id="myCoursesCountBadge" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
+                                    <span id="myCoursesCountBadge" class="subtab-count">0</span>
                                     <span id="myCoursesReturnedBadge" style="background-color:#F97316" class="hidden text-[11px] font-extrabold text-white px-2 py-0.5 rounded-full animate-pulse" title="Cuadros que la Comisión de Evaluación te devolvió">0</span>
                                 </button>
-                                <button type="button" id="btnSubtabOptions" onclick="openNewCourseSheetModal()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabOptions" onclick="openNewCourseSheetModal()" class="subtab flex">
                                     <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-300 shrink-0"></i>
                                     <span>Nuevo Cuadro</span>
                                 </button>
-                                <button type="button" id="btnSubtabReceived" onclick="toggleReceivedGradebooksPanel()" class="hidden px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabReceived" onclick="toggleReceivedGradebooksPanel()" class="hidden subtab">
                                     <i data-lucide="inbox" class="w-4 h-4 text-emerald-300 shrink-0"></i>
                                     <span>Cuadro cursos</span>
-                                    <span id="receivedGradebooksCount" class="text-[11px] font-extrabold bg-black/30 px-2 py-0.5 rounded-full">0</span>
+                                    <span id="receivedGradebooksCount" class="subtab-count">0</span>
                                 </button>
-                                <button type="button" id="btnSubtabFirmas" onclick="openFirmasPanel()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm border border-white/25">
+                                <button type="button" id="btnSubtabFirmas" onclick="openFirmasPanel()" class="subtab flex">
                                     <i data-lucide="pen-line" class="w-4 h-4 text-amber-300 shrink-0"></i>
                                     <span>Mi firma</span>
                                 </button>
@@ -905,27 +956,27 @@
         </div>
     </div>
     <div id="evaluationModal" class="hidden fixed inset-0 z-40 bg-slate-100 flex flex-col">
-        <header class="bg-navy-900 text-white shadow-md border-b-4 border-crimson-600 w-full shrink-0">
+        <header class="app-header text-white w-full shrink-0">
             <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white p-1 border-2 border-crimson-600 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div class="hdr-logo shrink-0">
                         <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-full h-full object-contain">
                     </div>
                     <div class="min-w-0">
-                        <h3 class="font-extrabold text-white text-xs sm:text-lg tracking-wide truncate flex items-center gap-1.5"><i data-lucide="clipboard-check" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0"></i> COMISIÓN DE EVALUACIÓN</h3>
-                        <p id="evStatusLine" class="text-[11px] text-slate-300 truncate">Cuadros enviados por los maestros a los guías de cada sección.</p>
+                        <h3 class="hdr-title truncate flex items-center gap-1.5"><i data-lucide="clipboard-check" class="w-4 h-4 text-[#C9A86A] shrink-0"></i> Comisión de Evaluación</h3>
+                        <p id="evStatusLine" class="text-[12px] text-slate-400 truncate mt-0.5">Cuadros enviados por los maestros a los guías de cada sección.</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <button type="button" onclick="loadEvaluationData(true)" class="p-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 hover:text-white transition-colors" title="Actualizar datos" aria-label="Actualizar datos">
+                    <button type="button" onclick="loadEvaluationData(true)" class="hdr-icon-btn" title="Actualizar datos" aria-label="Actualizar datos">
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                     </button>
-                    <button type="button" onclick="closeEvaluationModule()" class="px-2.5 py-2 rounded-xl bg-navy-800 hover:bg-crimson-600 text-slate-200 hover:text-white transition-colors inline-flex items-center gap-1 text-xs font-bold" title="Volver al inicio" aria-label="Volver al inicio">
+                    <button type="button" onclick="closeEvaluationModule()" class="hdr-ghost h-9 px-3" title="Volver al inicio" aria-label="Volver al inicio">
                         <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="hidden sm:inline">Volver</span>
                     </button>
                 </div>
             </div>
-            <div class="bg-navy-950 border-t border-navy-800 px-3 sm:px-4 py-2 w-full">
+            <div class="px-3 sm:px-4 pb-3 w-full">
                 <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-3 sm:grid-cols-6 gap-1">
                     <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega</button>
                     <button type="button" id="evTabConsol" onclick="setEvaluationTab('consol')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Consolidados</button>
@@ -13123,7 +13174,7 @@
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
             const bg = type === 'success' ? 'bg-emerald-600 text-white' : (type === 'error' ? 'bg-crimson-600 text-white' : 'bg-navy-900 text-white');
-            toast.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold ${bg}`;
+            toast.className = `toast-enter px-4 py-3 rounded-xl text-[13px] font-semibold leading-snug max-w-sm ${bg}`;
             toast.textContent = msg;
             container.appendChild(toast);
             setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 250); }, 2800);
