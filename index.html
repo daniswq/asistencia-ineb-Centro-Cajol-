@@ -8540,7 +8540,7 @@
                 ${evSealImageSectionHtml()}
                 <details class="mt-3 border border-slate-200 rounded-xl p-2.5" ${courses.length === 0 ? 'open' : ''}>
                     <summary class="font-bold text-navy-900 cursor-pointer">Lista de cursos que debe tener cada sección</summary>
-                    <p class="text-[11px] text-slate-500 mt-1">Escribe un curso por línea, con el mismo nombre que usan los maestros. Así la tabla marca en rojo los que falten aunque nadie los haya enviado todavía.</p>
+                    <p class="text-[11px] text-slate-500 mt-1">Escribe un curso por línea, con el mismo nombre que usan los maestros. Así la tabla marca en rojo los que falten aunque nadie los haya enviado todavía. <b class="text-navy-900">En Tercero Básico</b> la app pide sola <b>Física Fundamental</b> en lugar de Ciencias Naturales y <b>Contabilidad</b> en lugar de Emprendimiento: no hace falta escribirlos.</p>
                     <textarea id="evCursosText" rows="7" class="mt-1.5 w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs">${escapeAttr((evConfigCursos.length ? evConfigCursos : courses.map(c => c.name)).join('\n'))}</textarea>
                     <div class="flex flex-wrap gap-2 mt-1.5">
                         <button type="button" onclick="evSaveCursos()" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">Guardar lista</button>
