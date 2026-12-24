@@ -6960,10 +6960,12 @@
                     try { pdf.addImage(headerDataUrl, 'PNG', M, y, W, H_IMG, 'encabezadoTarjeta', 'FAST'); } catch (_) {}
                 }
                 y += H_IMG;
-                pdf.line(xC, y, xC, y + H_TITLE);
-                pdf.line(xEnd, y, xEnd, y + H_TITLE);
-                pdf.line(xC, y + H_TITLE, xEnd, y + H_TITLE);
-                cellText(`TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`, xC, y, xF + colW[4] - xC, H_TITLE, { bold: true, size: 10 });
+                // Orillas del título al ras de la tarjeta: la izquierda sigue bajo la franja roja y la derecha
+                // sube hasta la franja azul (que termina en la fila 108 de 142 de la imagen)
+                const navyBottom = y - H_IMG * (1 - 108 / 142);
+                pdf.line(xB, y, xB, y + H_TITLE);
+                pdf.line(xEnd, navyBottom, xEnd, y + H_TITLE);
+                cellText(`TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`, xB, y, xEnd - xB, H_TITLE, { bold: true, size: 10 });
                 y += H_TITLE;
                 const info = [
                     [`Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`, `Clave: ${st.id}`, `Grado: ${gradeText}`],
