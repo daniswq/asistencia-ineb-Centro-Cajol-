@@ -7084,7 +7084,7 @@
                 scale: 90,
                 fitToPage: false,
                 horizontalCentered: true,
-                margins: { left: 0.1, right: 0.1, top: 1.0, bottom: 0.9, header: 0, footer: 0 }
+                margins: { left: 0.1, right: 0.1, top: 0.75, bottom: 0.7, header: 0, footer: 0 }
             };
             sheet.properties.defaultRowHeight = 15;
             const cardColWidths = [2.28515625, 3.85546875, 62.5703125, 10.5, 10.5, 10.5, 10.5, 10.5];
@@ -7114,23 +7114,21 @@
             allStudents.forEach((st, idx) => {
                 const r0 = currentRow;
                 // Filas 1-4: encabezado (imagen) y título
-                [17, 17, 17, 16.5].forEach((h, i) => { sheet.getRow(r0 + i).height = h; });
-                for (let r = r0; r <= r0 + 3; r++) {
-                    sheet.getCell(r, 3).border = { left: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
-                    sheet.getCell(r, 8).border = { right: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
-                }
+                // 3 filas de 22.5 pt = 90 px: exactamente el alto del encabezado; el título va debajo, como en el PDF
+                [22.5, 22.5, 22.5, 16.5].forEach((h, i) => { sheet.getRow(r0 + i).height = h; });
+                // Orilla derecha al ras: sube hasta la franja azul (el fondo de la imagen bajo la franja es transparente)
+                sheet.getCell(r0 + 2, 8).border = { right: thin };
                 if (imageId !== null) {
                     // Encabezado un poco aplastado, igual que en el PDF
                     sheet.addImage(imageId, { tl: { col: 0, row: r0 - 1 }, ext: { width: 865, height: 90 } });
                 }
                 const titleRow = r0 + 3;
-                sheet.mergeCells(`C${titleRow}:F${titleRow}`);
-                const titleCell = sheet.getCell(`C${titleRow}`);
-                titleCell.value = `                                               TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`;
+                sheet.mergeCells(`B${titleRow}:H${titleRow}`);
+                const titleCell = sheet.getCell(`B${titleRow}`);
+                titleCell.value = `TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`;
                 titleCell.font = { name: 'Calibri', size: 11, bold: true, color: BLACK };
-                titleCell.alignment = { horizontal: 'center' };
-                titleCell.border = { left: thin, bottom: thin };
-                sheet.getCell(`G${titleRow}`).border = { bottom: thin };
+                titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                titleCell.border = { left: thin, right: thin };
                 // Filas 5-6: datos del estudiante
                 const info1Row = r0 + 4;
                 const info2Row = r0 + 5;
