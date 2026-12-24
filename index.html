@@ -6916,21 +6916,20 @@
         // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
         function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText }) {
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
-            // El encabezado conserva la proporción de la imagen (1169 x 142): el logo no sale estirado.
-            const H_IMG = 60;
-            const W = Math.round(H_IMG * 1169 / 142);   // ancho de la tarjeta (unos 494 pt = 17.4 cm)
-            const M = (612 - W) / 2;                    // tarjeta centrada en la hoja
+            const M = 12;                       // margen de lado: 1/6 de pulgada
+            const W = 612 - M * 2;              // ancho útil
+            // El encabezado conserva la proporción de la imagen (1169 x 142): el logo no sale aplastado.
+            const H_IMG = W * 142 / 1169;       // unos 71 pt
             const NAVY = [13, 0, 70];
-            const colW = [20, 0, 44, 44, 44, 44, 52];
+            const colW = [20, 0, 54, 54, 54, 54, 54];
             colW[1] = W - colW.reduce((a, b) => a + b, 0);
             const colX = [];
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
-            const H_TITLE = 14, H_INFO = 13, H_HEAD = 24, H_ROW = 13, H_TOT = 16;
+            // Filas más bajas para que la tarjeta sea menos alta aunque el encabezado sea más alto
+            const H_TITLE = 13, H_INFO = 12, H_HEAD = 22, H_ROW = 12, H_TOT = 15;
             const CARD_H = H_IMG + H_TITLE + H_INFO * 2 + H_HEAD + H_ROW * CNB_AREAS.length + H_TOT;
-            // El espacio que sobra se reparte: margen más alto arriba y abajo de la hoja, y el resto entre tarjetas
-            const SPARE = 936 - CARD_H * 3;
-            const TOP = SPARE * 0.19;            // arriba y abajo (unos 24 pt)
-            const GAP = (SPARE - TOP * 2) / 2;   // entre tarjetas (unos 39 pt)
+            const TOP = (936 - CARD_H * 3) / 6;  // margen arriba y abajo de la hoja (unos 23 pt)
+            const GAP = TOP * 2;                 // entre tarjetas: el doble (al cortar, cada tarjeta queda con la misma orilla blanca)
             const fmt = (v) => formatGradeValue(v);
             const cellText = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0], font = 'helvetica', fit = false } = {}) => {
                 pdf.setFont(font, bold ? 'bold' : 'normal');
