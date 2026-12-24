@@ -809,7 +809,7 @@
                                 <button type="button" id="btnSubtabMyCourses" onclick="openMyCoursesPanel()" class="is-selected-subtab subtab flex">
                                     <i data-lucide="book-open" class="w-4 h-4 text-sky-300 shrink-0"></i>
                                     <span>Mis Cursos</span>
-                                    <span id="myCoursesCountBadge" class="subtab-count">0</span>
+                                    <span id="myCoursesCountBadge" class="subtab-count" style="display:none !important">0</span>
                                     <span id="myCoursesReturnedBadge" style="background-color:#F97316" class="hidden text-[11px] font-extrabold text-white px-2 py-0.5 rounded-full animate-pulse" title="Cuadros que la Comisión de Evaluación te devolvió">0</span>
                                 </button>
                                 <button type="button" id="btnSubtabOptions" onclick="openNewCourseSheetModal()" class="subtab flex">
@@ -3266,9 +3266,23 @@
             renderGradesUI();
         };
 
+        // Cuadros devueltos ya abiertos por el maestro (se recuerda en este aparato)
+        function returnedSeenStoreKey() { return 'ineb-devueltos-vistos-' + (currentUser ? currentUser.uid : ''); }
+        function returnedSeenGet() { try { const v = JSON.parse(localStorage.getItem(returnedSeenStoreKey()) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } }
+        function returnedSeenKeyFor(sheetKey, r) { return [myPayloadIdFor(sheetKey), r.u, r.d ? sealMs(r.d) : 0].join('|'); }
+        function markReturnedSeen(sheetKey) {
+            const sent = (mySentStatusCache[myPayloadIdFor(sheetKey)] || {}).data;
+            if (!sent) return;
+            const units = UNIT_KEYS.filter(u => getSentUnitsOfItem(sent).includes(u) && sealStateOf(sent, u) === 'devuelto');
+            if (!units.length) return;
+            const seen = returnedSeenGet();
+            units.forEach(u => { seen[returnedSeenKeyFor(sheetKey, { u, d: devolucionOf(sent, u) })] = 1; });
+            try { localStorage.setItem(returnedSeenStoreKey(), JSON.stringify(seen)); } catch (_) {}
+        }
         window.selectCourseFromMyCourses = (sheetKey) => {
             const cls = getActiveClass();
             if (!cls) return;
+            markReturnedSeen(sheetKey);
             ensureClassSheetsStructure(cls.id);
             if (!myGradebooksByClass[cls.id].sheets[sheetKey]) return;
             loadedReadOnlyItem = null;
@@ -4140,6 +4154,7 @@
                 return;
             }
             loadedReadOnlyItem = null;
+            if (selVal) markReturnedSeen(selVal);
             showMyCoursesPanel = false;
             showFirmasPanel = false;
             syncGradesSubtabButtons();
@@ -5092,7 +5107,9 @@
                 const units = sent ? UNIT_KEYS.filter(u => getSentUnitsOfItem(sent).includes(u) && sealStateOf(sent, u) === 'devuelto') : [];
                 if (units.length) returnedBySheet[it.key] = units.map(u => ({ u, d: devolucionOf(sent, u) }));
             });
-            const returnedCount = Object.keys(returnedBySheet).length;
+            // El número naranja cuenta solo los devueltos que el maestro todavía no ha abierto
+            const returnedSeen = returnedSeenGet();
+            const returnedCount = Object.keys(returnedBySheet).filter(k => returnedBySheet[k].some(r => !returnedSeen[returnedSeenKeyFor(k, r)])).length;
             const returnedBadge = document.getElementById('myCoursesReturnedBadge');
             if (returnedBadge) {
                 returnedBadge.textContent = returnedCount;
