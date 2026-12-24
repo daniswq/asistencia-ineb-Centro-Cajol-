@@ -7078,10 +7078,11 @@
             sheet.pageSetup = {
                 orientation: 'portrait',
                 paperSize: 14,
-                scale: 85,
+                // Como el PDF: al 90 % la tarjeta deja unos 5 mm a cada lado (al 91 % ya no cabe a lo ancho); arriba y abajo ~2.5 cm
+                scale: 90,
                 fitToPage: false,
                 horizontalCentered: true,
-                margins: { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0, footer: 0 }
+                margins: { left: 0.1, right: 0.1, top: 1.0, bottom: 0.9, header: 0, footer: 0 }
             };
             sheet.properties.defaultRowHeight = 15;
             const cardColWidths = [2.28515625, 3.85546875, 62.5703125, 10.5, 10.5, 10.5, 10.5, 10.5];
@@ -7111,19 +7112,20 @@
             allStudents.forEach((st, idx) => {
                 const r0 = currentRow;
                 // Filas 1-4: encabezado (imagen) y título
-                [18, 15.75, 21.75, 18].forEach((h, i) => { sheet.getRow(r0 + i).height = h; });
+                [17, 17, 17, 16.5].forEach((h, i) => { sheet.getRow(r0 + i).height = h; });
                 for (let r = r0; r <= r0 + 3; r++) {
                     sheet.getCell(r, 3).border = { left: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
                     sheet.getCell(r, 8).border = { right: thin, ...(r === r0 + 3 ? { bottom: thin } : {}) };
                 }
                 if (imageId !== null) {
-                    sheet.addImage(imageId, { tl: { col: 0, row: r0 - 1 }, ext: { width: 865, height: 94 } });
+                    // Encabezado un poco aplastado, igual que en el PDF
+                    sheet.addImage(imageId, { tl: { col: 0, row: r0 - 1 }, ext: { width: 865, height: 90 } });
                 }
                 const titleRow = r0 + 3;
                 sheet.mergeCells(`C${titleRow}:F${titleRow}`);
                 const titleCell = sheet.getCell(`C${titleRow}`);
                 titleCell.value = `                                               TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`;
-                titleCell.font = { name: 'Calibri', size: 12, bold: true, color: BLACK };
+                titleCell.font = { name: 'Calibri', size: 11, bold: true, color: BLACK };
                 titleCell.alignment = { horizontal: 'center' };
                 titleCell.border = { left: thin, bottom: thin };
                 sheet.getCell(`G${titleRow}`).border = { bottom: thin };
@@ -7135,21 +7137,21 @@
                     [`Docente Guia: ${guideNameUpper}`, `Codigo: ${String(st.studentCode || '').toUpperCase()}`, `Sección: "${sectionClean}"`]
                 ];
                 [info1Row, info2Row].forEach((rNum, i) => {
-                    sheet.getRow(rNum).height = 15.75;
+                    sheet.getRow(rNum).height = 14;
                     sheet.mergeCells(`B${rNum}:C${rNum}`);
                     sheet.mergeCells(`D${rNum}:E${rNum}`);
                     sheet.mergeCells(`F${rNum}:H${rNum}`);
                     [['B', 'left'], ['D', 'center'], ['F', 'center']].forEach(([col, hAlign], k) => {
                         const cell = sheet.getCell(`${col}${rNum}`);
                         cell.value = infoValues[i][k];
-                        cell.font = { name: 'Calibri', size: 12, bold: true, color: BLACK };
-                        cell.alignment = { horizontal: hAlign };
+                        cell.font = { name: 'Calibri', size: 11, bold: true, color: BLACK };
+                        cell.alignment = { horizontal: hAlign, vertical: 'middle' };
                     });
                     for (let c = 2; c <= 8; c++) sheet.getCell(rNum, c).border = allBorders;
                 });
                 // Fila 7: encabezado de la tabla
                 const hdrRow = r0 + 6;
-                sheet.getRow(hdrRow).height = 30;
+                sheet.getRow(hdrRow).height = 26;
                 for (let c = 2; c <= 8; c++) {
                     const cell = sheet.getCell(hdrRow, c);
                     cell.fill = NAVY_FILL;
@@ -7160,7 +7162,7 @@
                         cell.alignment = { horizontal: 'center', vertical: 'middle' };
                     } else if (c >= 4) {
                         cell.value = c === 8 ? 'Promedios Finales' : UNIT_HEADERS[c - 4];
-                        cell.font = { name: 'Calibri', size: 11, bold: true, color: WHITE };
+                        cell.font = { name: 'Calibri', size: 10, bold: true, color: WHITE };
                         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                     }
                 }
@@ -7171,7 +7173,7 @@
                 CNB_AREAS.forEach((areaName, aIdx) => {
                     const rNum = areasStartRow + aIdx;
                     const row = sheet.getRow(rNum);
-                    row.height = 15.75;
+                    row.height = 13.5;
                     const unitVals = UNIT_KEYS.map((uLabel) => {
                         const matchingSrc = getReceivedCoursebookForArea(receivedList, areaName, uLabel);
                         if (!matchingSrc) return '';
@@ -7181,11 +7183,12 @@
                     });
                     const numCell = row.getCell(2);
                     numCell.value = aIdx + 1;
-                    numCell.font = { name: 'Calibri', size: 12, color: BLACK };
+                    numCell.font = { name: 'Calibri', size: 11, color: BLACK };
+                    numCell.alignment = { horizontal: 'right', vertical: 'middle' };
                     numCell.border = allBorders;
                     const nameCell = row.getCell(3);
                     nameCell.value = areaDisplayName(areaName, cls.grade);
-                    nameCell.font = { name: 'Calibri', size: 12, color: BLACK };
+                    nameCell.font = { name: 'Calibri', size: 11, color: BLACK };
                     nameCell.alignment = { horizontal: 'left', vertical: 'middle' };
                     nameCell.border = allBorders;
                     unitVals.forEach((uv, uIdx) => {
@@ -7193,7 +7196,7 @@
                         const isNum = typeof uv === 'number' && !Number.isNaN(uv);
                         cell.value = isNum ? roundGrade(uv) : null;
                         if (isNum) unitColumnValues[uIdx].push(uv);
-                        cell.font = { name: 'Calibri', size: 12, color: isNum && roundGrade(uv) < 60 ? RED : BLACK };
+                        cell.font = { name: 'Calibri', size: 11, color: isNum && roundGrade(uv) < 60 ? RED : BLACK };
                         cell.alignment = { horizontal: 'center', vertical: 'middle' };
                         cell.fill = WHITE_FILL;
                         cell.border = allBorders;
@@ -7203,18 +7206,18 @@
                     const finalCell = row.getCell(8);
                     finalCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:G${rNum}),0),"")`, result: rowAvg === '' ? '' : roundGrade(rowAvg) };
                     finalCell.numFmt = 'General';
-                    finalCell.font = { name: 'Calibri Light', size: 12, bold: true, color: BLACK };
+                    finalCell.font = { name: 'Calibri Light', size: 11, bold: true, color: BLACK };
                     finalCell.alignment = { horizontal: 'center', vertical: 'middle' };
                     finalCell.border = allBorders;
                 });
                 // Fila 18: total de promedios
                 const totRow = areasStartRow + CNB_AREAS.length;
                 const areasEndRow = totRow - 1;
-                sheet.getRow(totRow).height = 19.5;
+                sheet.getRow(totRow).height = 16;
                 sheet.getCell(totRow, 2).fill = NAVY_FILL;
                 const totLabel = sheet.getCell(totRow, 3);
                 totLabel.value = 'TOTAL DE PROMEDIOS.';
-                totLabel.font = { name: 'Calibri', size: 12, bold: true, color: WHITE };
+                totLabel.font = { name: 'Calibri', size: 11, bold: true, color: WHITE };
                 totLabel.alignment = { horizontal: 'center', vertical: 'middle' };
                 totLabel.fill = NAVY_FILL;
                 totLabel.border = { left: thin, right: thin, bottom: thin };
@@ -7232,7 +7235,7 @@
                         cell.value = null;
                     }
                     cell.numFmt = 'General';
-                    cell.font = { name: 'Calibri Light', size: 12, bold: true, color: WHITE };
+                    cell.font = { name: 'Calibri Light', size: 11, bold: true, color: WHITE };
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
                     cell.fill = NAVY_FILL;
                     cell.border = allBorders;
@@ -7241,17 +7244,18 @@
                 const grandRes = avgOf(unitTotals);
                 grandCell.value = { formula: `IFERROR(ROUND(AVERAGE(D${totRow}:G${totRow}),0),"")`, result: grandRes === '' ? '' : roundGrade(grandRes) };
                 grandCell.numFmt = 'General';
-                grandCell.font = { name: 'Calibri Light', size: 12, color: WHITE };
+                grandCell.font = { name: 'Calibri Light', size: 11, color: WHITE };
                 grandCell.alignment = { horizontal: 'center', vertical: 'middle' };
                 grandCell.fill = NAVY_FILL;
                 grandCell.border = allBorders;
                 currentRow = totRow + 1;
-                // 3 tarjetas por página; entre tarjetas, 2 filas de separación (espacio para recortar)
+                // 3 tarjetas por página; entre tarjetas, 8 mm impresos (al cortar por la mitad quedan 4 mm, como a los lados)
                 const isLast = (idx + 1) >= allStudents.length;
                 if (!isLast && (idx + 1) % 3 === 0) {
                     sheet.getRow(totRow).addPageBreak();
                 } else if (!isLast) {
-                    [18, 18].forEach((h) => { sheet.getRow(currentRow).height = h; currentRow += 1; });
+                    sheet.getRow(currentRow).height = 25; // 25 pt al 90 % ≈ 8 mm
+                    currentRow += 1;
                 }
             });
             sheet.pageSetup.printArea = `A1:H${Math.max(1, currentRow - 1)}`;
