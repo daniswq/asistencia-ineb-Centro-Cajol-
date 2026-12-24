@@ -9680,10 +9680,11 @@
                     const grades = students.map(st => evStudentUnitGrade(it, evUnit, st));
                     const s = evGradeStats(grades);
                     if (!s) return;
-                    secRows.push({ course: (it.courseName || '').trim(), area: slot.area || null, teacher: it.senderName || '', ...s });
+                    const areaShown = slot.area ? areaDisplayName(slot.area, sec.cls.grade) : null;
+                    secRows.push({ course: (it.courseName || '').trim(), area: areaShown, areaKey: slot.area || null, teacher: it.senderName || '', ...s });
                     grades.forEach(g => secAll.push(g));
-                    const k = slot.area ? 'area:' + slot.area : 'curso:' + evCourseKey(it.courseName);
-                    if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim() || slot.area, grades: [] });
+                    const k = slot.area ? 'area:' + areaShown : 'curso:' + evCourseKey(it.courseName);
+                    if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim() || areaShown, grades: [] });
                     grades.forEach(g => byCourse.get(k).grades.push(g));
                 });
                 const total = evGradeStats(secAll);
@@ -10122,7 +10123,7 @@
             if (!sec) { showToast('Seleccione un grado primero.', 'error'); return null; }
             const st = evComputeStats();
             const block = st.bySection[0];
-            const areaIdx = (r) => (r.area ? CNB_AREAS.indexOf(r.area) : 99);
+            const areaIdx = (r) => (r.areaKey ? CNB_AREAS.indexOf(r.areaKey) : 99);
             const rows = (block ? block.rows.slice() : [])
                 .sort((a, b) => (b.pct - a.pct) || (b.avg - a.avg) || (areaIdx(a) - areaIdx(b)))
                 .map((r, i) => ({ num: i + 1, name: r.area || r.course, teacher: r.teacher || '', n: r.n, pct: r.pct, ap: r.ap, rep: r.rep, avg: roundGrade(r.avg), max: roundGrade(r.max), min: roundGrade(r.min) }));
