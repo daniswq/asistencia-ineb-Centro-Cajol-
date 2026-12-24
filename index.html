@@ -8399,47 +8399,79 @@
         }
 
         // ---------- 1. Entrega de cuadros ----------
+        // Cursos que se esperan en una sección. Tercero Básico recibe Física Fundamental en lugar de
+        // Ciencias Naturales y Contabilidad en lugar de Emprendimiento; en 1ro y 2do esos dos no se piden.
+        const EV_TERCERO_ONLY = /\bfisica fundamental\b|\bcontabilidad\b/;
+        function evCoursesForSection(sec, courses) {
+            const tercero = isTerceroBasico(sec.cls.grade);
+            const out = [];
+            const usedArea = new Set();
+            courses.forEach((c) => {
+                const only3 = EV_TERCERO_ONLY.test(c.key);
+                if (!tercero) { if (!only3) out.push(c); return; }
+                const area = courseAreaIndex(c.name);
+                if (area === 4 || area === 7) {
+                    if (usedArea.has(area)) return;
+                    usedArea.add(area);
+                    out.push({ key: c.key, name: area === 4 ? 'Física Fundamental' : 'Contabilidad', area });
+                    return;
+                }
+                out.push(c);
+            });
+            return out;
+        }
+        function evFindItemFor(sec, col) {
+            if (col.area === undefined) return evFindItem(sec, col.key);
+            const same = sec.items.filter(it => courseAreaIndex(it.courseName) === col.area)
+                .sort((a, b) => itemSentMs(b) - itemSentMs(a));
+            return same.find(it => itemHasUnit(it, evUnit)) || same[0] || null;
+        }
         function evDeliveryMatrix() {
-            const courses = evExpectedCourses();
+            const all = evExpectedCourses();
             const rows = evFilteredSections().map(sec => {
+                const courses = evCoursesForSection(sec, all);
+                const matched = new Set();
                 const cells = courses.map(c => {
-                    const it = evFindItem(sec, c.key);
+                    const it = evFindItemFor(sec, c);
+                    if (it) matched.add(it.id);
                     if (!it) return { state: 'falta', item: null };
                     if (!getSentUnitsOfItem(it).includes(evUnit)) return { state: 'falta', item: null };
                     return { state: 'ok', item: it };
                 });
                 const expectedKeys = new Set(courses.map(c => c.key));
-                const others = sec.items.filter(it => !expectedKeys.has(evCourseKey(it.courseName)) && getSentUnitsOfItem(it).includes(evUnit));
-                return { sec, cells, others };
+                const areaCols = new Set(courses.filter(c => c.area !== undefined).map(c => c.area));
+                const others = sec.items.filter(it => !expectedKeys.has(evCourseKey(it.courseName)) && !matched.has(it.id)
+                    && !areaCols.has(courseAreaIndex(it.courseName)) && getSentUnitsOfItem(it).includes(evUnit));
+                return { sec, cells, others, courses };
             });
-            return { courses, rows };
+            return { courses: all, rows };
         }
 
         function evRenderEntrega() {
             const { courses, rows } = evDeliveryMatrix();
             const missing = [];
-            rows.forEach(r => r.cells.forEach((c, i) => { if (c.state !== 'ok') missing.push({ sec: r.sec, course: courses[i].name, state: c.state, item: c.item }); }));
-            const totalCells = rows.length * courses.length;
+            rows.forEach(r => r.cells.forEach((c, i) => { if (c.state !== 'ok') missing.push({ sec: r.sec, course: r.courses[i].name, state: c.state, item: c.item }); }));
+            const totalCells = rows.reduce((n, r) => n + r.courses.length, 0);
             const okCount = totalCells - missing.length;
             const sealCounts = { sellado: 0, pendiente: 0, devuelto: 0, noEnviado: 0 };
             rows.forEach(r => r.cells.forEach(c => { if (c.state === 'ok') sealCounts[commissionStateOf(c.item, evUnit)]++; }));
             const listSource = evConfigCursos.length > 0 ? 'Lista de cursos guardada por la comisión' : 'Sin lista guardada: se usan los cursos que ya se recibieron en alguna sección';
             // Maestro que imparte cada curso en la sección (solo de cuadros que ya llegaron a la comisión)
-            const teacherOf = (sec, i) => ((evFindItem(sec, courses[i].key) || {}).senderName || '').trim();
-            const headFor = (sec) => courses.map((c, i) => {
-                const tip = `${c.name} — ${teacherOf(sec, i) || 'maestro sin identificar (aún no ha enviado este curso)'}`;
+            const teacherOf = (r, i) => ((evFindItemFor(r.sec, r.courses[i]) || {}).senderName || '').trim();
+            const headFor = (r) => r.courses.map((c, i) => {
+                const tip = `${c.name} — ${teacherOf(r, i) || 'maestro sin identificar (aún no ha enviado este curso)'}`;
                 return `<th class="px-1.5 py-1.5 font-bold text-[10px] text-white align-bottom min-w-[64px] max-w-[90px] cursor-help select-none" title="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}"><div class="line-clamp-3 leading-tight">${escapeAttr(c.name)}</div></th>`;
             }).join('');
             const tables = rows.map(r => `
                 <div class="overflow-x-auto border border-slate-200 rounded-xl">
                     <table class="min-w-full border-collapse">
-                        <thead style="background-color:#0B1F3F"><tr><th class="sticky left-0 px-2 py-1.5 text-left text-white text-[10px] font-bold" style="background-color:#0B1F3F">Sección</th>${headFor(r.sec)}<th class="px-1.5 py-1.5 font-bold text-[10px] text-white align-bottom">Opciones</th></tr></thead>
+                        <thead style="background-color:#0B1F3F"><tr><th class="sticky left-0 px-2 py-1.5 text-left text-white text-[10px] font-bold" style="background-color:#0B1F3F">Sección</th>${headFor(r)}<th class="px-1.5 py-1.5 font-bold text-[10px] text-white align-bottom">Opciones</th></tr></thead>
                         <tbody>
                 <tr class="border-b border-slate-200">
                     <td class="sticky left-0 bg-white px-2 py-1.5 font-bold text-navy-900 whitespace-nowrap border-r border-slate-200">${escapeAttr(evSectionLabel(r.sec.cls))}</td>
                     ${r.cells.map((c, i) => {
-                        const who = teacherOf(r.sec, i);
-                        const t = c.item ? `${courses[i].name} — ${c.item.senderName || ''}${sentAtOf(c.item, evUnit) ? ' • enviado ' + sentAtOf(c.item, evUnit) : ''}` : `${courses[i].name}${who ? ' — ' + who : ''}: no ha enviado ${evUnit}`;
+                        const who = teacherOf(r, i);
+                        const t = c.item ? `${r.courses[i].name} — ${c.item.senderName || ''}${sentAtOf(c.item, evUnit) ? ' • enviado ' + sentAtOf(c.item, evUnit) : ''}` : `${r.courses[i].name}${who ? ' — ' + who : ''}: no ha enviado ${evUnit}`;
                         if (c.state === 'ok') return evSealCellHtml(r.sec, c.item, t).replace('<td ', `<td data-tip="${escapeAttr(t)}" `);
                         return `<td class="text-center bg-red-50" title="${escapeAttr(t)}" data-tip="${escapeAttr(t)}"><span class="inline-block w-6 h-6 leading-6 rounded-full bg-crimson-600 text-white font-extrabold">✗</span></td>`;
                     }).join('')}
@@ -8447,10 +8479,10 @@
                         ? `<button type="button" onclick="evOpenBulkSeal('${escapeAttr(escapeJsSingle(r.sec.cls.id))}')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-extrabold text-[10px] whitespace-nowrap inline-flex items-center gap-1"><i data-lucide="stamp" class="w-3 h-3"></i> Sellar todos</button>`
                         : '<span class="text-[10px] text-slate-400">—</span>'}</td>
                 </tr>
-                ${r.others.length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 2}" class="px-2 py-1 text-[10px] text-slate-500">Otros cursos recibidos en ${escapeAttr(evSectionLabel(r.sec.cls))}: ${r.others.map(o => getSentUnitsOfItem(o).includes(evUnit)
+                ${r.others.length ? `<tr class="border-b border-slate-200"><td colspan="${r.courses.length + 2}" class="px-2 py-1 text-[10px] text-slate-500">Otros cursos recibidos en ${escapeAttr(evSectionLabel(r.sec.cls))}: ${r.others.map(o => getSentUnitsOfItem(o).includes(evUnit)
                     ? `<button type="button" onclick="evOpenSeal('${escapeAttr(escapeJsSingle(r.sec.cls.id))}', '${escapeAttr(escapeJsSingle(o.id))}')" class="underline font-bold text-navy-900">${escapeAttr(o.courseName)}</button> ${sealBadgeHtml(o, evUnit)} ${avBadge(avCount(e => e.sub === 'entrega' && e.clsId === r.sec.cls.id && e.itemId === o.id && e.unit === evUnit), 'notif-inline')}`
                     : escapeAttr(o.courseName)).join(', ')}</td></tr>` : ''}
-                ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).length ? `<tr class="border-b border-slate-200"><td colspan="${courses.length + 2}" class="px-2 py-1 text-[10px] font-bold text-crimson-700">⚠ No salen en el consolidado ni en las tarjetas de ${escapeAttr(evSectionLabel(r.sec.cls))} (el nombre no corresponde a ningún área): ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).map(o => escapeAttr(o.courseName) + ' — ' + escapeAttr(o.senderName || '')).join(', ')}</td></tr>` : ''}
+                ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).length ? `<tr class="border-b border-slate-200"><td colspan="${r.courses.length + 2}" class="px-2 py-1 text-[10px] font-bold text-crimson-700">⚠ No salen en el consolidado ni en las tarjetas de ${escapeAttr(evSectionLabel(r.sec.cls))} (el nombre no corresponde a ningún área): ${r.sec.items.filter(it => courseAreaIndex(it.courseName) < 0).map(o => escapeAttr(o.courseName) + ' — ' + escapeAttr(o.senderName || '')).join(', ')}</td></tr>` : ''}
                         </tbody>
                     </table>
                 </div>`).join('');
@@ -9563,7 +9595,7 @@
             const { courses, rows } = evDeliveryMatrix();
             const lines = [];
             rows.forEach(r => {
-                const miss = r.cells.map((c, i) => c.state !== 'ok' ? courses[i].name : null).filter(Boolean);
+                const miss = r.cells.map((c, i) => c.state !== 'ok' ? r.courses[i].name : null).filter(Boolean);
                 if (miss.length) lines.push(`*${evSectionLabel(r.sec.cls)}:* ${miss.join(', ')}`);
             });
             if (lines.length === 0) { showToast(`Todos los cuadros de ${evUnit} están entregados.`, 'success'); return; }
@@ -10068,7 +10100,7 @@
         window.evDownloadDeliveryPdf = () => {
             const { courses, rows } = evDeliveryMatrix();
             const out = [];
-            rows.forEach(r => courses.forEach((c, i) => {
+            rows.forEach(r => r.courses.forEach((c, i) => {
                 const cell = r.cells[i];
                 out.push([evSectionLabel(r.sec.cls), c.name, cell.item ? (cell.item.senderName || '') : '—',
                     cell.state === 'ok' ? 'Entregado' : 'Pendiente']);
