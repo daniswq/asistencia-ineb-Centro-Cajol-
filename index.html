@@ -6918,8 +6918,8 @@
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
             const M = 18;                       // margen de lado: 1/4 de pulgada
             const W = 612 - M * 2;              // ancho útil
-            // El encabezado conserva la proporción de la imagen (1169 x 142): el logo no sale aplastado.
-            const H_IMG = W * 142 / 1169;       // unos 70 pt
+            // Encabezado un poco aplastado (como en la tarjeta de Excel), unos 60 pt de alto
+            const H_IMG = Math.round(W * 142 / 1169 * 0.86);
             const NAVY = [13, 0, 70];
             const colW = [20, 0, 54, 54, 54, 54, 54];
             colW[1] = W - colW.reduce((a, b) => a + b, 0);
