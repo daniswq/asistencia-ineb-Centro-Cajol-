@@ -5745,6 +5745,9 @@
         // Las reglas usan palabras completas y van de la más específica a la más general, para que
         // por ejemplo "Matemáticas" no caiga en Tecnología (TIC) ni "Interculturalidad" en Idiomas Mayas.
         const COURSE_AREA_RULES = [
+            // Tercero Básico: Física Fundamental en lugar de Ciencias Naturales y Contabilidad en lugar de Emprendimiento
+            [4, /\bfisica fundamental\b/],
+            [7, /\bcontabilidad\b/],
             [8, /\btecnologia\b|\btac\b|\btic\b|\bcomputacion\b|\binformatica\b|\baprendizaje y (la )?comunicacion\b/],
             [9, /\beducacion fisica\b|^fisica\b|\bed fisica\b/],
             [6, /\bartistica\b|\bmusica(l)?\b|\bartes visuales\b|\bteatro\b|\bdanza\b/],
@@ -6028,7 +6031,7 @@
             c5.value = `CONSOLIDADO DE NOTAS     ${roman} BLOQUE.`;
             c5.font = { name: 'Arial', size: 14, color: BLACK };
             c5.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-            CONSOLIDADO_AREA_TITLES.forEach((t, i) => {
+            consolidadoAreaTitles(cls.grade).forEach((t, i) => {
                 const c = sheet.getCell(5, 4 + i);
                 c.value = t;
                 c.font = { name: 'Arial', size: 8, bold: true, color: BLACK };
@@ -6178,7 +6181,7 @@
             txt(`GRADO: ${gradeFull}   SECCIÓN: "${section}"`, colX[1], y, colW[1], H_ROT, { size: 9, bold: true });
             box(colX[2], y, colW[2], H_ROT);
             txt(`CONSOLIDADO DE NOTAS ${roman} BLOQUE.`, colX[2], y, colW[2], H_ROT, { size: 11 });
-            [...CONSOLIDADO_AREA_TITLES, 'Promedios'].forEach((t, i) => {
+            [...consolidadoAreaTitles(data.cls && data.cls.grade), 'Promedios'].forEach((t, i) => {
                 const c = 3 + i;
                 box(colX[c], y, colW[c], H_ROT);
                 const size = 6.3;
@@ -6700,6 +6703,22 @@
             return { rows, unitTotals, grand: avgOf(unitTotals) };
         }
 
+        // En Tercero Básico dos áreas tienen otro curso: así se rotulan en el consolidado y las tarjetas.
+        function isTerceroBasico(gradeText) {
+            return /^(3(?!\d)|tercer)/.test(normalizeText(String(gradeText || '').trim()));
+        }
+        function areaDisplayName(areaName, gradeText) {
+            if (!isTerceroBasico(gradeText)) return areaName;
+            const i = CNB_AREAS.indexOf(areaName);
+            if (i === 4) return 'Física Fundamental';
+            if (i === 7) return 'Contabilidad';
+            return areaName;
+        }
+        function consolidadoAreaTitles(gradeText) {
+            if (!isTerceroBasico(gradeText)) return CONSOLIDADO_AREA_TITLES;
+            return CONSOLIDADO_AREA_TITLES.map((t, i) => i === 4 ? 'FÍSICA FUNDAMENTAL' : i === 7 ? 'CONTABILIDAD' : t);
+        }
+
         function reportCardGradeText(cls) {
             const GRADE_WORDS = { '1': 'PRIMERO', '2': 'SEGUNDO', '3': 'TERCERO' };
             return String(cls.grade || '').trim().toUpperCase()
@@ -6848,7 +6867,7 @@
                     box(colX[0], y, colW[0], H_ROW);
                     cellText(String(aIdx + 1), colX[0], y, colW[0], H_ROW, { align: 'right', size: 9 });
                     box(colX[1], y, colW[1], H_ROW);
-                    cellText(r.area, colX[1], y, colW[1], H_ROW, { align: 'left', size: 9 });
+                    cellText(areaDisplayName(r.area, gradeText), colX[1], y, colW[1], H_ROW, { align: 'left', size: 9 });
                     r.units.forEach((v, u) => {
                         box(colX[2 + u], y, colW[2 + u], H_ROW);
                         cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && roundGrade(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
@@ -7043,7 +7062,7 @@
                     numCell.font = { name: 'Calibri', size: 12, color: BLACK };
                     numCell.border = allBorders;
                     const nameCell = row.getCell(3);
-                    nameCell.value = areaName;
+                    nameCell.value = areaDisplayName(areaName, cls.grade);
                     nameCell.font = { name: 'Calibri', size: 12, color: BLACK };
                     nameCell.alignment = { horizontal: 'left', vertical: 'middle' };
                     nameCell.border = allBorders;
