@@ -243,6 +243,27 @@ service cloud.firestore {
         allow delete: if esAdmin();
       }
 
+      // Tarjetas de calificaciones que el guía envía a la Comisión (id = año). Mismas reglas que el consolidado.
+      match /tarjetas_enviadas/{yearId} {
+        allow read: if esAdmin() || esEvaluacion() || (aprobado() && esGuiaDe(classId));
+        allow create: if esAdmin() || (
+          aprobado() && esGuiaDe(classId) &&
+          request.resource.data.get('senderUid', '') == request.auth.uid &&
+          !('sello' in request.resource.data) && !('devolucion' in request.resource.data)
+        );
+        allow update: if esAdmin() || (
+          aprobado() && esGuiaDe(classId) &&
+          request.resource.data.get('senderUid', '') == request.auth.uid &&
+          request.resource.data.get('sello', null) == resource.data.get('sello', null) &&
+          request.resource.data.get('devolucion', null) == resource.data.get('devolucion', null) &&
+          (resource.data.get('sello', null) == null || request.resource.data.get('cards', null) == resource.data.get('cards', null))
+        ) || (
+          esEvaluacion() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sello', 'devolucion'])
+        );
+        allow delete: if esAdmin();
+      }
+
       // Qué curso imparte cada maestro en la sección (id = "<uid del maestro>_<cuadro>"): solo nombres, sin notas.
       // Lo usa la Comisión para saber quién no ha enviado su cuadro.
       match /cursos_docentes/{rosterId} {
