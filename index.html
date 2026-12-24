@@ -3297,6 +3297,28 @@
             units.forEach(u => { seen[returnedSeenKeyFor(sheetKey, { u, d: devolucionOf(sent, u) })] = 1; });
             try { localStorage.setItem(returnedSeenStoreKey(), JSON.stringify(seen)); } catch (_) {}
         }
+        // En Tercero Básico: nombre oficial si el cuadro se llama Ciencias Naturales o Emprendimiento ('' si está bien)
+        function officialCourseNameFor(courseName, gradeText) {
+            if (!isTerceroBasico(gradeText)) return '';
+            const area = courseAreaIndex(courseName);
+            if (area !== 4 && area !== 7) return '';
+            if (/\bfisica fundamental\b|\bcontabilidad\b/.test(normalizeText(courseName || ''))) return '';
+            return areaDisplayName(CNB_AREAS[area], gradeText);
+        }
+        window.renameCourseToOfficial = (sheetKey) => {
+            const cls = getActiveClass();
+            if (!cls) return;
+            ensureClassSheetsStructure(cls.id);
+            const sh = myGradebooksByClass[cls.id].sheets[sheetKey];
+            if (!sh) return;
+            const proper = officialCourseNameFor(sh.courseName, cls.grade);
+            if (!proper) return;
+            if (!confirm(`¿Cambiar el nombre de "${sh.courseName}" a "${proper}"?\n\nLas notas no cambian. Vuelva a enviarlo al guía (y a la Comisión) para que lo reciban con el nombre nuevo.`)) return;
+            sh.courseName = proper;
+            renderGradesUI();
+            scheduleSaveGradebook();
+            showToast(`Ahora el curso se llama "${proper}".`, 'success');
+        };
         window.selectCourseFromMyCourses = (sheetKey) => {
             const cls = getActiveClass();
             if (!cls) return;
@@ -5169,7 +5191,7 @@
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <div class="min-w-0">
-                                    <span class="font-bold text-navy-900 break-words">${escapeAttr(item.name)}</span> ${avBadge(avCount(e => e.sub === 'mis' && e.clsId === cls.id && e.sheetKey === item.key), 'notif-inline')}
+                                    <span class="font-bold text-navy-900 break-words">${escapeAttr(item.name)}</span>${(() => { const ok = officialCourseNameFor(item.name, cls.grade); return ok ? `<div class="mt-1 text-[10px] leading-tight text-amber-900 bg-amber-50 border border-amber-300 rounded px-1.5 py-1" onclick="event.stopPropagation()" ondblclick="event.stopPropagation()">En ${escapeAttr(cls.grade || '')} este curso se llama <b>${escapeAttr(ok)}</b>. <button type="button" onclick="event.stopPropagation(); renameCourseToOfficial('${jsKey}')" class="ml-1 px-1.5 py-0.5 rounded bg-navy-900 text-white font-bold">Cambiar nombre</button></div>` : ''; })()} ${avBadge(avCount(e => e.sub === 'mis' && e.clsId === cls.id && e.sheetKey === item.key), 'notif-inline')}
                                     ${returnedBySheet[item.key] ? returnedBySheet[item.key].map(r => `<div class="mt-0.5 text-[10px] leading-tight"><span class="inline-block font-extrabold text-white px-1.5 py-0.5 rounded" style="background-color:#F97316">Devuelto ${escapeAttr(r.u)}</span></div>`).join('') : ''}
                                 </div>
                             </div>
