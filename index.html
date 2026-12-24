@@ -4798,6 +4798,18 @@
             } catch (_) {}
         }
 
+        // PDF con sello: se puede ver e imprimir, pero no copiar el sello ni editarlo (contraseña de dueño al azar).
+        function pdfSealProtection(sealed) {
+            if (!sealed) return {};
+            const a = new Uint8Array(18);
+            (window.crypto || crypto).getRandomValues(a);
+            const owner = Array.from(a, b => b.toString(36)).join('');
+            return { encryption: { userPassword: '', ownerPassword: owner, userPermissions: ['print'] } };
+        }
+        // Ya sellado por la Comisión: solo se entrega en PDF (el Excel se puede alterar y pegarle el sello).
+        function sealedOnlyPdfAlert(what) {
+            alert(`${what} por la Comisión de Evaluación.\n\nLo sellado solo se descarga en PDF, para que nadie pueda cambiar datos y copiar el sello.`);
+        }
         // Dibuja el sello en un PDF: imagen del sello (o un sello de texto si no se ha subido) centrada en (cx, bottomY).
         function drawSealOnPdf(pdf, img, cx, bottomY, h) {
             if (img) {
@@ -5660,7 +5672,7 @@
                 };
             });
             const PW = 612, PH = 792, M = 18, W = PW - M * 2;
-            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [PW, PH] });
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [PW, PH], ...pdfSealProtection(Boolean(seal)) });
             const colW = [20, 0, 0, ...Array(10).fill(24), 30, 32, 32];
             const nameW = (W - colW.reduce((x, y) => x + y, 0)) / 2;
             colW[1] = nameW; colW[2] = nameW;
@@ -5827,6 +5839,17 @@
                 // Cuadro de otro maestro (solo lectura): únicamente en PDF
                 showToast('Los cuadros enviados por los maestros solo se descargan en PDF.', 'info');
                 await window.exportGradesToPdf();
+                return;
+            }
+            // Unidad ya sellada por la Comisión: solo en PDF
+            try {
+                const snap = await getDocFromServer(doc(db, "aulas_catalogo", cls._docId || cls.id, "cuadros_enviados", myPayloadIdFor()));
+                if (snap.exists() && sealOf(snap.data(), activeGradeUnit)) {
+                    sealedOnlyPdfAlert(`El cuadro de la ${activeGradeUnit} ya está sellado`);
+                    return;
+                }
+            } catch (_) {
+                showToast('Sin conexión: no se pudo revisar si la unidad está sellada. Intente de nuevo con internet.', 'error');
                 return;
             }
             const gb = getOrCreateClassGradebook(cls.id);
@@ -6024,6 +6047,10 @@
             if (!(await ensureExcelJs())) return;
             const data = await prepareConsolidatedData(unitArg);
             if (!data) return;
+            // Consolidado ya sellado por la Comisión: solo en PDF
+            let sentC;
+            try { sentC = await loadConsolSentDoc(data.cls, data.targetUnit); } catch (_) { showToast('Sin conexión: no se pudo revisar si el consolidado está sellado. Intente de nuevo con internet.', 'error'); return; }
+            if (consolSealOf(sentC)) { sealedOnlyPdfAlert(`El consolidado de la ${data.targetUnit} ya está sellado`); return; }
             const { cls, roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Hoja1');
@@ -6216,7 +6243,7 @@
             const sealed = Array.isArray(data.seals) && data.seals.length > 0;
             const { roman, year, teacherName, gradeFull, gradeWordCap, section, rows } = data;
             const PAGE_H = 792;
-            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, PAGE_H] });
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, PAGE_H], ...pdfSealProtection(sealed && Boolean(sealImg)) });
             const M = 18;
             const W = 612 - M * 2;
             const MAROON = [13, 0, 70]; // barras en azul marino del instituto
@@ -6704,8 +6731,8 @@
                                     <button type="button" ${ok ? `onclick="${close} exportConsolidatedGradesToPdf('${jsUnit}', 'con')"` : 'disabled title="Se habilita cuando la Comisión selle el consolidado"'} class="w-full px-3 py-2 text-left flex items-center gap-2 ${ok ? 'hover:bg-slate-50 text-emerald-700' : 'text-slate-400 cursor-not-allowed'}">
                                         <i data-lucide="stamp" class="w-3.5 h-3.5"></i> Consolidado con sello${ok ? '' : ' <span class="text-[10px] font-normal">(aún no sellado)</span>'}
                                     </button>
-                                    <button type="button" onclick="${close} exportConsolidatedGradesToExcel('${jsUnit}')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-800 flex items-center gap-2">
-                                        <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Consolidado Excel
+                                    <button type="button" ${ok ? 'disabled title="Lo sellado solo se descarga en PDF"' : `onclick="${close} exportConsolidatedGradesToExcel('${jsUnit}')"`} class="w-full px-3 py-2 text-left flex items-center gap-2 ${ok ? 'text-slate-400 cursor-not-allowed' : 'hover:bg-slate-50 text-emerald-800'}">
+                                        <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Consolidado Excel${ok ? ' <span class="text-[10px] font-normal">(sellado: solo PDF)</span>' : ''}
                                     </button>
                                 </div>
                             </div>
@@ -6909,7 +6936,7 @@
         // (la separación entre tarjetas es el doble del margen), así al cortar cada tarjeta queda con su orilla blanca.
         // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
         function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText, year, sealImg = null }) {
-            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
+            const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936], ...pdfSealProtection(Boolean(sealImg)) });
             const M = 12;                       // margen de lado: unos 4 mm
             const W = 612 - M * 2;              // ancho útil
             // Encabezado un poco aplastado (como en la tarjeta de Excel), unos 60 pt de alto
@@ -7158,8 +7185,8 @@
                         <button type="button" ${ok ? `onclick="${close} exportReportCardsToPdf('con')"` : 'disabled title="Se habilita cuando la Comisión selle las tarjetas"'} class="w-full px-3 py-2 text-left flex items-center gap-2 ${ok ? 'hover:bg-slate-50 text-emerald-700' : 'text-slate-400 cursor-not-allowed'}">
                             <i data-lucide="stamp" class="w-3.5 h-3.5"></i> Tarjetas PDF con sello${ok ? '' : ' <span class="text-[10px] font-normal">(aún no selladas)</span>'}
                         </button>
-                        <button type="button" onclick="${close} exportReportCardsToExcel()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-800 flex items-center gap-2">
-                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tarjetas Excel
+                        <button type="button" ${ok ? 'disabled title="Lo sellado solo se descarga en PDF"' : `onclick="${close} exportReportCardsToExcel()"`} class="w-full px-3 py-2 text-left flex items-center gap-2 ${ok ? 'text-slate-400 cursor-not-allowed' : 'hover:bg-slate-50 text-emerald-800'}">
+                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tarjetas Excel${ok ? ' <span class="text-[10px] font-normal">(selladas: solo PDF)</span>' : ''}
                         </button>
                     </div>
                 </div>`;
@@ -7208,6 +7235,10 @@
                 showToast('Solo el maestro guía de esta sección puede generar tarjetas desde Cuadro cursos.', 'error');
                 return;
             }
+            // Tarjetas ya selladas por la Comisión: solo en PDF
+            let sentT;
+            try { sentT = await loadTarjSentDoc(cls); } catch (_) { showToast('Sin conexión: no se pudo revisar si las tarjetas están selladas. Intente de nuevo con internet.', 'error'); return; }
+            if (asisSealOf(sentT)) { sealedOnlyPdfAlert('Las tarjetas ya están selladas'); return; }
             if (!(await ensureFreshReceivedForExport(cls))) return;
             const receivedList = getGuideOnlyReceivedList(cls);
             if (receivedList.length === 0) {
@@ -13255,7 +13286,7 @@
             const sectionClean = String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase();
 
             const PW = 792, PH = 612, M = 18, W = PW - M * 2;
-            const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: [PH, PW] });
+            const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: [PH, PW], ...pdfSealProtection(Boolean(seal)) });
             const totW = 22;
             const fixedW = 30 + 50 + totW * 3;
             const dayW = Math.min(13.5, (W - fixedW - 150) / dayCols.length);
@@ -13641,6 +13672,13 @@
             const monthIdx = parseInt(monthStr, 10) - 1;
             const monthNames = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
             const monthLabelUpper = monthNames[monthIdx] || 'MES';
+            // Asistencia del mes ya sellada por la Comisión: solo en PDF
+            if (currentUser) {
+                try {
+                    const snap = await getDocFromServer(doc(db, "asistencias_enviadas", asisDocIdFor(currentUser.uid, cls.id, selectedYM)));
+                    if (snap.exists() && asisSealOf(snap.data())) { sealedOnlyPdfAlert(`La asistencia de ${monthLabelUpper.toLowerCase()} ya está sellada`); return; }
+                } catch (_) { showToast('Sin conexión: no se pudo revisar si la asistencia está sellada. Intente de nuevo con internet.', 'error'); return; }
+            }
             const classAttendance = getClassAttendance(cls.id);
             const activeStudents = cls.students.filter(s => s.active !== false);
 
