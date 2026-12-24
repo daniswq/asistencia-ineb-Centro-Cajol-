@@ -1344,6 +1344,8 @@
             <div>
                 <label class="block text-xs font-bold text-navy-900 mb-1">Nombre del Área / Curso *</label>
                 <input type="text" id="newCourseSheetName" required placeholder="Ej. Matemáticas / Expresión Artística" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <p class="text-[11px] text-slate-500 mt-2 mb-1">Toque un curso de <b id="newCourseGradeLbl">este grado</b> o escríbalo:</p>
+                <div id="newCourseChips" class="flex flex-wrap gap-1.5"></div>
             </div>
             <div class="flex justify-end gap-2 pt-1">
                 <button type="button" onclick="closeNewCourseSheetModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cancelar</button>
@@ -3198,7 +3200,7 @@
         function getSubjectHeaderStyle(courseName) {
             const norm = normalizeText(courseName || '');
             if (norm.includes('matematic')) return { bg: '#1D4ED8', text: '#FFFFFF' };
-            if (norm.includes('cultura') || (norm.includes('idioma') && (norm.includes('maya') || norm.includes('garifuna') || norm.includes('xinca')))) return { bg: '#6D4C41', text: '#FFFFFF' };
+            if ((/\bculturas?\b/.test(norm) && !norm.includes('sociales')) || (norm.includes('idioma') && (norm.includes('maya') || norm.includes('garifuna') || norm.includes('xinca')))) return { bg: '#6D4C41', text: '#FFFFFF' };
             if (norm.includes('espanol') || norm.includes('l2')) return { bg: '#0284C7', text: '#FFFFFF' };
             if (norm.includes('extranjer') || norm.includes('ingles') || norm.includes('l3')) return { bg: '#DC2626', text: '#FFFFFF' };
             if (norm.includes('ciencias naturales') || norm.includes('naturales') || norm.includes('fisica fundamental')) return { bg: '#15803D', text: '#FFFFFF' };
@@ -4060,6 +4062,15 @@
             showFirmasPanel = false;
             syncGradesSubtabButtons();
             document.getElementById('newCourseSheetName').value = '';
+            // Cursos oficiales del grado (Tercero Básico: Física Fundamental y Contabilidad)
+            const lbl = document.getElementById('newCourseGradeLbl');
+            if (lbl) lbl.textContent = `${cls.grade || ''} - ${cls.section || ''}`;
+            const chips = document.getElementById('newCourseChips');
+            if (chips) chips.innerHTML = CNB_AREAS.map((a) => {
+                const name = areaDisplayName(a, cls.grade);
+                const st = getSubjectHeaderStyle(name);
+                return `<button type="button" onclick="document.getElementById('newCourseSheetName').value='${escapeAttr(escapeJsSingle(name))}'" class="px-2 py-1 rounded-lg text-[11px] font-bold text-white text-left leading-tight" style="background-color:${st.bg}">${escapeAttr(name)}</button>`;
+            }).join('');
             document.getElementById('newCourseSheetModal').classList.remove('hidden');
             lucide.createIcons();
         };
@@ -4072,8 +4083,18 @@
             e.preventDefault();
             const cls = getActiveClass();
             if (!cls) return;
-            const courseName = document.getElementById('newCourseSheetName').value.trim();
+            let courseName = document.getElementById('newCourseSheetName').value.trim();
             if (!courseName) return;
+            // El nombre debe corresponder al grado: Tercero Básico recibe Física Fundamental y Contabilidad
+            const area = courseAreaIndex(courseName);
+            const isThird = isTerceroBasico(cls.grade);
+            const only3 = /\bfisica fundamental\b|\bcontabilidad\b/.test(normalizeText(courseName));
+            if (isThird && (area === 4 || area === 7) && !only3) {
+                const proper = areaDisplayName(CNB_AREAS[area], cls.grade);
+                if (confirm(`En ${cls.grade} no se recibe "${courseName}": se recibe "${proper}".\n\n¿Crear el cuadro con el nombre "${proper}"?\n\n(Cancelar = dejar el nombre que escribió)`)) courseName = proper;
+            } else if (!isThird && only3) {
+                if (!confirm(`"${courseName}" es un curso de Tercero Básico. En ${cls.grade} se recibe "${CNB_AREAS[area]}".\n\n¿Crear el cuadro "${courseName}" de todos modos?`)) return;
+            }
             ensureClassSheetsStructure(cls.id);
             const newId = 'sheet_' + Date.now();
             myGradebooksByClass[cls.id].sheets[newId] = {
