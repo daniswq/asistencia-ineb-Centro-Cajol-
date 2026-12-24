@@ -371,6 +371,8 @@
         #hdrMenu .menu-item { width: 100%; }
         #hdrMenu .menu-item-danger, #hdrMenu .menu-item-danger svg { color: #B3141E !important; }
         html.theme-dark #hdrMenu .menu-item-danger, html.theme-dark #hdrMenu .menu-item-danger svg { color: #FF2A2A !important; }
+        .notif-badge { position: absolute; top: -7px; right: -7px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #E41E26; color: #fff; font-size: 11px; font-weight: 800; line-height: 19px; text-align: center; box-shadow: 0 0 0 2px #0B1F3F; pointer-events: none; z-index: 2; }
+        .notif-badge.hidden { display: none; }
         /* ===== Modo oscuro (el maestro lo elige; si no, sigue al aparato) ===== */
         html.theme-dark { color-scheme: dark; --paper: #0A1222; --line: #22304A; --line-strong: #2E3F5F; --ink: #E6EBF3; --muted: #FFFFFF; --soft: #16223A; }
         html.theme-dark body, html.theme-dark body.bg-slate-50 { background: #0A1222 !important; color: #E6EBF3; }
@@ -599,8 +601,8 @@
                         <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden hdr-ghost flex-1 sm:flex-none shrink-0 justify-center" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
                             <i data-lucide="siren" class="w-4 h-4 shrink-0 text-[#FF2A2A]"></i> Emergencia
                         </button>
-                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="hidden hdr-ghost hdr-ghost-brass flex-1 sm:flex-none shrink-0 justify-center" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
-                            <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i> <span>Evaluación</span>
+                        <button type="button" id="btnEvaluationModule" onclick="openEvaluationModule()" class="relative hidden hdr-ghost hdr-ghost-brass flex-1 sm:flex-none shrink-0 justify-center" title="Comisión de Evaluación" aria-label="Comisión de Evaluación">
+                            <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i> <span>Evaluación</span><span id="evNotifTotal" class="notif-badge hidden"></span>
                         </button>
                     </div>
                 </div>
@@ -626,7 +628,7 @@
                         <span class="tab-lbl">Lista</span>
                     </button>
                     <button onclick="switchTab('register')" id="tab-register" class="tab-btn">
-                        <span class="tab-ico"><i data-lucide="users" class="w-5 h-5"></i><span id="badgeStudentCount" class="tab-count">0</span></span>
+                        <span class="tab-ico"><i data-lucide="users" class="w-5 h-5"></i><span id="badgeStudentCount" class="tab-count" style="display:none !important">0</span></span>
                         <span class="tab-lbl">Alumnos</span>
                     </button>
                     <button onclick="switchTab('grades')" id="tab-grades" class="tab-btn">
@@ -1123,9 +1125,9 @@
             </div>
             <div class="px-3 sm:px-4 pb-3 w-full">
                 <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-3 sm:grid-cols-6 gap-1">
-                    <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega</button>
-                    <button type="button" id="evTabConsol" onclick="setEvaluationTab('consol')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Consolidados</button>
-                    <button type="button" id="evTabAsis" onclick="setEvaluationTab('asis')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Asistencia</button>
+                    <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega<span id="evNotif_entrega" class="notif-badge hidden"></span></button>
+                    <button type="button" id="evTabConsol" onclick="setEvaluationTab('consol')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Consolidados<span id="evNotif_consol" class="notif-badge hidden"></span></button>
+                    <button type="button" id="evTabAsis" onclick="setEvaluationTab('asis')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Asistencia<span id="evNotif_asis" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabRiesgo" onclick="setEvaluationTab('riesgo')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">En riesgo</button>
                     <button type="button" id="evTabStats" onclick="setEvaluationTab('stats')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Estadísticas</button>
                     <button type="button" id="evTabTop" onclick="setEvaluationTab('top')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold leading-tight">Alumnos distinguidos</button>
@@ -7782,9 +7784,107 @@
             return isAdminUser() || currentTeacherIsEvaluacion;
         }
 
+
+        // ===== Avisos para la Comisión de Evaluación (número rojo, como en Facebook) =====
+        // Cuenta lo que le enviaron y todavía no ha visto: cuadros (Entrega), consolidados y asistencias por sellar.
+        // Se marca como visto al abrir la pestaña. Lo visto se recuerda en este aparato.
+        const EV_NOTIF_KINDS = ['entrega', 'consol', 'asis'];
+        let evNotifPending = { entrega: [], consol: [], asis: [] };
+        let evNotifTimer = null;
+        let evNotifBusy = false;
+        function evNotifSeenKey() { return 'ineb-ev-vistos-' + (currentUser ? currentUser.uid : ''); }
+        function evNotifGetSeen() {
+            try { const v = JSON.parse(localStorage.getItem(evNotifSeenKey()) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; }
+        }
+        function evNotifSetSeen(v) { try { localStorage.setItem(evNotifSeenKey(), JSON.stringify(v)); } catch (_) {} }
+        function evNotifRender() {
+            const seen = evNotifGetSeen();
+            let total = 0;
+            EV_NOTIF_KINDS.forEach(k => {
+                const n = evNotifPending[k].filter(key => !seen[key]).length;
+                total += n;
+                const el = document.getElementById('evNotif_' + k);
+                if (el) { el.textContent = n > 99 ? '99+' : String(n); el.classList.toggle('hidden', n === 0); }
+            });
+            const t = document.getElementById('evNotifTotal');
+            if (t) { t.textContent = total > 99 ? '99+' : String(total); t.classList.toggle('hidden', total === 0); }
+        }
+        function evNotifMarkSeen(kind) {
+            if (!EV_NOTIF_KINDS.includes(kind) || !evNotifPending[kind].length) return;
+            if (document.getElementById('evaluationModal').classList.contains('hidden')) return;
+            const seen = evNotifGetSeen();
+            evNotifPending[kind].forEach(key => { seen[key] = 1; });
+            evNotifSetSeen(seen);
+            evNotifRender();
+        }
+        async function evNotifRefresh() {
+            if (!currentUser || !isEvaluationCommission() || evNotifBusy) return;
+            evNotifBusy = true;
+            try {
+                const next = { entrega: [], consol: [], asis: [] };
+                await Promise.all((catalogClasses || []).map(async (cls) => {
+                    const id = cls._docId || cls.id;
+                    try {
+                        const snap = await getDocsFromServer(collection(db, "aulas_catalogo", id, "cuadros_enviados"));
+                        snap.forEach(d => {
+                            const raw = { ...d.data(), id: d.data().id || d.id };
+                            if (!(raw.courseName || '').trim()) return;
+                            getSentUnitsOfItem(raw).forEach(u => {
+                                if (commissionStateOf(raw, u) !== 'pendiente') return;
+                                const e = pickUnitEntry(raw.enviadoComision, u) || {};
+                                next.entrega.push(['c', cls.id, raw.id, u, e.at || e.huella || ''].join('|'));
+                            });
+                        });
+                    } catch (_) {}
+                    try {
+                        const snap = await getDocsFromServer(collection(db, "aulas_catalogo", id, "consolidados_enviados"));
+                        snap.forEach(d => {
+                            const data = d.data();
+                            if (asisStateOf(data) === 'pendiente') next.consol.push(['k', cls.id, d.id, asisSentMs(data)].join('|'));
+                        });
+                    } catch (_) {}
+                }));
+                const now = new Date();
+                const ym = (dt) => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+                const months = [ym(now), ym(new Date(now.getFullYear(), now.getMonth() - 1, 1))];
+                try {
+                    const snap = await getDocsFromServer(query(collection(db, "asistencias_enviadas"), where('mes', 'in', months)));
+                    snap.forEach(d => {
+                        const data = d.data();
+                        if (asisStateOf(data) === 'pendiente') next.asis.push(['a', d.id, asisSentMs(data)].join('|'));
+                    });
+                } catch (_) {}
+                evNotifPending = next;
+                // Olvidar lo visto que ya no está pendiente (para que la lista no crezca)
+                const seen = evNotifGetSeen(), keep = {};
+                EV_NOTIF_KINDS.forEach(k => next[k].forEach(key => { if (seen[key]) keep[key] = 1; }));
+                evNotifSetSeen(keep);
+                evNotifRender();
+                const modal = document.getElementById('evaluationModal');
+                if (modal && !modal.classList.contains('hidden')) evNotifMarkSeen(evTab);
+            } finally {
+                evNotifBusy = false;
+            }
+        }
+        function startEvNotif() {
+            if (evNotifTimer) return;
+            evNotifRefresh();
+            evNotifTimer = setInterval(evNotifRefresh, 3 * 60 * 1000);
+            document.addEventListener('visibilitychange', evNotifOnVisible);
+        }
+        function evNotifOnVisible() { if (document.visibilityState === 'visible') evNotifRefresh(); }
+        function stopEvNotif() {
+            if (evNotifTimer) clearInterval(evNotifTimer);
+            evNotifTimer = null;
+            document.removeEventListener('visibilitychange', evNotifOnVisible);
+            evNotifPending = { entrega: [], consol: [], asis: [] };
+            evNotifRender();
+        }
+
         function updateEvaluationButtonVisibility() {
             const btn = document.getElementById('btnEvaluationModule');
             if (btn) btn.classList.toggle('hidden', !isEvaluationCommission());
+            if (currentUser && isEvaluationCommission()) startEvNotif(); else stopEvNotif();
             // Emergencia: solo el administrador y las cuentas asignadas a la Comisión de Emergencia
             const em = document.getElementById('btnEmergencyModule');
             if (em) em.classList.toggle('hidden', !(currentUser && isEmergencyCommission()));
@@ -7912,6 +8012,7 @@
             const tabs = { entrega: 'evTabEntrega', consol: 'evTabConsol', asis: 'evTabAsis', riesgo: 'evTabRiesgo', stats: 'evTabStats', top: 'evTabTop' };
             Object.keys(tabs).forEach(k => document.getElementById(tabs[k]).classList.toggle('is-active', k === tab));
             renderEvaluationBody();
+            evNotifMarkSeen(tab);
         };
 
         window.loadEvaluationData = async (force) => {
@@ -7959,6 +8060,7 @@
                     evLoading = null;
                 }
                 renderEvaluationBody();
+                evNotifRefresh();
             })();
             return evLoading;
         };
@@ -10537,6 +10639,7 @@
             evData = null;
             evConfigCursos = [];
             document.getElementById('btnEvaluationModule')?.classList.add('hidden');
+            stopEvNotif();
             document.getElementById('btnEmergencyModule')?.classList.add('hidden');
             document.getElementById('evaluationModal')?.classList.add('hidden');
             incidentsCache = [];
