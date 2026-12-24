@@ -8241,6 +8241,16 @@
             return { total: vals.reduce((x, y) => x + y, 0) / vals.length, hasAnyScore: true };
         }
 
+        // Nombre del curso para mostrar: en Tercero Básico las áreas de Ciencias Naturales y Emprendimiento
+        // se llaman Física Fundamental y Contabilidad aunque el maestro haya escrito otro nombre.
+        function evCourseLabel(sec, slot, it) {
+            const typed = ((it && it.courseName) || '').trim();
+            if (slot && slot.area && sec && isTerceroBasico(sec.cls.grade)) {
+                const i = CNB_AREAS.indexOf(slot.area);
+                if (i === 4 || i === 7) return areaDisplayName(slot.area, sec.cls.grade);
+            }
+            return typed || (slot && slot.area) || '';
+        }
         function evSlotName(slot) {
             return ((slot.latest && slot.latest.courseName) || slot.area || '').trim();
         }
@@ -9613,7 +9623,7 @@
                         const it = slot.pick(evUnit);
                         const g = evStudentUnitGrade(it, evUnit, st);
                         if (!g) return;
-                        if (roundGrade(g.total) < EV_MIN_PASS || !g.hasAnyScore) lost.push({ course: (it.courseName || '').trim() + (slot.inOfficial ? '' : ' (fuera del consolidado)'), total: g.total, sinNota: !g.hasAnyScore });
+                        if (roundGrade(g.total) < EV_MIN_PASS || !g.hasAnyScore) lost.push({ course: evCourseLabel(sec, slot, it) + (slot.inOfficial ? '' : ' (fuera del consolidado)'), total: g.total, sinNota: !g.hasAnyScore });
                     });
                     if (lost.length >= evMinLost) out.push({ sec, st, lost });
                 });
@@ -9681,7 +9691,7 @@
                     const s = evGradeStats(grades);
                     if (!s) return;
                     const areaShown = slot.area ? areaDisplayName(slot.area, sec.cls.grade) : null;
-                    secRows.push({ course: (it.courseName || '').trim(), area: areaShown, areaKey: slot.area || null, teacher: it.senderName || '', ...s });
+                    secRows.push({ course: evCourseLabel(sec, slot, it), area: areaShown, areaKey: slot.area || null, teacher: it.senderName || '', ...s });
                     grades.forEach(g => secAll.push(g));
                     const k = slot.area ? 'area:' + areaShown : 'curso:' + evCourseKey(it.courseName);
                     if (!byCourse.has(k)) byCourse.set(k, { course: (it.courseName || '').trim() || areaShown, grades: [] });
