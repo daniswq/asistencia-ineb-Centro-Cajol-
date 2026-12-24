@@ -393,6 +393,9 @@
         html.theme-dark body .text-crimson-600, html.theme-dark body .text-crimson-700 { color: #FF2A2A !important; }
         html.theme-dark body .bg-red-50, html.theme-dark body .bg-red-50\/40, html.theme-dark body .bg-red-50\/50, html.theme-dark body .bg-red-50\/70, html.theme-dark body .bg-red-50\/80 { background-color: rgba(239,68,68,.13) !important; }
         html.theme-dark body .border-red-100, html.theme-dark body .border-red-200, html.theme-dark body .border-red-300 { border-color: rgba(248,113,113,.35) !important; }
+        /* Total punteo: azul marino; menos de 60 en rojo (igual en modo claro y oscuro) */
+        body td.tot-ok { background-color: #0B1F3F !important; color: #FFFFFF !important; }
+        body td.tot-low { background-color: #DC2626 !important; color: #FFFFFF !important; }
         html.theme-dark body .text-red-600, html.theme-dark body .text-red-700, html.theme-dark body .text-red-800, html.theme-dark body .text-red-900 { color: #FF2A2A !important; }
         html.theme-dark body .bg-red-100, html.theme-dark body .bg-red-100 *, html.theme-dark body .bg-red-200, html.theme-dark body .bg-red-200 *, html.theme-dark body .bg-red-300, html.theme-dark body .bg-red-300 *, html.theme-dark body .bg-red-400, html.theme-dark body .bg-red-400 * { color: #7F1D1D !important; }
         html.theme-dark body .bg-amber-50, html.theme-dark body .bg-amber-50\/40, html.theme-dark body .bg-amber-50\/50, html.theme-dark body .bg-amber-50\/70, html.theme-dark body .bg-amber-50\/80 { background-color: rgba(245,158,11,.13) !important; }
@@ -5059,7 +5062,7 @@
             if (zonaEl) zonaEl.textContent = zona;
             if (totalEl) {
                 totalEl.textContent = total;
-                totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}`;
+                totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'tot-low' : 'tot-ok'}`;
             }
             updateUnsentChangesBanner(cls, false);
             scheduleSaveGradebook();
@@ -5085,7 +5088,7 @@
             if (zonaEl) zonaEl.textContent = zona;
             if (totalEl) {
                 totalEl.textContent = total;
-                totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}`;
+                totalEl.className = `py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'tot-low' : 'tot-ok'}`;
             }
             updateUnsentChangesBanner(cls, false);
             scheduleSaveGradebook();
@@ -5392,7 +5395,7 @@
                         <div class="text-[9px] opacity-90">FINAL</div>
                         <div class="text-[11px] font-extrabold text-amber-200">${examMax}</div>
                     </th>
-                    <th class="py-2.5 px-2 text-center border-l border-white/25 bg-crimson-700 min-w-[54px]">
+                    <th class="py-2.5 px-2 text-center border-l border-white/25 min-w-[54px]" style="background-color:#0B1F3F">
                         <div class="text-[9px] text-white/90">TOTAL</div>
                         <div class="text-[11px] font-extrabold text-white">${zonaMax + examMax}</div>
                     </th>
@@ -5442,7 +5445,7 @@
                                 onchange="updateStudentExamScore('${jsSid}', this.value, this)"
                                 class="grade-grid-input w-12 py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white focus:border-navy-900 focus:bg-sky-50 disabled:bg-slate-100 disabled:text-slate-700">
                         </td>
-                        <td id="gradeTotal_${domSid}" class="py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}">${total}</td>
+                        <td id="gradeTotal_${domSid}" class="py-2 px-2 text-center font-extrabold border-l border-slate-300 ${total < 60 ? 'tot-low' : 'tot-ok'}">${total}</td>
                     </tr>
                 `;
             }).join('');
@@ -8944,7 +8947,7 @@
                 const areas = CNB_AREAS.map((a, i) => ({ a: areaDisplayName(a, (cls && cls.grade) || d.grade), i }));
                 info = `<b>Guía:</b> ${escapeAttr(d.senderName || '')} • <b>Unidad:</b> ${escapeAttr(d.unit || docSealCtx.unit)} • <b>Enviado:</b> ${escapeAttr(sentTxt)}`;
                 table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">No.</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(x => `<th class="px-1 py-1 text-white text-[9px] font-bold whitespace-nowrap" title="${escapeAttr(x.a)}">${escapeAttr(EV_AREA_SHORT[x.a] || x.a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Prom.</th></tr></thead><tbody>
-                    ${(d.rows || []).map(r => `<tr class="border-b border-slate-100 ${r.retired ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(r.num))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(`${r.apellidos || ''} ${r.nombres || ''}`)}</td>${(r.scores || []).map(v => `<td class="px-1 py-1 text-center ${v !== null && v < 60 ? 'text-crimson-700 font-bold' : ''}">${v === null || v === undefined ? '' : escapeAttr(evFormatGrade(v))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold ${r.avg !== null && r.avg !== undefined && roundGrade(r.avg) < 60 ? 'bg-red-600 text-white' : ''}">${r.avg === null || r.avg === undefined ? '' : escapeAttr(evFormatGrade(r.avg))}</td></tr>`).join('')}
+                    ${(d.rows || []).map(r => `<tr class="border-b border-slate-100 ${r.retired ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(r.num))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(`${r.apellidos || ''} ${r.nombres || ''}`)}</td>${(r.scores || []).map(v => `<td class="px-1 py-1 text-center ${v !== null && v < 60 ? 'text-crimson-700 font-bold' : ''}">${v === null || v === undefined ? '' : escapeAttr(evFormatGrade(v))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold ${r.avg !== null && r.avg !== undefined && roundGrade(r.avg) < 60 ? 'tot-low' : ''}">${r.avg === null || r.avg === undefined ? '' : escapeAttr(evFormatGrade(r.avg))}</td></tr>`).join('')}
                 </tbody></table>`;
             } else {
                 const tot = asisTotalsFor(d, cls);
