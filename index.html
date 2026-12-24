@@ -1121,14 +1121,12 @@
                 </div>
             </div>
             <div class="px-3 sm:px-4 pb-3 w-full">
-                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-4 sm:grid-cols-7 gap-1">
+                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-3 sm:grid-cols-5 gap-1">
                     <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega<span id="evNotif_entrega" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabConsol" onclick="setEvaluationTab('consol')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Consolidados<span id="evNotif_consol" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabTarj" onclick="setEvaluationTab('tarj')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Tarjetas<span id="evNotif_tarj" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabAsis" onclick="setEvaluationTab('asis')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Asistencia<span id="evNotif_asis" class="notif-badge hidden"></span></button>
-                    <button type="button" id="evTabRiesgo" onclick="setEvaluationTab('riesgo')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">En riesgo</button>
-                    <button type="button" id="evTabStats" onclick="setEvaluationTab('stats')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Resultados</button>
-                    <button type="button" id="evTabTop" onclick="setEvaluationTab('top')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold leading-tight">Alumnos distinguidos</button>
+                    <button type="button" id="evTabEstad" onclick="openEvStats()" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Estadística</button>
                 </div>
             </div>
         </header>
@@ -8617,11 +8615,27 @@
             document.getElementById('evaluationModal').classList.add('hidden');
         };
 
+        const EV_STAT_SUBS = [
+            { key: 'riesgo', label: 'En riesgo', icon: 'alert-triangle', color: 'text-amber-500' },
+            { key: 'stats', label: 'Resultados', icon: 'bar-chart-3', color: 'text-sky-500' },
+            { key: 'top', label: 'Alumnos distinguidos', icon: 'award', color: 'text-emerald-500' }
+        ];
+        let evStatSub = 'riesgo';
+        window.openEvStats = () => window.setEvaluationTab(evStatSub);
+        function evStatSubbarHtml() {
+            return `<div class="pb-3 mb-3 border-b border-slate-200"><div class="grades-action-scroll">${EV_STAT_SUBS.map(x =>
+                `<button type="button" onclick="setEvaluationTab('${x.key}')" class="subtab flex ${evTab === x.key ? 'is-selected-subtab' : ''}"><i data-lucide="${x.icon}" class="w-4 h-4 ${x.color} shrink-0"></i><span>${x.label}</span></button>`
+            ).join('')}</div></div>`;
+        }
         window.setEvaluationTab = (tab) => {
             evTab = tab === 'recup' ? 'top' : tab;
             tab = evTab;
-            const tabs = { entrega: 'evTabEntrega', consol: 'evTabConsol', tarj: 'evTabTarj', asis: 'evTabAsis', riesgo: 'evTabRiesgo', stats: 'evTabStats', top: 'evTabTop' };
+            const tabs = { entrega: 'evTabEntrega', consol: 'evTabConsol', tarj: 'evTabTarj', asis: 'evTabAsis' };
             Object.keys(tabs).forEach(k => document.getElementById(tabs[k]).classList.toggle('is-active', k === tab));
+            // Estadística agrupa En riesgo, Resultados y Alumnos distinguidos (como los botones de Punteos)
+            const isStat = EV_STAT_SUBS.some(x => x.key === tab);
+            document.getElementById('evTabEstad').classList.toggle('is-active', isStat);
+            if (isStat) evStatSub = tab;
             const news = avUnseen(e => e.area === 'ev' && e.sub === tab);
             if (news.length) {
                 if (tab === 'asis') { if (!news.some(e => e.ym === evAsisYM) && news[0].ym) evAsisYM = news[0].ym; }
@@ -8727,9 +8741,9 @@
             else if (evTab === 'consol') body.innerHTML = evRenderConsol();
             else if (evTab === 'tarj') body.innerHTML = evRenderTarj();
             else if (evTab === 'asis') body.innerHTML = evRenderAsis();
-            else if (evTab === 'riesgo') body.innerHTML = evRenderRiesgo();
-            else if (evTab === 'stats') body.innerHTML = evRenderStats();
-            else body.innerHTML = evRenderTop();
+            else if (evTab === 'riesgo') body.innerHTML = evStatSubbarHtml() + evRenderRiesgo();
+            else if (evTab === 'stats') body.innerHTML = evStatSubbarHtml() + evRenderStats();
+            else body.innerHTML = evStatSubbarHtml() + evRenderTop();
             lucide.createIcons();
         }
 
