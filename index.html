@@ -6916,7 +6916,7 @@
         // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
         function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText }) {
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
-            const M = 18;                       // margen de lado: 1/4 de pulgada
+            const M = 12;                       // margen de lado: unos 4 mm
             const W = 612 - M * 2;              // ancho útil
             // Encabezado un poco aplastado (como en la tarjeta de Excel), unos 60 pt de alto
             const H_IMG = Math.round(W * 142 / 1169 * 0.86);
