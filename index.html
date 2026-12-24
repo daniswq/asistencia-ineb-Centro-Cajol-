@@ -8595,8 +8595,8 @@
         window.openEvStats = () => window.setEvaluationTab(evStatSub);
         window.openEvEntrega = () => window.setEvaluationTab(evEntSub);
         function evSubbarHtml(list) {
-            // En el celular bajan a otra fila para que siempre se vea el número rojo de aviso
-            return `<div class="pb-3 mb-3 border-b border-slate-200"><div class="grades-action-scroll" style="flex-wrap:wrap;overflow:visible">${list.map(x => {
+            // Una sola fila que se desliza (como en Punteos)
+            return `<div class="pb-3 mb-3 border-b border-slate-200"><div class="grades-action-scroll">${list.map(x => {
                 const n = x.badge ? avCount(e => e.area === 'ev' && e.sub === x.key) : 0;
                 const badge = x.badge ? `<span id="evNotif_${x.key}" class="notif-badge notif-inline ${n > 0 ? '' : 'hidden'}">${n > 99 ? '99+' : n}</span>` : '';
                 return `<button type="button" onclick="setEvaluationTab('${x.key}')" class="subtab flex ${evTab === x.key ? 'is-selected-subtab' : ''}"><i data-lucide="${x.icon}" class="w-4 h-4 ${x.color} shrink-0"></i><span>${x.label}</span>${badge}</button>`;
@@ -8724,6 +8724,14 @@
             else if (evTab === 'stats') body.innerHTML = evStatSubbarHtml() + evRenderStats();
             else body.innerHTML = evStatSubbarHtml() + evRenderTop();
             lucide.createIcons();
+            // Si el botón elegido quedó fuera de la fila, deslizarla para que se vea
+            const sc = body.querySelector('.grades-action-scroll');
+            const sel = sc && sc.querySelector('.is-selected-subtab');
+            if (sel) {
+                const a = sc.getBoundingClientRect(), r = sel.getBoundingClientRect();
+                if (r.right > a.right) sc.scrollLeft += r.right - a.right + 8;
+                else if (r.left < a.left) sc.scrollLeft -= a.left - r.left + 8;
+            }
         }
 
         // ---------- 1. Entrega de cuadros ----------
