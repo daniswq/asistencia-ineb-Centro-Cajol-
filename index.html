@@ -6910,20 +6910,23 @@
             }
         }
 
-        // Dibuja las tarjetas en un PDF tamaño oficio (8.5 x 13 pulgadas), 3 por hoja, márgenes mínimos.
+        // Dibuja las tarjetas en un PDF tamaño oficio (8.5 x 13 pulgadas), 3 por hoja.
+        // Márgenes de lado pequeños; arriba y abajo de cada tarjeta queda el mismo espacio blanco
+        // (la separación entre tarjetas es el doble del margen), así al cortar cada tarjeta queda con su orilla blanca.
         // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
         function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText }) {
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
-            const M = 18;                       // 0.25 pulgadas
+            const M = 12;                       // margen de lado: 1/6 de pulgada
             const W = 612 - M * 2;              // ancho útil
             const NAVY = [13, 0, 70];
             const colW = [20, 0, 54, 54, 54, 54, 54];
             colW[1] = W - colW.reduce((a, b) => a + b, 0);
             const colX = [];
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
-            const H_IMG = 62, H_TITLE = 15, H_INFO = 14, H_HEAD = 26, H_ROW = 14, H_TOT = 17;
+            const H_IMG = 60, H_TITLE = 14, H_INFO = 13, H_HEAD = 24, H_ROW = 13, H_TOT = 16;
             const CARD_H = H_IMG + H_TITLE + H_INFO * 2 + H_HEAD + H_ROW * CNB_AREAS.length + H_TOT;
-            const GAP = (936 - M * 2 - CARD_H * 3) / 2;
+            const TOP = (936 - CARD_H * 3) / 6;  // margen arriba y abajo de la hoja (unos 21 pt)
+            const GAP = TOP * 2;                 // entre tarjetas: el doble
             const fmt = (v) => formatGradeValue(v);
             const cellText = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0], font = 'helvetica' } = {}) => {
                 pdf.setFont(font, bold ? 'bold' : 'normal');
@@ -6946,7 +6949,7 @@
             students.forEach((st, idx) => {
                 const pos = idx % 3;
                 if (idx > 0 && pos === 0) pdf.addPage([612, 936], 'portrait');
-                let y = M + pos * (CARD_H + GAP);
+                let y = TOP + pos * (CARD_H + GAP);
                 const xB = colX[0], xC = colX[1], xD = colX[2], xF = colX[4], xEnd = M + W;
                 if (headerDataUrl) {
                     try { pdf.addImage(headerDataUrl, 'PNG', M, y, W, H_IMG, 'encabezadoTarjeta', 'FAST'); } catch (_) {}
