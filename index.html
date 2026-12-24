@@ -6916,21 +6916,25 @@
         // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
         function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText }) {
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
-            const M = 12;                       // margen de lado: 1/6 de pulgada
-            const W = 612 - M * 2;              // ancho útil
+            // El encabezado conserva la proporción de la imagen (1169 x 142): el logo no sale estirado.
+            const H_IMG = 60;
+            const W = Math.round(H_IMG * 1169 / 142);   // ancho de la tarjeta (unos 494 pt = 17.4 cm)
+            const M = (612 - W) / 2;                    // tarjeta centrada en la hoja
             const NAVY = [13, 0, 70];
-            const colW = [20, 0, 54, 54, 54, 54, 54];
+            const colW = [20, 0, 44, 44, 44, 44, 52];
             colW[1] = W - colW.reduce((a, b) => a + b, 0);
             const colX = [];
             colW.reduce((x, w, i) => { colX[i] = x; return x + w; }, M);
-            const H_IMG = 60, H_TITLE = 14, H_INFO = 13, H_HEAD = 24, H_ROW = 13, H_TOT = 16;
+            const H_TITLE = 14, H_INFO = 13, H_HEAD = 24, H_ROW = 13, H_TOT = 16;
             const CARD_H = H_IMG + H_TITLE + H_INFO * 2 + H_HEAD + H_ROW * CNB_AREAS.length + H_TOT;
-            const TOP = (936 - CARD_H * 3) / 6;  // margen arriba y abajo de la hoja (unos 21 pt)
-            const GAP = TOP * 2;                 // entre tarjetas: el doble
+            // El espacio que sobra se reparte: margen más alto arriba y abajo de la hoja, y el resto entre tarjetas
+            const SPARE = 936 - CARD_H * 3;
+            const TOP = SPARE * 0.19;            // arriba y abajo (unos 24 pt)
+            const GAP = (SPARE - TOP * 2) / 2;   // entre tarjetas (unos 39 pt)
             const fmt = (v) => formatGradeValue(v);
-            const cellText = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0], font = 'helvetica' } = {}) => {
+            const cellText = (text, x, y, w, h, { align = 'center', bold = false, size = 9, color = [0, 0, 0], font = 'helvetica', fit = false } = {}) => {
                 pdf.setFont(font, bold ? 'bold' : 'normal');
-                if (/^-?[\d.,]+$/.test(String(text))) {
+                if (fit || /^-?[\d.,]+$/.test(String(text))) {
                     while (size > 5 && (pdf.setFontSize(size), pdf.getTextWidth(String(text))) > w - 4.5) size -= 0.5;
                 }
                 pdf.setFontSize(size);
@@ -6984,7 +6988,7 @@
                     box(colX[0], y, colW[0], H_ROW);
                     cellText(String(aIdx + 1), colX[0], y, colW[0], H_ROW, { align: 'right', size: 9 });
                     box(colX[1], y, colW[1], H_ROW);
-                    cellText(areaDisplayName(r.area, gradeText), colX[1], y, colW[1], H_ROW, { align: 'left', size: 9 });
+                    cellText(areaDisplayName(r.area, gradeText), colX[1], y, colW[1], H_ROW, { align: 'left', size: 9, fit: true });
                     r.units.forEach((v, u) => {
                         box(colX[2 + u], y, colW[2 + u], H_ROW);
                         cellText(fmt(v), colX[2 + u], y, colW[2 + u], H_ROW, { size: 9, color: (v !== null && roundGrade(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
