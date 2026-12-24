@@ -5540,7 +5540,7 @@
                 cell.fill = {
                     type: 'pattern',
                     pattern: 'solid',
-                    fgColor: { argb: c === 16 ? 'FF8C1D2F' : (c === 14 ? 'FF0B1F3F' : 'FFCBD5E1') }
+                    fgColor: { argb: (c === 14 || c === 16) ? 'FF0B1F3F' : 'FFCBD5E1' }
                 };
                 if (c <= 3) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 cell.border = thinBorder;
@@ -5563,7 +5563,7 @@
                 cell.fill = {
                     type: 'pattern',
                     pattern: 'solid',
-                    fgColor: { argb: c === 16 ? 'FF8C1D2F' : (c === 14 ? 'FF14284F' : 'FFE2E8F0') }
+                    fgColor: { argb: (c === 14 || c === 16) ? 'FF14284F' : 'FFE2E8F0' }
                 };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = thinBorder;
@@ -5598,10 +5598,11 @@
                     cell.font = {
                         size: 9,
                         bold: c === 1 || c >= 14,
-                        color: { argb: (!isRetired && c === 16 && total < 60) ? 'FFB91C1C' : 'FF0F172A' }
+                        color: { argb: (!isRetired && c === 16) ? 'FFFFFFFF' : 'FF0F172A' }
                     };
                     if (c === 14) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
-                    else if (c === 16) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: total < 60 ? 'FFFEF2F2' : 'FFECFDF5' } };
+                    // Total punteo: azul marino; menos de 60 en rojo
+                    else if (c === 16) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: total < 60 ? 'FFFF0000' : 'FF0B1F3F' } };
                     cell.alignment = { horizontal: (c === 2 || c === 3) ? 'left' : 'center', vertical: 'middle' };
                     cell.border = thinBorder;
                 }
@@ -5666,7 +5667,8 @@
                     apellidos: apellidos.toUpperCase(),
                     nombres: st.active === false ? `${nombres.toUpperCase()} - RETIRADO` : nombres.toUpperCase(),
                     retired: st.active === false,
-                    vals, zona, exam, total: zona + exam
+                    // Regla del instituto: total sin decimales (59.5 → 60), igual que en la pantalla y el Excel
+                    vals, zona, exam, total: roundGrade(zona + exam)
                 };
             });
             const PW = 612, PH = 792, M = 18, W = PW - M * 2;
@@ -5715,7 +5717,7 @@
                 const rotTitles = [...acts.map((a, i) => a?.name || `Actividad ${i + 1}`), 'ZONA', 'EVALUACIÓN FINAL', 'TOTAL PUNTEO'];
                 rotTitles.forEach((t, i) => {
                     const c = 3 + i;
-                    box(colX[c], y, colW[c], H_ROT, c === 15 ? MAROON : (c === 13 ? NAVY : ROTFILL));
+                    box(colX[c], y, colW[c], H_ROT, (c === 13 || c === 15) ? NAVY : ROTFILL);
                     const size = 6.8;
                     pdf.setFont('helvetica', 'bold');
                     pdf.setFontSize(size);
@@ -5728,7 +5730,7 @@
                 y += H_ROT;
                 const maxVals = ['NO.', 'APELLIDOS', 'NOMBRE', ...acts.map(a => String(Number(a.max) || 0)), String(zonaMax), String(examMax), String(zonaMax + examMax)];
                 maxVals.forEach((t, c) => {
-                    box(colX[c], y, colW[c], H_MAX, c === 15 ? MAROON : (c === 13 ? NAVY2 : LIGHT));
+                    box(colX[c], y, colW[c], H_MAX, (c === 13 || c === 15) ? NAVY2 : LIGHT);
                     txt(t, colX[c], y, colW[c], H_MAX, { bold: true, size: 8, color: (c === 13 || c === 15) ? WHITE : DARK });
                 });
                 return y + H_MAX;
@@ -5765,13 +5767,14 @@
                 cells.forEach((t, c) => {
                     let fill = base;
                     if (!r.retired && c === 13) fill = ZONA_FILL;
-                    if (!r.retired && c === 15) fill = r.total < 60 ? LOW_FILL : OK_FILL;
+                    // Total punteo: azul marino; menos de 60 en rojo
+                    if (!r.retired && c === 15) fill = r.total < 60 ? [255, 0, 0] : NAVY;
                     box(colX[c], y, colW[c], rowH, fill);
                     txt(t, colX[c], y, colW[c], rowH, {
                         size: fontRow,
                         bold: c === 0 || c >= 13,
                         align: (c === 1 || c === 2) ? 'left' : 'center',
-                        color: (!r.retired && c === 15 && r.total < 60) ? [185, 28, 28] : [15, 23, 42]
+                        color: (!r.retired && c === 15) ? WHITE : [15, 23, 42]
                     });
                 });
                 y += rowH;
