@@ -8783,6 +8783,13 @@
             });
         }
 
+        // Nombres cortos de las áreas para el encabezado del consolidado en pantalla
+        const EV_AREA_SHORT = {
+            'Matemáticas': 'Mate.', 'Cultura e Idiomas Mayas Garífunas o Xincas': 'L1 Maya', 'Comunicación y Lenguaje, Idioma Español': 'Español',
+            'Comunicación y Lenguaje, Idioma Extranjero': 'Inglés', 'Ciencias Naturales': 'C. Nat.', 'Física Fundamental': 'Física F.',
+            'Ciencias Sociales, Formación Ciudadana e Interculturalidad': 'C. Soc.', 'Educación Artística (Musical-Artes Visuales-Teatro-Danza)': 'Artística',
+            'Emprendimiento': 'Empr.', 'Contabilidad': 'Contab.', 'Tecnología del Aprendizaje y la Comunicación': 'TAC', 'Educación Física': 'Ed. Fís.'
+        };
         function renderDocSeal() {
             const body = document.getElementById('docSealBody');
             const f = docSealFind();
@@ -8795,9 +8802,9 @@
             const sentTxt = asisSentMs(d) ? new Date(asisSentMs(d)).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
             let info, table;
             if (isConsol) {
-                const areas = CNB_AREAS.map((a, i) => ({ a, i }));
+                const areas = CNB_AREAS.map((a, i) => ({ a: areaDisplayName(a, (cls && cls.grade) || d.grade), i }));
                 info = `<b>Guía:</b> ${escapeAttr(d.senderName || '')} • <b>Unidad:</b> ${escapeAttr(d.unit || docSealCtx.unit)} • <b>Enviado:</b> ${escapeAttr(sentTxt)}`;
-                table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">No.</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(x => `<th class="px-1 py-1 text-white text-[9px] font-bold" title="${escapeAttr(x.a)}">${escapeAttr(x.a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Prom.</th></tr></thead><tbody>
+                table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">No.</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(x => `<th class="px-1 py-1 text-white text-[9px] font-bold whitespace-nowrap" title="${escapeAttr(x.a)}">${escapeAttr(EV_AREA_SHORT[x.a] || x.a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Prom.</th></tr></thead><tbody>
                     ${(d.rows || []).map(r => `<tr class="border-b border-slate-100 ${r.retired ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(r.num))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(`${r.apellidos || ''} ${r.nombres || ''}`)}</td>${(r.scores || []).map(v => `<td class="px-1 py-1 text-center ${v !== null && v < 60 ? 'text-crimson-700 font-bold' : ''}">${v === null || v === undefined ? '' : escapeAttr(evFormatGrade(v))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold">${r.avg === null || r.avg === undefined ? '' : escapeAttr(evFormatGrade(r.avg))}</td></tr>`).join('')}
                 </tbody></table>`;
             } else {
