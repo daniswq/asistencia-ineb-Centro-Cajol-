@@ -9866,7 +9866,7 @@
                             return Number.isNaN(t) ? null : t;
                         });
                         const fin = avgOf(units);
-                        return { name: evSlotName(slot), units, nota: fin === null ? null : roundGrade(fin) };
+                        return { name: evCourseLabel(sec, slot, slot.latest), units, nota: fin === null ? null : roundGrade(fin) };
                     });
                     const courses = perArea.filter(c => c.nota !== null);
                     if (courses.length === 0) return;
