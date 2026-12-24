@@ -7894,6 +7894,7 @@
             if (sig === AV.sig) return;
             avUnsubAll();
             AV.sig = sig;
+            AVL.sig = {};
             AV.cuadros = {}; AV.consol = {}; AV.asisMine = []; AV.asisAll = [];
             avLoadSeen();
             const warn = (what) => (err) => console.warn('Avisos: no se pudo leer ' + what + ':', err && (err.code || err.message));
@@ -7906,6 +7907,7 @@
                     snap.forEach(d => arr.push({ id: d.id, data: d.data() }));
                     AV.cuadros[cls.id] = arr;
                     avChanged();
+                    avFeedCuadros(cls, arr, snap.metadata.fromCache);
                 }, warn('cuadros')));
                 if (comm || guide) {
                     AV.unsubs.push(onSnapshot(collection(db, "aulas_catalogo", id, "consolidados_enviados"), (snap) => {
@@ -7913,6 +7915,7 @@
                         snap.forEach(d => { m[d.id] = d.data(); });
                         AV.consol[cls.id] = m;
                         avChanged();
+                        if (!snap.metadata.fromCache) avFeedConsol(cls, m);
                     }, warn('consolidados')));
                 }
             });
@@ -7921,6 +7924,7 @@
                 snap.forEach(d => arr.push({ id: d.id, data: d.data() }));
                 AV.asisMine = arr;
                 avChanged();
+                if (!snap.metadata.fromCache) avFeedAsisMine();
             }, warn('asistencias propias')));
             if (comm) {
                 AV.unsubs.push(onSnapshot(query(collection(db, "asistencias_enviadas"), where('mes', 'in', avMonths())), (snap) => {
@@ -7928,8 +7932,115 @@
                     snap.forEach(d => arr.push({ id: d.id, data: d.data() }));
                     AV.asisAll = arr;
                     avChanged();
+                    if (!snap.metadata.fromCache) avFeedAsisAll();
                 }, warn('asistencias')));
             }
+        }
+        // ----- Lo que llega en vivo también actualiza las pantallas abiertas (sin recargar) -----
+        const AVL = { grades: false, ev: false, asis: false, timer: null, sig: {} };
+        function avChangedSig(key, value) {
+            let v = '';
+            try { v = JSON.stringify(value); } catch (_) { v = String(Date.now()); }
+            if (AVL.sig[key] === v) return false;
+            AVL.sig[key] = v;
+            return true;
+        }
+        function avFeedCuadros(cls, arr, fromCache) {
+            if (!currentUser || fromCache) return;
+            const uid = currentUser.uid;
+            if (!avChangedSig('c|' + cls.id, arr)) return;
+            // Maestro: estado de sus propios cuadros (sellado, devuelto)
+            const now = Date.now();
+            const mine = arr.filter(x => x.data.senderUid === uid);
+            mine.forEach(x => { mySentStatusCache[x.id] = { data: x.data, at: now }; });
+            mySentByClass[cls.id] = mine.map(x => x.id);
+            mySentClassLoadedAt[cls.id] = now;
+            AVL.grades = true;
+            // Guía: cuadros recibidos de su grado
+            if (isCurrentUserGuide(cls)) {
+                receivedGradebooksByClass[cls.id] = arr.map(x => x.data).filter(r => r && (r.courseName || '').trim());
+                receivedFreshAt[cls.id] = now;
+                receivedLastError[cls.id] = null;
+            }
+            // Comisión: cuadros de la sección en la tabla de Entrega
+            if (isEvaluationCommission() && evData) {
+                const sec = evData.sections.find(x => x.cls.id === cls.id);
+                if (sec) {
+                    sec.items = arr.map(x => (x.data && (x.data.courseName || '').trim()) ? evCommissionView({ ...x.data, id: x.data.id || x.id }) : null)
+                        .filter(Boolean).sort((a, b) => (a.courseName || '').localeCompare(b.courseName || '', 'es'));
+                    evData.loadedAt = new Date();
+                    AVL.ev = true;
+                }
+            }
+            avLiveSchedule();
+        }
+        function avFeedConsol(cls, map) {
+            if (!avChangedSig('k|' + cls.id, map)) return;
+            consolSentByClass[cls.id] = { ...map };
+            AVL.grades = true;
+            if (isEvaluationCommission() && evConsData) { evConsData[cls.id] = { ...map }; AVL.ev = true; }
+            avLiveSchedule();
+        }
+        function avFeedAsisMine() {
+            if (!avChangedSig('am', AV.asisMine)) return;
+            if (asisSendMine && !asisSendMine._error) {
+                const map = {};
+                AV.asisMine.forEach(({ data }) => { if (data.mes === asisSendYM) map[data.classId] = data; });
+                asisSendMine = map;
+                AVL.asis = true;
+            }
+            avLiveSchedule();
+        }
+        function avFeedAsisAll() {
+            if (!avChangedSig('aa', AV.asisAll)) return;
+            avMonths().forEach((ym) => {
+                if (!Array.isArray(evAsisData[ym])) return;
+                evAsisData[ym] = AV.asisAll.filter(x => x.data.mes === ym).map(x => ({ ...x.data, id: x.id }));
+                AVL.ev = true;
+            });
+            avLiveSchedule();
+        }
+        function avTypingIn(el) {
+            const a = document.activeElement;
+            return Boolean(el && a && el.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable));
+        }
+        function avLiveSchedule() {
+            if (AVL.timer) return;
+            AVL.timer = setTimeout(avLiveRun, 150);
+        }
+        function avLiveRun() {
+            AVL.timer = null;
+            let wait = false;
+            if (AVL.grades) {
+                const view = document.getElementById('view-grades');
+                if (avTypingIn(view)) wait = true;
+                else {
+                    AVL.grades = false;
+                    if (isShown(view)) renderGradesUI();
+                    renderReturnedOtherBanner();
+                }
+            }
+            if (AVL.ev) {
+                const em = document.getElementById('evaluationModal');
+                if (avTypingIn(document.getElementById('evBody'))) wait = true;
+                else {
+                    AVL.ev = false;
+                    if (em && !em.classList.contains('hidden')) {
+                        renderEvaluationBody();
+                        const st = document.getElementById('evStatusLine');
+                        if (st && evData) {
+                            const total = evData.sections.reduce((n, x) => n + x.items.length, 0);
+                            st.textContent = `${evData.sections.length} secciones • ${total} cuadros recibidos • en vivo ${new Date().toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`;
+                        }
+                    }
+                }
+            }
+            if (AVL.asis) {
+                const am = document.getElementById('asisSendModal');
+                if (am && !am.classList.contains('hidden') && asisSendBusy) wait = true;
+                else { AVL.asis = false; if (am && !am.classList.contains('hidden')) renderAsisSend(); }
+            }
+            if (wait) setTimeout(avLiveSchedule, 1500);
         }
         function avComputeEvents() {
             const out = [];
@@ -8045,6 +8156,7 @@
             avUnsubAll();
             if (AV.syncTimer) clearInterval(AV.syncTimer);
             AV.syncTimer = null;
+            AVL.sig = {};
             AV.sig = ''; AV.seenUid = ''; AV.seen = {}; AV.events = []; AV.cuadros = {}; AV.consol = {}; AV.asisMine = []; AV.asisAll = []; AV.renderSig = '';
             avRender(true);
         }
