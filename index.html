@@ -917,23 +917,7 @@
                         <div id="receivedGradebooksPanel" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
                             <div id="receivedGradebooksList" class="hidden"></div>
                             <div id="unitFoldersContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start"></div>
-                            <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
-                                <div class="relative" onclick="event.stopPropagation()">
-                                    <button type="button" onclick="toggleSentItemMenu('tarjetas', event)" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                                        <i data-lucide="id-card" class="w-4 h-4"></i>
-                                        <span>Tarjetas</span>
-                                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
-                                    </button>
-                                    <div id="sentItemMenu_tarjetas" class="sent-item-menu hidden absolute right-0 bottom-full mb-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
-                                        <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden')); exportReportCardsToPdf()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
-                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Tarjetas PDF
-                                        </button>
-                                        <button type="button" onclick="document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden')); exportReportCardsToExcel()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-800 flex items-center gap-2">
-                                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tarjetas Excel
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <div id="tarjetasBar" class="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2"></div>
                         </div>
                     </div>
                     <div id="gradebookSaveBar" class="hidden flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
@@ -1137,9 +1121,10 @@
                 </div>
             </div>
             <div class="px-3 sm:px-4 pb-3 w-full">
-                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-3 sm:grid-cols-6 gap-1">
+                <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto grid grid-cols-4 sm:grid-cols-7 gap-1">
                     <button type="button" id="evTabEntrega" onclick="setEvaluationTab('entrega')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Entrega<span id="evNotif_entrega" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabConsol" onclick="setEvaluationTab('consol')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Consolidados<span id="evNotif_consol" class="notif-badge hidden"></span></button>
+                    <button type="button" id="evTabTarj" onclick="setEvaluationTab('tarj')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Tarjetas<span id="evNotif_tarj" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabAsis" onclick="setEvaluationTab('asis')" class="ev-tab relative py-2 rounded-lg text-[11px] sm:text-xs font-bold">Asistencia<span id="evNotif_asis" class="notif-badge hidden"></span></button>
                     <button type="button" id="evTabRiesgo" onclick="setEvaluationTab('riesgo')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">En riesgo</button>
                     <button type="button" id="evTabStats" onclick="setEvaluationTab('stats')" class="ev-tab py-2 rounded-lg text-[11px] sm:text-xs font-bold">Estadísticas</button>
@@ -6606,6 +6591,7 @@
             const box = document.getElementById('unitFoldersContainer');
             if (!box || !visible || !cls) return;
             if (!consolSentByClass[cls.id]) loadConsolSentForClass(cls).then(() => { if (showReceivedPanel) renderGradesUI(); });
+            renderTarjetasBar(cls);
             const state = unitFoldersState[cls.id];
             if (state === 'error') {
                 box.innerHTML = '<p class="text-[11px] text-crimson-600">No se pudieron cargar las carpetas. Revisa tu conexión y vuelve a abrir Cuadro cursos.</p>';
@@ -6922,7 +6908,7 @@
         // Márgenes de lado pequeños; arriba y abajo de cada tarjeta queda el mismo espacio blanco
         // (la separación entre tarjetas es el doble del margen), así al cortar cada tarjeta queda con su orilla blanca.
         // El PDF sale igual en cualquier impresora o teléfono (imprimir a tamaño real / 100 %).
-        function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText }) {
+        function drawReportCardsPdf(JsPDF, { students, cardsData, headerDataUrl, guideName, gradeText, sectionText, year, sealImg = null }) {
             const pdf = new JsPDF({ orientation: 'portrait', unit: 'pt', format: [612, 936] });
             const M = 12;                       // margen de lado: unos 4 mm
             const W = 612 - M * 2;              // ancho útil
@@ -6973,7 +6959,7 @@
                 const navyBottom = y - H_IMG * (1 - 108 / 142);
                 pdf.line(xB, y, xB, y + H_TITLE);
                 pdf.line(xEnd, navyBottom, xEnd, y + H_TITLE);
-                cellText(`TARJETA DE CALIFICACIONES  ${new Date().getFullYear()}`, xB, y, xEnd - xB, H_TITLE, { bold: true, size: 10 });
+                cellText(`TARJETA DE CALIFICACIONES  ${year || new Date().getFullYear()}`, xB, y, xEnd - xB, H_TITLE, { bold: true, size: 10 });
                 y += H_TITLE;
                 const info = [
                     [`Estudiante: ${String(st.name || '').toUpperCase()}${st.active === false ? ' - RETIRADO' : ''}`, `Clave: ${st.id}`, `Grado: ${gradeText}`],
@@ -6995,6 +6981,7 @@
                 });
                 y += H_HEAD;
                 const data = cardsData[idx];
+                const rowsTop = y;
                 data.rows.forEach((r, aIdx) => {
                     box(colX[0], y, colW[0], H_ROW);
                     cellText(String(aIdx + 1), colX[0], y, colW[0], H_ROW, { align: 'right', size: 9 });
@@ -7019,18 +7006,76 @@
                 const grandLow = data.grand !== null && data.grand !== undefined && data.grand !== '' && roundGrade(data.grand) < 60;
                 box(colX[6], y, colW[6], H_TOT, grandLow ? [255, 0, 0] : NAVY);
                 cellText(fmt(data.grand), colX[6], y, colW[6], H_TOT, { size: 9.5, color: [255, 255, 255] });
+                // Sello de la Comisión de Evaluación sobre las áreas, cerca de la columna de la Primera Unidad
+                if (sealImg) {
+                    const rowsH = H_ROW * data.rows.length;
+                    const sh = rowsH * 0.65;
+                    drawSealOnPdf(pdf, sealImg, M + W * 0.475, rowsTop + rowsH * 0.31 + sh / 2, sh);
+                    pdf.setDrawColor(0, 0, 0);
+                    pdf.setLineWidth(0.6);
+                }
             });
             return pdf;
         }
 
-        window.exportReportCardsToPdf = async () => {
-            const cls = getActiveClass();
-            if (!cls) return;
+        // Datos de las tarjetas de la sección guía (mismas revisiones que antes de hacer el PDF)
+        async function prepareReportCards(cls) {
+            if (!cls) return null;
             if (!isCurrentUserGuide(cls)) {
                 showToast('Solo el maestro guía de esta sección puede generar tarjetas desde Cuadro cursos.', 'error');
-                return;
+                return null;
             }
-            showToast('Generando tarjetas en PDF...', 'success');
+            if (!(await ensureFreshReceivedForExport(cls))) return null;
+            const receivedList = getGuideOnlyReceivedList(cls);
+            if (receivedList.length === 0) {
+                showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
+                return null;
+            }
+            if (!checkSealsBeforeExport(receivedList, UNIT_KEYS, 'las tarjetas')) return null;
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [], cls.grade)) return null;
+            const students = cls.students || [];
+            if (students.length === 0) {
+                showToast('Esta sección no tiene alumnos.', 'error');
+                return null;
+            }
+            return {
+                students,
+                cardsData: students.map(st => buildReportCardData(receivedList, st)),
+                guideName: String(cls.guideName || 'DOCENTE GUÍA').toUpperCase(),
+                gradeText: reportCardGradeText(cls),
+                sectionText: String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase(),
+                year: new Date().getFullYear()
+            };
+        }
+        // Lo que se envía a la Comisión: cada tarjeta con sus notas (sin decimales de más)
+        function tarjCardsPayload(prep) {
+            const n = (v) => (typeof v === 'number' && !Number.isNaN(v)) ? Math.round(v * 100) / 100 : null;
+            return prep.students.map((st, i) => {
+                const d = prep.cardsData[i];
+                return {
+                    id: String(st.id ?? ''), name: String(st.name || ''), code: String(st.studentCode || ''), active: st.active !== false,
+                    rows: d.rows.map(r => ({ area: r.area, units: r.units.map(n), final: n(r.final) })),
+                    unitTotals: d.unitTotals.map(n), grand: n(d.grand)
+                };
+            });
+        }
+        function tarjHuella(cards, year) { return shortHash(stableStringify([String(year), cards])); }
+        // Para dibujar el PDF a partir de lo enviado
+        function tarjDocToPdfArgs(d, cls) {
+            const cards = Array.isArray(d.cards) ? d.cards : [];
+            return {
+                students: cards.map(c => ({ id: c.id, name: c.name, studentCode: c.code, active: c.active !== false })),
+                cardsData: cards.map(c => ({ rows: c.rows || [], unitTotals: c.unitTotals || [], grand: c.grand })),
+                guideName: String(d.guideName || (cls && cls.guideName) || 'DOCENTE GUÍA').toUpperCase(),
+                gradeText: d.gradeText || (cls ? reportCardGradeText(cls) : ''),
+                sectionText: d.sectionText || '',
+                year: d.year || ''
+            };
+        }
+
+        window.exportReportCardsToPdf = async (mode = 'sin') => {
+            const cls = getActiveClass();
+            if (!cls) return;
             let JsPDF;
             try {
                 JsPDF = await loadJsPdf();
@@ -7038,30 +7083,121 @@
                 showToast('No se pudo abrir la herramienta para hacer el PDF. Recarga la página (Ctrl + F5) e intenta de nuevo.', 'error');
                 return;
             }
-            if (!(await ensureFreshReceivedForExport(cls))) return;
-            const receivedList = getGuideOnlyReceivedList(cls);
-            if (receivedList.length === 0) {
-                showToast('No hay cuadros en "Cuadro cursos" de tu sección guía para generar tarjetas.', 'error');
-                return;
+            const prep = await prepareReportCards(cls);
+            if (!prep) return;
+            // Sin sello: nunca lleva el sello. Con sello: solo si la Comisión selló estas mismas tarjetas.
+            let sealImg = null;
+            if (mode === 'con') {
+                let sent = null;
+                try { sent = await loadTarjSentDoc(cls); } catch (_) {}
+                const sl = asisSealOf(sent);
+                if (!sl) { alert('La Comisión de Evaluación todavía no ha sellado las tarjetas.\n\nUse "Enviar tarjetas a la Comisión" y espere a que las selle.'); return; }
+                if (sent.huella !== tarjHuella(tarjCardsPayload(prep), prep.year)) { alert('Las tarjetas cambiaron después de que la Comisión las selló.\n\nEnvíelas de nuevo a la Comisión para que las vuelva a sellar.'); return; }
+                sealImg = await sealImageDataUrl();
             }
-            if (!checkSealsBeforeExport(receivedList, UNIT_KEYS, 'las tarjetas')) return;
-            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [], cls.grade)) return;
-            const students = cls.students || [];
-            if (students.length === 0) {
-                showToast('Esta sección no tiene alumnos.', 'error');
-                return;
-            }
+            showToast('Generando tarjetas en PDF...', 'success');
             const headerDataUrl = (await loadImageAsDataUrl('encabezado-tarjeta.png')) || (await loadImageAsDataUrl('encabezado1.png'));
-            const pdf = drawReportCardsPdf(JsPDF, {
-                students,
-                cardsData: students.map(st => buildReportCardData(receivedList, st)),
-                headerDataUrl,
-                guideName: String(cls.guideName || 'DOCENTE GUÍA').toUpperCase(),
-                gradeText: reportCardGradeText(cls),
-                sectionText: String(cls.section || '').replace(/^secci[oó]n\s*/i, '').toUpperCase()
-            });
-            pdf.save(`Tarjetas_${cls.grade}_${cls.section}.pdf`.replace(/\s+/g, '_'));
+            const pdf = drawReportCardsPdf(JsPDF, { ...prep, headerDataUrl, sealImg });
+            pdf.save(`Tarjetas_${cls.grade}_${cls.section}${mode === 'con' ? '_Selladas' : ''}.pdf`.replace(/\s+/g, '_'));
             showToast('Tarjetas en PDF generadas. Imprímelas en hoja oficio a tamaño real (100 %).', 'success');
+        };
+
+        // ===== Tarjetas enviadas a la Comisión (aulas_catalogo/{sección}/tarjetas_enviadas/{año}) =====
+        const tarjSentByClass = {};   // clsId → { año: documento }
+        function tarjYearKey() { return String(new Date().getFullYear()); }
+        async function loadTarjSentForClass(cls) {
+            try {
+                const snap = await getDocsFromServer(collection(db, "aulas_catalogo", cls._docId || cls.id, "tarjetas_enviadas"));
+                const map = {};
+                snap.forEach(d => { map[d.id] = d.data(); });
+                tarjSentByClass[cls.id] = map;
+            } catch (_) { tarjSentByClass[cls.id] = tarjSentByClass[cls.id] || {}; }
+        }
+        async function loadTarjSentDoc(cls) {
+            const y = tarjYearKey();
+            const snap = await getDocFromServer(doc(db, "aulas_catalogo", cls._docId || cls.id, "tarjetas_enviadas", y));
+            const data = snap.exists() ? snap.data() : null;
+            tarjSentByClass[cls.id] = tarjSentByClass[cls.id] || {};
+            if (data) tarjSentByClass[cls.id][y] = data; else delete tarjSentByClass[cls.id][y];
+            return data;
+        }
+        function tarjSentDoc(cls) { return ((tarjSentByClass[cls.id] || {})[tarjYearKey()]) || null; }
+        function tarjStatusHtml(cls) {
+            const d = tarjSentDoc(cls);
+            const st = asisStateOf(d);
+            if (st === 'sellado') { const sl = asisSealOf(d); return `<span class="text-[11px] font-bold text-white bg-emerald-600 rounded-lg px-2.5 py-1.5">✓ Tarjetas selladas por la Comisión${sl.porNombre ? ' (' + escapeAttr(sl.porNombre) + (sealDayText(sl) ? ', ' + escapeAttr(sealDayText(sl)) : '') + ')' : ''}</span>`; }
+            if (st === 'devuelto') { const dv = asisDevolucionOf(d); return `<span class="text-[11px] text-white rounded-lg px-2.5 py-1.5" style="background-color:#F97316"><b>Tarjetas devueltas por la Comisión.</b> Motivo: ${escapeAttr(dv.motivo || 'sin motivo escrito')}. Corríjalas y vuelva a enviarlas.</span>`; }
+            if (st === 'pendiente') return '<span class="text-[11px] font-bold text-navy-900 bg-sky-100 rounded-lg px-2.5 py-1.5">Tarjetas enviadas a la Comisión: por sellar.</span>';
+            return '';
+        }
+        function renderTarjetasBar(cls) {
+            const bar = document.getElementById('tarjetasBar');
+            if (!bar || !cls) return;
+            if (!tarjSentByClass[cls.id]) {
+                tarjSentByClass[cls.id] = {};
+                loadTarjSentForClass(cls).then(() => { if (showReceivedPanel) renderTarjetasBar(cls); });
+            }
+            const ok = Boolean(asisSealOf(tarjSentDoc(cls)));
+            const close = "document.querySelectorAll('.sent-item-menu').forEach(el => el.classList.add('hidden'));";
+            const jsCls = escapeAttr(escapeJsSingle(cls.id));
+            bar.innerHTML = `${tarjStatusHtml(cls)}
+                <div class="relative" onclick="event.stopPropagation()">
+                    ${avBadge(avCount(e => e.tarj && e.clsId === cls.id))}
+                    <button type="button" onclick="avMarkSeen(e => e.tarj && e.clsId === '${jsCls}'); toggleSentItemMenu('tarjetas', event)" class="px-3 py-2 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="id-card" class="w-4 h-4"></i>
+                        <span>Tarjetas</span>
+                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                    </button>
+                    <div id="sentItemMenu_tarjetas" class="sent-item-menu hidden absolute right-0 bottom-full mb-1 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-30 text-xs font-semibold">
+                        <button type="button" onclick="${close} tarjSendToCommission()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-navy-900 flex items-center gap-2">
+                            <i data-lucide="stamp" class="w-3.5 h-3.5 text-crimson-600"></i> Enviar tarjetas a la Comisión
+                        </button>
+                        <button type="button" onclick="${close} exportReportCardsToPdf('sin')" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-crimson-600 flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Tarjetas PDF sin sello
+                        </button>
+                        <button type="button" ${ok ? `onclick="${close} exportReportCardsToPdf('con')"` : 'disabled title="Se habilita cuando la Comisión selle las tarjetas"'} class="w-full px-3 py-2 text-left flex items-center gap-2 ${ok ? 'hover:bg-slate-50 text-emerald-700' : 'text-slate-400 cursor-not-allowed'}">
+                            <i data-lucide="stamp" class="w-3.5 h-3.5"></i> Tarjetas PDF con sello${ok ? '' : ' <span class="text-[10px] font-normal">(aún no selladas)</span>'}
+                        </button>
+                        <button type="button" onclick="${close} exportReportCardsToExcel()" class="w-full px-3 py-2 text-left hover:bg-slate-50 text-emerald-800 flex items-center gap-2">
+                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Tarjetas Excel
+                        </button>
+                    </div>
+                </div>`;
+            lucide.createIcons();
+        }
+        window.tarjSendToCommission = async () => {
+            const cls = getActiveClass();
+            if (!cls || !currentUser || !isCurrentUserGuide(cls)) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) { showToast('Sin conexión a internet: no se envió.', 'error'); return; }
+            const prep = await prepareReportCards(cls);
+            if (!prep) return;
+            const cards = tarjCardsPayload(prep);
+            const y = String(prep.year);
+            const huella = tarjHuella(cards, y);
+            try {
+                const ref = doc(db, "aulas_catalogo", cls._docId || cls.id, "tarjetas_enviadas", y);
+                const prevSnap = await getDocFromServer(ref);
+                const prev = prevSnap.exists() ? prevSnap.data() : null;
+                if (asisSealOf(prev)) {
+                    if (prev.huella === huella) showToast('Las tarjetas ya están selladas por la Comisión.', 'success');
+                    else alert('Las tarjetas ya fueron SELLADAS por la Comisión y ahora tienen cambios.\n\nPida a la Comisión que se las devuelva para poder enviarlas de nuevo.');
+                    return;
+                }
+                const at = new Date().toISOString();
+                await setDoc(ref, {
+                    year: y, classId: cls.id, grade: cls.grade || '', section: cls.section || '',
+                    senderUid: currentUser.uid, senderName: commissionMemberName(),
+                    guideName: prep.guideName, gradeText: prep.gradeText, sectionText: prep.sectionText,
+                    cards, huella, enviadoAt: at, enviadoServidor: serverTimestamp(),
+                    ...(prev && prev.sello ? { sello: prev.sello } : {}),
+                    ...(prev && prev.devolucion ? { devolucion: prev.devolucion } : {})
+                });
+                await loadTarjSentDoc(cls);
+                showToast('Tarjetas enviadas a la Comisión de Evaluación.', 'success');
+                renderTarjetasBar(cls);
+            } catch (err) {
+                showToast('No se pudieron enviar las tarjetas: ' + (err.code || err.message) + (/permission/i.test(err.code || '') ? '. El administrador debe publicar las reglas nuevas.' : ''), 'error');
+            }
         };
 
         window.exportReportCardsToExcel = async () => {
@@ -7963,8 +8099,8 @@
         // Guía: Punteos → Cuadro cursos (cuadros de su grado sellados, consolidado sellado/devuelto).
         // Comisión: Evaluación → pestaña → el cuadro, consolidado o asistencia que le enviaron.
         // El número de cada cosa se quita cuando se abre esa cosa. Lo visto se guarda en la cuenta (sirve en todos los aparatos).
-        const EV_NOTIF_KINDS = ['entrega', 'consol', 'asis'];
-        const AV = { sig: '', unsubs: [], cuadros: {}, consol: {}, asisMine: [], asisAll: [], seen: {}, seenUid: '', baselineUntil: 0, baselineSaved: true, events: [], renderSig: '', syncTimer: null };
+        const EV_NOTIF_KINDS = ['entrega', 'consol', 'tarj', 'asis'];
+        const AV = { sig: '', unsubs: [], cuadros: {}, consol: {}, tarj: {}, asisMine: [], asisAll: [], seen: {}, seenUid: '', baselineUntil: 0, baselineSaved: true, events: [], renderSig: '', syncTimer: null };
         function avBadge(n, extra = '') { return n > 0 ? `<span class="notif-badge ${extra}">${n > 99 ? '99+' : n}</span>` : ''; }
         function avMonths() {
             const now = new Date();
@@ -8019,7 +8155,7 @@
             avUnsubAll();
             AV.sig = sig;
             AVL.sig = {};
-            AV.cuadros = {}; AV.consol = {}; AV.asisMine = []; AV.asisAll = [];
+            AV.cuadros = {}; AV.consol = {}; AV.tarj = {}; AV.asisMine = []; AV.asisAll = [];
             avLoadSeen();
             const warn = (what) => (err) => console.warn('Avisos: no se pudo leer ' + what + ':', err && (err.code || err.message));
             (catalogClasses || []).forEach((cls) => {
@@ -8041,6 +8177,13 @@
                         avChanged();
                         if (!snap.metadata.fromCache) avFeedConsol(cls, m);
                     }, warn('consolidados')));
+                    AV.unsubs.push(onSnapshot(collection(db, "aulas_catalogo", id, "tarjetas_enviadas"), (snap) => {
+                        const m = {};
+                        snap.forEach(d => { m[d.id] = d.data(); });
+                        AV.tarj[cls.id] = m;
+                        avChanged();
+                        if (!snap.metadata.fromCache) avFeedTarj(cls, m);
+                    }, warn('tarjetas')));
                 }
             });
             AV.unsubs.push(onSnapshot(query(collection(db, "asistencias_enviadas"), where('senderUid', '==', uid)), (snap) => {
@@ -8103,6 +8246,13 @@
             consolSentByClass[cls.id] = { ...map };
             AVL.grades = true;
             if (isEvaluationCommission() && evConsData) { evConsData[cls.id] = { ...map }; AVL.ev = true; }
+            avLiveSchedule();
+        }
+        function avFeedTarj(cls, map) {
+            if (!avChangedSig('t|' + cls.id, map)) return;
+            tarjSentByClass[cls.id] = { ...map };
+            AVL.grades = true;
+            if (isEvaluationCommission() && evTarjData) { evTarjData[cls.id] = { ...map }; AVL.ev = true; }
             avLiveSchedule();
         }
         function avFeedAsisMine() {
@@ -8204,6 +8354,17 @@
                     }
                     if (comm && asisStateOf(d) === 'pendiente') out.push({ key: ['k', cls.id, unit, asisSentMs(d)].join('|'), area: 'ev', sub: 'consol', clsId: cls.id, unit });
                 });
+                const tm = AV.tarj[cls.id] || {};
+                Object.keys(tm).forEach((year) => {
+                    const d = tm[year];
+                    if (guide) {
+                        const sl = asisSealOf(d);
+                        const dv = sl ? null : asisDevolucionOf(d);
+                        if (sl) out.push({ key: ['ts', cls.id, year, sealMs(sl)].join('|'), area: 'grades', sub: 'cuadros', clsId: cls.id, year, tarj: true });
+                        else if (dv) out.push({ key: ['td', cls.id, year, sealMs(dv)].join('|'), area: 'grades', sub: 'cuadros', clsId: cls.id, year, tarj: true });
+                    }
+                    if (comm && asisStateOf(d) === 'pendiente') out.push({ key: ['t', cls.id, year, asisSentMs(d)].join('|'), area: 'ev', sub: 'tarj', clsId: cls.id, year });
+                });
             });
             AV.asisMine.forEach(({ id, data }) => {
                 const sl = asisSealOf(data);
@@ -8281,7 +8442,7 @@
             if (AV.syncTimer) clearInterval(AV.syncTimer);
             AV.syncTimer = null;
             AVL.sig = {};
-            AV.sig = ''; AV.seenUid = ''; AV.seen = {}; AV.events = []; AV.cuadros = {}; AV.consol = {}; AV.asisMine = []; AV.asisAll = []; AV.renderSig = '';
+            AV.sig = ''; AV.seenUid = ''; AV.seen = {}; AV.events = []; AV.cuadros = {}; AV.consol = {}; AV.tarj = {}; AV.asisMine = []; AV.asisAll = []; AV.renderSig = '';
             avRender(true);
         }
         // Nombres que se usaban antes (se llaman desde otras partes)
@@ -8428,11 +8589,12 @@
         window.setEvaluationTab = (tab) => {
             evTab = tab === 'recup' ? 'top' : tab;
             tab = evTab;
-            const tabs = { entrega: 'evTabEntrega', consol: 'evTabConsol', asis: 'evTabAsis', riesgo: 'evTabRiesgo', stats: 'evTabStats', top: 'evTabTop' };
+            const tabs = { entrega: 'evTabEntrega', consol: 'evTabConsol', tarj: 'evTabTarj', asis: 'evTabAsis', riesgo: 'evTabRiesgo', stats: 'evTabStats', top: 'evTabTop' };
             Object.keys(tabs).forEach(k => document.getElementById(tabs[k]).classList.toggle('is-active', k === tab));
             const news = avUnseen(e => e.area === 'ev' && e.sub === tab);
             if (news.length) {
                 if (tab === 'asis') { if (!news.some(e => e.ym === evAsisYM) && news[0].ym) evAsisYM = news[0].ym; }
+                else if (tab === 'tarj') { /* las tarjetas son de todo el año */ }
                 else if (!news.some(e => e.unit === evUnit) && news[0].unit) evUnit = news[0].unit;
                 if (evSectionFilter && !news.some(e => e.clsId === evSectionFilter)) evSectionFilter = '';
             }
@@ -8476,6 +8638,7 @@
                         ? cfgSnap.data().cursos.filter(x => typeof x === 'string' && x.trim()) : [];
                     evData = { sections, loadedAt: new Date(), stale: false };
                     evConsData = null;
+                    evTarjData = null;
                     evAsisData = {};
                     const total = sections.reduce((n, s) => n + s.items.length, 0);
                     if (status) status.textContent = `${sections.length} secciones • ${total} cuadros recibidos • actualizado ${evData.loadedAt.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' })}`;
@@ -8531,6 +8694,7 @@
             }
             if (evTab === 'entrega') body.innerHTML = evRenderEntrega();
             else if (evTab === 'consol') body.innerHTML = evRenderConsol();
+            else if (evTab === 'tarj') body.innerHTML = evRenderTarj();
             else if (evTab === 'asis') body.innerHTML = evRenderAsis();
             else if (evTab === 'riesgo') body.innerHTML = evRenderRiesgo();
             else if (evTab === 'stats') body.innerHTML = evRenderStats();
@@ -8690,11 +8854,13 @@
 
         // ---------- Consolidados y asistencia: la comisión los revisa y los sella ----------
         let evConsData = null;      // clsId → { unidad: documento }
+        let evTarjData = null;      // clsId → { año: documento }
+        let evTarjLoading = null;
         let evConsLoading = null;
         let evAsisData = {};        // 'AAAA-MM' → [documentos] o { error }
         let evAsisLoading = {};
         let evAsisYM = '';
-        let docSealCtx = null;      // { kind: 'consol'|'asis', clsId, unit, id, huella }
+        let docSealCtx = null;      // { kind: 'consol'|'tarj'|'asis', clsId, unit (unidad o año), id, huella }
         let docSealBusy = false;
 
         function evViewBtn(kind, clsId, unit, id) {
@@ -8764,6 +8930,62 @@
                 <div class="space-y-3">${rows || '<p class="px-2 py-4 text-center text-slate-500">No hay secciones.</p>'}</div>
                 <p class="text-[10px] text-slate-500 mt-1">En la computadora, pase el cursor sobre la sección o el consolidado para ver el nombre del guía; en el celular, manténgalo presionado.</p>
                 <p class="text-[10px] text-slate-500 mt-1">El guía envía el consolidado de cada unidad cuando todos sus cuadros ya están sellados. Toque "Sellar" para revisarlo y sellarlo, o devolverlo con un motivo.</p>`;
+        }
+
+        async function evLoadTarj() {
+            if (evTarjLoading) return evTarjLoading;
+            evTarjLoading = (async () => {
+                const out = {};
+                await Promise.all((evData ? evData.sections : []).map(async (sec) => {
+                    try {
+                        const snap = await getDocsFromServer(collection(db, "aulas_catalogo", sec.cls._docId || sec.cls.id, "tarjetas_enviadas"));
+                        const map = {};
+                        snap.forEach(d => { map[d.id] = d.data(); });
+                        out[sec.cls.id] = map;
+                    } catch (err) {
+                        out[sec.cls.id] = { _error: err.code || err.message };
+                    }
+                }));
+                evTarjData = out;
+            })().finally(() => { evTarjLoading = null; });
+            return evTarjLoading;
+        }
+        function evRenderTarj() {
+            if (!evTarjData) {
+                evLoadTarj().then(() => renderEvaluationBody());
+                return '<p class="text-slate-500 py-6 text-center">Cargando tarjetas...</p>';
+            }
+            const year = tarjYearKey();
+            const secs = evFilteredSections();
+            const counts = { sellado: 0, pendiente: 0, devuelto: 0, noEnviado: 0 };
+            const rows = secs.map((sec) => {
+                const map = evTarjData[sec.cls.id] || {};
+                const d = map._error ? null : (map[year] || null);
+                const guide = ((d && d.senderName) || sec.cls.guideName || '').trim();
+                const label = `<td class="px-2 py-2 font-bold text-navy-900 whitespace-nowrap">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-navy-900">${guide ? escapeAttr(guide) : '<span class="text-slate-400">Sin guía registrado</span>'}</td>`;
+                if (map._error) return `<tr class="border-b border-slate-100">${label}<td class="px-2 py-2 text-crimson-700">No se pudo leer (${escapeAttr(map._error)})</td></tr>`;
+                const st = asisStateOf(d);
+                counts[st]++;
+                const jsCls = escapeAttr(escapeJsSingle(sec.cls.id));
+                const click = d ? `onclick="evOpenDocSeal('tarj', '${jsCls}', '${escapeAttr(escapeJsSingle(year))}')"` : '';
+                const sent = d && asisSentMs(d) ? `<div class="text-[10px] text-slate-500">enviadas ${new Date(asisSentMs(d)).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit' })} • ${(d.cards || []).length} alumnos</div>` : '';
+                return `<tr class="border-b border-slate-100">${label}<td class="px-2 py-2 text-center"><span class="inline-flex items-center gap-1">${d ? evViewBtn('tarj', sec.cls.id, year, '') : ''}${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'tarj' && e.clsId === sec.cls.id && e.year === year), 'notif-inline')}</span>${sent}</td></tr>`;
+            }).join('');
+            return `
+                <div class="flex flex-wrap items-center gap-2 mb-2">${evSectionSelectHtml(true)}<span class="text-[11px] font-bold text-navy-900">Año ${escapeAttr(year)}</span></div>
+                <div class="flex flex-wrap gap-2 mb-2">
+                    <span class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">Selladas: ${counts.sellado}</span>
+                    <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">Por sellar: ${counts.pendiente}</span>
+                    ${counts.devuelto ? `<span class="px-2 py-1 rounded-lg text-white font-bold" style="background-color:#F97316">Devueltas: ${counts.devuelto}</span>` : ''}
+                    <span class="px-2 py-1 rounded-lg bg-red-50 text-crimson-700 font-bold">✗ Sin enviar: ${counts.noEnviado}</span>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="min-w-full border-collapse">
+                        <thead style="background-color:#0B1F3F"><tr><th class="px-2 py-1.5 text-left text-white text-[10px] font-bold">Sección</th><th class="px-2 py-1.5 text-left text-white text-[10px] font-bold">Maestro guía</th><th class="px-2 py-1.5 text-white text-[10px] font-bold">Tarjetas</th></tr></thead>
+                        <tbody>${rows || '<tr><td colspan="3" class="px-2 py-4 text-center text-slate-500">No hay secciones.</td></tr>'}</tbody>
+                    </table>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-1">El maestro guía envía las tarjetas de su sección. Toque "Sellar" para revisarlas y sellarlas, o devolverlas con un motivo. El sello sale en cada tarjeta del PDF.</p>`;
         }
 
         async function evLoadAsis(ym) {
@@ -8878,6 +9100,11 @@
                 const cls = (catalogClasses || []).find(c => c.id === docSealCtx.clsId) || null;
                 return d && cls ? { d, cls } : null;
             }
+            if (docSealCtx.kind === 'tarj') {
+                const d = ((evTarjData || {})[docSealCtx.clsId] || {})[docSealCtx.unit] || null;
+                const cls = (catalogClasses || []).find(c => c.id === docSealCtx.clsId) || null;
+                return d && cls ? { d, cls } : null;
+            }
             const list = Array.isArray(evAsisData[evAsisYM]) ? evAsisData[evAsisYM] : [];
             const d = list.find(x => x.id === docSealCtx.id) || null;
             const cls = d ? ((catalogClasses || []).find(c => c.id === d.classId) || null) : null;
@@ -8886,6 +9113,7 @@
         window.evOpenDocSeal = async (kind, clsId, unit, id = '', viewOnly = false) => {
             docSealCtx = { kind, clsId, unit, id, viewOnly: viewOnly === true };
             if (kind === 'consol') avMarkSeen(e => e.sub === 'consol' && e.clsId === clsId && e.unit === unit);
+            else if (kind === 'tarj') avMarkSeen(e => e.sub === 'tarj' && e.clsId === clsId && e.year === unit);
             else avMarkSeen(e => e.sub === 'asis' && e.asisId === id);
             const f = docSealFind();
             if (!f) return;
@@ -8940,10 +9168,20 @@
             const st = asisStateOf(d);
             const sl = asisSealOf(d), dv = asisDevolucionOf(d);
             const isConsol = docSealCtx.kind === 'consol';
-            document.getElementById('docSealTitle').innerHTML = `<i data-lucide="${docSealCtx.viewOnly ? 'eye' : 'stamp'}" class="w-5 h-5 text-emerald-700"></i> ${isConsol ? 'Consolidado' : 'Asistencia'} — ${escapeAttr(cls ? evSectionLabel(cls) : `${d.grade || ''} - ${d.section || ''}`)}`;
+            const isTarj = docSealCtx.kind === 'tarj';
+            document.getElementById('docSealTitle').innerHTML = `<i data-lucide="${docSealCtx.viewOnly ? 'eye' : 'stamp'}" class="w-5 h-5 text-emerald-700"></i> ${isConsol ? 'Consolidado' : isTarj ? 'Tarjetas' : 'Asistencia'} — ${escapeAttr(cls ? evSectionLabel(cls) : `${d.grade || ''} - ${d.section || ''}`)}`;
             const sentTxt = asisSentMs(d) ? new Date(asisSentMs(d)).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
             let info, table;
-            if (isConsol) {
+            if (isTarj) {
+                const g = (cls && cls.grade) || d.grade;
+                const areas = CNB_AREAS.map(a => areaDisplayName(a, g));
+                const low = (v) => v !== null && v !== undefined && roundGrade(v) < 60;
+                info = `<b>Guía:</b> ${escapeAttr(d.senderName || d.guideName || '')} • <b>Año:</b> ${escapeAttr(d.year || docSealCtx.unit)} • <b>Alumnos:</b> ${(d.cards || []).length} • <b>Enviadas:</b> ${escapeAttr(sentTxt)}`;
+                table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">Clave</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(a => `<th class="px-1 py-1 text-white text-[9px] font-bold whitespace-nowrap" title="${escapeAttr(a)}">${escapeAttr(EV_AREA_SHORT[a] || a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Total</th></tr></thead><tbody>
+                    ${(d.cards || []).map(c => `<tr class="border-b border-slate-100 ${c.active === false ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(Number(c.id) || c.id || ''))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(c.name || '')}${c.active === false ? ' (retirado)' : ''}</td>${(c.rows || []).map(r => `<td class="px-1 py-1 text-center ${low(r.final) ? 'text-crimson-700 font-bold' : ''}">${r.final === null || r.final === undefined ? '' : escapeAttr(evFormatGrade(r.final))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold ${low(c.grand) ? 'tot-low' : ''}">${c.grand === null || c.grand === undefined ? '' : escapeAttr(evFormatGrade(c.grand))}</td></tr>`).join('')}
+                </tbody></table>
+                <p class="px-2 py-1 text-[10px] text-slate-500">Se muestran los promedios finales de cada área. Toque "Ver PDF" para ver las tarjetas completas por unidad.</p>`;
+            } else if (isConsol) {
                 const areas = CNB_AREAS.map((a, i) => ({ a: areaDisplayName(a, (cls && cls.grade) || d.grade), i }));
                 info = `<b>Guía:</b> ${escapeAttr(d.senderName || '')} • <b>Unidad:</b> ${escapeAttr(d.unit || docSealCtx.unit)} • <b>Enviado:</b> ${escapeAttr(sentTxt)}`;
                 table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">No.</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(x => `<th class="px-1 py-1 text-white text-[9px] font-bold whitespace-nowrap" title="${escapeAttr(x.a)}">${escapeAttr(EV_AREA_SHORT[x.a] || x.a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Prom.</th></tr></thead><tbody>
@@ -8978,6 +9216,15 @@
             const { d, cls } = f;
             if (cls._studentsLoaded === false) await ensureClassStudentsLoaded(cls).catch(() => false);
             const sl = asisSealOf(d);
+            if (docSealCtx.kind === 'tarj') {
+                let JsPDF;
+                try { JsPDF = await loadJsPdf(); } catch (_) { showToast('No se pudo abrir la herramienta para hacer el PDF.', 'error'); return; }
+                const headerDataUrl = (await loadImageAsDataUrl('encabezado-tarjeta.png')) || (await loadImageAsDataUrl('encabezado1.png'));
+                const sealImg = sl ? await sealImageDataUrl() : null;
+                const pdf = drawReportCardsPdf(JsPDF, { ...tarjDocToPdfArgs(d, cls), headerDataUrl, sealImg });
+                pdf.save(`Tarjetas_${cls.grade}_${cls.section}${sl ? '_Selladas' : ''}.pdf`.replace(/\s+/g, '_'));
+                return;
+            }
             if (docSealCtx.kind === 'asis') {
                 await buildAttendancePdf(cls, d.mes, d.dias || {}, {
                     docenteName: d.senderName || 'Docente', firstDay: d.primerDia || '', todayKey: d.hasta || '',
@@ -8999,6 +9246,7 @@
         };
 
         function docSealRef(f) {
+            if (docSealCtx.kind === 'tarj') return doc(db, "aulas_catalogo", f.cls._docId || f.cls.id, "tarjetas_enviadas", docSealCtx.unit);
             return docSealCtx.kind === 'consol'
                 ? doc(db, "aulas_catalogo", f.cls._docId || f.cls.id, "consolidados_enviados", docSealCtx.unit)
                 : doc(db, "asistencias_enviadas", docSealCtx.id);
@@ -9006,7 +9254,10 @@
         async function docSealReload(f) {
             const snap = await getDocFromServer(docSealRef(f));
             const fresh = snap.exists() ? snap.data() : null;
-            if (docSealCtx.kind === 'consol') {
+            if (docSealCtx.kind === 'tarj') {
+                evTarjData[docSealCtx.clsId] = evTarjData[docSealCtx.clsId] || {};
+                if (fresh) evTarjData[docSealCtx.clsId][docSealCtx.unit] = fresh; else delete evTarjData[docSealCtx.clsId][docSealCtx.unit];
+            } else if (docSealCtx.kind === 'consol') {
                 evConsData[docSealCtx.clsId] = evConsData[docSealCtx.clsId] || {};
                 if (fresh) evConsData[docSealCtx.clsId][docSealCtx.unit] = fresh; else delete evConsData[docSealCtx.clsId][docSealCtx.unit];
             } else {
@@ -9043,7 +9294,7 @@
                     devolucion: deleteField()
                 });
                 await docSealReload(f);
-                showToast(docSealCtx.kind === 'consol' ? 'Consolidado sellado.' : 'Asistencia sellada.', 'success');
+                showToast(docSealCtx.kind === 'consol' ? 'Consolidado sellado.' : docSealCtx.kind === 'tarj' ? 'Tarjetas selladas.' : 'Asistencia sellada.', 'success');
                 renderEvaluationBody();
                 window.closeDocSeal();
             } catch (err) {
