@@ -10642,7 +10642,7 @@
             const buf = await wb.xlsx.writeBuffer();
             const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
             const a = document.createElement('a');
-            a.href = url; a.download = `Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`;
+            a.href = url; a.download = `Resultados_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.xlsx`;
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         };
 
@@ -10773,7 +10773,7 @@
             });
             if (d.rows.length === 0) text(`No hay notas de ${evUnit} en los cuadros recibidos.`, ML, y, W, hr, { size: 10 });
             footer();
-            pdf.save(`Estadisticas_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
+            pdf.save(`Resultados_${evUnit.replace(/\s+/g, '_')}${evSecFileTag()}.pdf`);
         };
 
         // ===== Alumnos en riesgo: modelo oficial de la comisión (igual en Excel y PDF) =====
