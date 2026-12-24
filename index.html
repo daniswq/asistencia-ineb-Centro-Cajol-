@@ -6188,7 +6188,8 @@
                 n.value = { formula: `IFERROR(ROUND(AVERAGE(D${rNum}:M${rNum}),0),"")`, result: rw.avg === null ? '' : roundGrade(rw.avg) };
                 n.numFmt = 'General';
                 n.font = { name: 'Calibri', size: 11, color: WHITE };
-                n.fill = rw.retired ? RED_FILL : NAVY;
+                // Promedio menor de 60: cuadro en rojo
+                n.fill = (rw.retired || (rw.avg !== null && roundGrade(rw.avg) < 60)) ? RED_FILL : NAVY;
                 for (let c = 1; c <= 14; c++) {
                     const cell = row.getCell(c);
                     cell.border = allB;
@@ -6320,7 +6321,8 @@
                     txt(fmt(v), colX[c], y, colW[c], rowH, { size: fontRow, color: (!rw.retired && v !== null && roundGrade(v) < 60) ? [255, 0, 0] : [0, 0, 0] });
                 });
                 const last = colW.length - 1;
-                box(colX[last], y, colW[last], rowH, rw.retired ? [255, 0, 0] : NAVY);
+                // Promedio menor de 60: cuadro en rojo
+                box(colX[last], y, colW[last], rowH, (rw.retired || (rw.avg !== null && rw.avg !== undefined && roundGrade(rw.avg) < 60)) ? [255, 0, 0] : NAVY);
                 txt(fmt(rw.avg), colX[last], y, colW[last], rowH, { size: fontRow, bold: true, color: [255, 255, 255] });
                 y += rowH;
             });
@@ -8936,7 +8938,7 @@
                 const areas = CNB_AREAS.map((a, i) => ({ a: areaDisplayName(a, (cls && cls.grade) || d.grade), i }));
                 info = `<b>Guía:</b> ${escapeAttr(d.senderName || '')} • <b>Unidad:</b> ${escapeAttr(d.unit || docSealCtx.unit)} • <b>Enviado:</b> ${escapeAttr(sentTxt)}`;
                 table = `<table class="min-w-full border-collapse text-[11px]"><thead style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1 text-white text-left">No.</th><th class="px-1.5 py-1 text-white text-left">Alumno</th>${areas.map(x => `<th class="px-1 py-1 text-white text-[9px] font-bold whitespace-nowrap" title="${escapeAttr(x.a)}">${escapeAttr(EV_AREA_SHORT[x.a] || x.a.split(/\s+/)[0].slice(0, 6))}</th>`).join('')}<th class="px-1.5 py-1 text-white">Prom.</th></tr></thead><tbody>
-                    ${(d.rows || []).map(r => `<tr class="border-b border-slate-100 ${r.retired ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(r.num))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(`${r.apellidos || ''} ${r.nombres || ''}`)}</td>${(r.scores || []).map(v => `<td class="px-1 py-1 text-center ${v !== null && v < 60 ? 'text-crimson-700 font-bold' : ''}">${v === null || v === undefined ? '' : escapeAttr(evFormatGrade(v))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold">${r.avg === null || r.avg === undefined ? '' : escapeAttr(evFormatGrade(r.avg))}</td></tr>`).join('')}
+                    ${(d.rows || []).map(r => `<tr class="border-b border-slate-100 ${r.retired ? 'bg-red-50' : ''}"><td class="px-1.5 py-1">${escapeAttr(String(r.num))}</td><td class="px-1.5 py-1 whitespace-nowrap">${escapeAttr(`${r.apellidos || ''} ${r.nombres || ''}`)}</td>${(r.scores || []).map(v => `<td class="px-1 py-1 text-center ${v !== null && v < 60 ? 'text-crimson-700 font-bold' : ''}">${v === null || v === undefined ? '' : escapeAttr(evFormatGrade(v))}</td>`).join('')}<td class="px-1.5 py-1 text-center font-bold ${r.avg !== null && r.avg !== undefined && roundGrade(r.avg) < 60 ? 'bg-red-600 text-white' : ''}">${r.avg === null || r.avg === undefined ? '' : escapeAttr(evFormatGrade(r.avg))}</td></tr>`).join('')}
                 </tbody></table>`;
             } else {
                 const tot = asisTotalsFor(d, cls);
