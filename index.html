@@ -1553,6 +1553,12 @@
             <div>
                 <label class="block text-xs font-bold text-navy-900 mb-1">Grado *</label>
                 <input type="text" id="newClassGrade" required placeholder="Ej. 1ro Básico" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                    <button type="button" onclick="document.getElementById('newClassGrade').value='1ro Básico'" class="px-2.5 py-1 rounded-lg border border-slate-300 text-[11px] font-bold text-navy-900 hover:bg-slate-50">1ro Básico</button>
+                    <button type="button" onclick="document.getElementById('newClassGrade').value='2do Básico'" class="px-2.5 py-1 rounded-lg border border-slate-300 text-[11px] font-bold text-navy-900 hover:bg-slate-50">2do Básico</button>
+                    <button type="button" onclick="document.getElementById('newClassGrade').value='3ro Básico'" class="px-2.5 py-1 rounded-lg border border-slate-300 text-[11px] font-bold text-navy-900 hover:bg-slate-50">3ro Básico</button>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-1">En 3ro Básico la app usa Física Fundamental y Contabilidad en lugar de Ciencias Naturales y Emprendimiento.</p>
             </div>
             <div>
                 <label class="block text-xs font-bold text-navy-900 mb-1">Sección *</label>
@@ -6739,7 +6745,9 @@
 
         // En Tercero Básico dos áreas tienen otro curso: así se rotulan en el consolidado y las tarjetas.
         function isTerceroBasico(gradeText) {
-            return /^(3(?!\d)|tercer)/.test(normalizeText(String(gradeText || '').trim()));
+            const g = normalizeText(String(gradeText || '').trim());
+            // 3ro, 3°, Tercero, III Básico, Básico 3 / Tercero
+            return /^(3(?!\d)|tercer|iii\b)/.test(g) || /\bbasicos?\s*(3(?!\d)|iii\b|tercer)/.test(g);
         }
         function areaDisplayName(areaName, gradeText) {
             if (!isTerceroBasico(gradeText)) return areaName;
