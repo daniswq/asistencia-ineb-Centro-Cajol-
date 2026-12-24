@@ -3201,10 +3201,10 @@
             if (norm.includes('cultura') || (norm.includes('idioma') && (norm.includes('maya') || norm.includes('garifuna') || norm.includes('xinca')))) return { bg: '#6D4C41', text: '#FFFFFF' };
             if (norm.includes('espanol') || norm.includes('l2')) return { bg: '#0284C7', text: '#FFFFFF' };
             if (norm.includes('extranjer') || norm.includes('ingles') || norm.includes('l3')) return { bg: '#DC2626', text: '#FFFFFF' };
-            if (norm.includes('ciencias naturales') || norm.includes('naturales')) return { bg: '#15803D', text: '#FFFFFF' };
+            if (norm.includes('ciencias naturales') || norm.includes('naturales') || norm.includes('fisica fundamental')) return { bg: '#15803D', text: '#FFFFFF' };
             if (norm.includes('ciencias sociales') || norm.includes('sociales') || norm.includes('ciudadana')) return { bg: '#EA580C', text: '#FFFFFF' };
             if (norm.includes('artistica') || norm.includes('expresion artistica')) return { bg: '#CA8A04', text: '#FFFFFF' };
-            if (norm.includes('emprendimiento')) return { bg: '#DB2777', text: '#FFFFFF' };
+            if (norm.includes('emprendimiento') || norm.includes('contabilidad')) return { bg: '#DB2777', text: '#FFFFFF' };
             if (norm.includes('tecnologia') || norm.includes('tic') || norm.includes('aprendizaje y la comunicacion')) return { bg: '#65A30D', text: '#FFFFFF' };
             if (norm.includes('educacion fisica') || norm.includes('fisica')) return { bg: '#4B5563', text: '#FFFFFF' };
             return { bg: '#0B1F3F', text: '#FFFFFF' };
@@ -5805,7 +5805,7 @@
 
         // Revisión antes de generar consolidado o tarjetas: cuadros que no encajan en ninguna área y
         // áreas con más de un cuadro (solo se usa el más reciente). Devuelve false si el guía cancela.
-        function confirmAreaSourcesBeforeExport(receivedList, unitLabels, students) {
+        function confirmAreaSourcesBeforeExport(receivedList, unitLabels, students, gradeText = '') {
             const who = (it) => `"${(it.courseName || '').trim()}" de ${it.senderName || 'maestro sin nombre'} (enviado ${sentAtOf(it) || 'sin fecha'})`;
             const lines = [];
             const unassigned = receivedList.filter(it => courseAreaIndex(it.courseName) < 0);
@@ -5816,7 +5816,7 @@
                     if (cands.length < 2) return;
                     const used = getReceivedCoursebookForArea(receivedList, areaName, u);
                     const others = cands.filter(it => it !== used);
-                    lines.push(`• ${areaName} (${u}): hay ${cands.length} cuadros. Se usa ${who(used)}. Se ignora: ${others.map(who).join('; ')}.`);
+                    lines.push(`• ${areaDisplayName(areaName, gradeText)} (${u}): hay ${cands.length} cuadros. Se usa ${who(used)}. Se ignora: ${others.map(who).join('; ')}.`);
                 });
             });
             // Notas guardadas con la clave de un alumno pero a nombre de otra persona (cambio de claves):
@@ -5828,7 +5828,7 @@
                         if (!src) return;
                         const other = describeScoreNameConflict(getUnitObjByName(src, u), st);
                         if (other === null) return;
-                        lines.push(`• ${areaName} (${u}): en el cuadro de ${src.senderName || 'maestro sin nombre'}, la clave ${st.id} tiene la nota de "${other || 'otro nombre'}", no de "${st.name}". Esa nota NO se le pone a ${st.name}; pide al maestro que revise la nota de ${st.name} en su cuadro y lo reenvíe.`);
+                        lines.push(`• ${areaDisplayName(areaName, gradeText)} (${u}): en el cuadro de ${src.senderName || 'maestro sin nombre'}, la clave ${st.id} tiene la nota de "${other || 'otro nombre'}", no de "${st.name}". Esa nota NO se le pone a ${st.name}; pide al maestro que revise la nota de ${st.name} en su cuadro y lo reenvíe.`);
                     });
                 });
             });
@@ -5893,7 +5893,7 @@
                 return null;
             }
             if (!checkSealsBeforeExport(receivedList, [targetUnit], `el consolidado de ${targetUnit}`)) return null;
-            if (!confirmAreaSourcesBeforeExport(receivedList, [targetUnit], cls.students || [])) return null;
+            if (!confirmAreaSourcesBeforeExport(receivedList, [targetUnit], cls.students || [], cls.grade)) return null;
             const sources = CNB_AREAS.map(areaName => {
                 const src = getReceivedCoursebookForArea(receivedList, areaName, targetUnit);
                 return src ? getUnitObjByName(src, targetUnit) : null;
@@ -6924,7 +6924,7 @@
                 return;
             }
             if (!checkSealsBeforeExport(receivedList, UNIT_KEYS, 'las tarjetas')) return;
-            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [])) return;
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [], cls.grade)) return;
             const students = cls.students || [];
             if (students.length === 0) {
                 showToast('Esta sección no tiene alumnos.', 'error');
@@ -6958,7 +6958,7 @@
                 return;
             }
             if (!checkSealsBeforeExport(receivedList, UNIT_KEYS, 'las tarjetas')) return;
-            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [])) return;
+            if (!confirmAreaSourcesBeforeExport(receivedList, UNIT_KEYS, cls.students || [], cls.grade)) return;
             const headerAsset = (await loadImageAssetWithRatio('encabezado-tarjeta.png')) || (await loadImageAssetWithRatio('encabezado1.png'));
             const workbook = new ExcelJS.Workbook();
             // Diseño de la plantilla oficial "TARJETA 2DO B 2026" con márgenes mínimos: hoja oficio (Folio 8.5x13),
