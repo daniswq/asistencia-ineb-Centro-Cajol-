@@ -1023,6 +1023,11 @@
             <div class="overflow-y-auto space-y-3 min-h-0">
                 <div id="teacherAccessList" class="space-y-1.5 text-xs"></div>
                 <div class="border-t border-slate-100 pt-2.5 space-y-1.5">
+                    <h4 class="font-bold text-navy-900 text-sm">Términos de uso: quién aceptó</h4>
+                    <p class="text-[11px] text-slate-500">Cada maestro los acepta al entrar a la app. Aquí se ve la fecha y hora en que lo hizo.</p>
+                    <div id="termsAcceptList" class="space-y-1.5 text-xs"></div>
+                </div>
+                <div class="border-t border-slate-100 pt-2.5 space-y-1.5">
                     <h4 class="font-bold text-navy-900 text-sm">Secciones y maestro guía</h4>
                     <p class="text-[11px] text-slate-500">Cada sección pertenece a la cuenta que la creó. Si un maestro cambió de correo o creó otra cuenta, asígnale aquí su sección.</p>
                     <div id="sectionGuidesList" class="space-y-1.5 text-xs"></div>
@@ -11935,10 +11940,53 @@
                 renderTeacherAccessList();
                 renderSectionGuidesList();
                 refreshPendingTeachersBadge();
+                renderTermsAcceptList();
             } catch (err) {
                 document.getElementById('teacherAccessList').innerHTML = `<p class="text-crimson-600">No se pudieron cargar las cuentas: ${escapeAttr(err.code || err.message)}</p>`;
             }
         };
+
+        // Administrador: quién aceptó los Términos de uso (versión actual) y cuándo
+        async function renderTermsAcceptList() {
+            const box = document.getElementById('termsAcceptList');
+            if (!box || !isAdminUser()) return;
+            box.innerHTML = '<p class="text-slate-500">Revisando...</p>';
+            const people = teacherAccessRows.filter(r => r.aprobado !== false || r.uid === ADMIN_UID);
+            const results = await Promise.all(people.map(async (r) => {
+                try {
+                    const snap = await getDoc(doc(db, "docentes", r.uid, "terminos", `v${TERMS_VERSION}`));
+                    return { r, d: snap.exists() ? snap.data() : null };
+                } catch (err) { return { r, d: null, err: err.code || err.message }; }
+            }));
+            const fmt = (d) => {
+                const ms = (d.aceptadoServidor && typeof d.aceptadoServidor.toMillis === 'function') ? d.aceptadoServidor.toMillis() : Date.parse(d.aceptadoAt || '');
+                return Number.isNaN(ms) || !ms ? '' : new Date(ms).toLocaleString('es-GT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            };
+            const done = results.filter(x => x.d).length;
+            results.sort((a, b) => (a.d ? 1 : 0) - (b.d ? 1 : 0) || (a.r.name || a.r.email).localeCompare(b.r.name || b.r.email));
+            const rows = results.map(({ r, d, err }) => {
+                const chip = d
+                    ? `<span class="text-[10px] font-extrabold bg-emerald-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap">✓ Aceptó</span>`
+                    : err
+                        ? `<span class="text-[10px] font-bold text-crimson-700">No se pudo leer</span>`
+                        : `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded whitespace-nowrap">Pendiente</span>`;
+                return `
+                <div class="flex items-center justify-between gap-2 border border-slate-200 bg-white rounded-lg px-3 py-2">
+                    <div class="min-w-0">
+                        <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
+                        <div class="text-slate-500 truncate">${d && fmt(d) ? 'Aceptó el ' + escapeAttr(fmt(d)) : escapeAttr(r.email || r.uid)}</div>
+                    </div>
+                    <div class="shrink-0">${chip}</div>
+                </div>`;
+            }).join('');
+            box.innerHTML = `
+                <div class="flex flex-wrap gap-2">
+                    <span class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold">Aceptaron: ${done} de ${results.length}</span>
+                    ${results.length - done ? `<span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">Pendientes: ${results.length - done}</span>` : ''}
+                    <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold">Versión ${escapeAttr(TERMS_VERSION)}</span>
+                </div>
+                ${rows || '<p class="text-slate-500">No hay maestros aprobados.</p>'}`;
+        }
 
         // Administrador: ver de qué cuenta es cada sección y pasarla a otra cuenta aprobada
         function renderSectionGuidesList() {
