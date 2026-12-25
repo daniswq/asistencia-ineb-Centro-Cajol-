@@ -385,6 +385,10 @@
         .terms-body ol { list-style: decimal; }
         .terms-body li { margin: 2px 0; }
         html.theme-dark .terms-body h4 { color: #FFFFFF; }
+        .about-body h4 { font-weight: 800; color: #0B1F3F; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+        .about-body ul { list-style: disc; padding-left: 20px; }
+        .about-body li { margin: 1px 0; }
+        html.theme-dark .about-body h4 { color: #FFFFFF; }
         html.theme-dark body, html.theme-dark body.bg-slate-50 { background: #000000 !important; color: #E6EBF3; }
         html.theme-dark .app-header::after { box-shadow: 0 1px 0 #B3141E; }
         html.theme-dark body .bg-white, html.theme-dark body .bg-slate-50, html.theme-dark body .bg-slate-100, html.theme-dark body .bg-gray-50, html.theme-dark body .bg-gray-100,
@@ -598,6 +602,9 @@
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); toggleGuideInfoPopover()" class="menu-item" role="menuitem"><i data-lucide="info" class="w-4 h-4"></i> Maestro guía</button>
                             <button type="button" onclick="closeHeaderMenu(); openNewClassModal()" class="menu-item" role="menuitem"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo grado / sección</button>
+                            <div class="menu-sep"></div>
+                            <button type="button" onclick="closeHeaderMenu(); openAboutModal()" class="menu-item" role="menuitem"><i data-lucide="badge-info" class="w-4 h-4"></i> Acerca de</button>
+                            <button type="button" onclick="closeHeaderMenu(); openTermsModal(false)" class="menu-item" role="menuitem"><i data-lucide="shield-check" class="w-4 h-4"></i> Términos de uso y privacidad</button>
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); logoutTeacher()" class="menu-item menu-item-danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Cerrar sesión</button>
                         </div>
@@ -978,9 +985,24 @@
                     <input type="file" id="restoreBackupFileInput" accept="application/json,.json" onchange="restoreFullBackupJson(event)" class="hidden">
                 </div>
                 <span class="text-slate-500">Desarrollador Web / CEO: <span id="developerCeoName" class="font-semibold text-navy-900">Nelson Danilo Pérez Díaz</span></span>
-                <button type="button" onclick="openTermsModal(false)" class="text-slate-500 underline hover:text-navy-900">Términos de uso y privacidad</button>
+                <span class="flex items-center gap-3">
+                    <button type="button" onclick="openAboutModal()" class="text-slate-500 underline hover:text-navy-900">Acerca de</button>
+                    <button type="button" onclick="openTermsModal(false)" class="text-slate-500 underline hover:text-navy-900">Términos de uso y privacidad</button>
+                </span>
             </div>
         </footer>
+    </div>
+    <div id="aboutModal" onclick="if(event.target === this) closeAboutModal()" style="z-index:200" class="hidden fixed inset-0 bg-navy-950/85 flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border-t-8 border-crimson-600 max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="relative px-5 pt-5 pb-4 text-center" style="background:#0B1F3F">
+                <button type="button" onclick="closeAboutModal()" class="absolute right-3 top-3 w-8 h-8 rounded-lg flex items-center justify-center" style="color:#FFFFFF;background:rgba(255,255,255,.10)" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <img src="logoineb.png" alt="Logo INEB Centro Cajolá" class="w-20 h-20 mx-auto object-contain rounded-full p-1" style="background:#FFFFFF">
+                <h3 class="mt-3 font-extrabold text-lg leading-tight" style="color:#FFFFFF">Aula Virtual</h3>
+                <p class="text-[13px] font-semibold" style="color:#FF4D4D">INEB Centro Cajolá</p>
+                <p id="aboutVersion" class="mt-1 text-[11px]" style="color:#C9D3E3"></p>
+            </div>
+            <div id="aboutBody" class="about-body px-5 py-4 overflow-y-auto text-[13px] text-slate-700 leading-relaxed space-y-3"></div>
+        </div>
     </div>
     <div id="termsModal" style="z-index:200" class="hidden fixed inset-0 bg-navy-950/85 flex items-center justify-center p-3 sm:p-4">
         <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border-t-8 border-crimson-600 max-h-[94vh] flex flex-col">
@@ -11635,6 +11657,49 @@
             }
         }
 
+
+
+        // ===== Acerca de =====
+        const APP_VERSION = '2026.12';
+        const APP_VERSION_DATE = 'diciembre de 2026';
+        // Cuando la Dirección firme el acta de adopción, escriba aquí el número y la fecha, por ejemplo:
+        // 'Acta No. 15-2027 del 10 de enero de 2027'. Mientras esté vacío, la línea no se muestra.
+        const APP_APPROVAL = '';
+        window.openAboutModal = () => {
+            const dev = (document.getElementById('developerCeoName')?.textContent || '').trim();
+            const year = new Date().getFullYear();
+            document.getElementById('aboutVersion').textContent = `Versión ${APP_VERSION} • ${APP_VERSION_DATE}`;
+            document.getElementById('aboutBody').innerHTML = `
+                <p>Herramienta del <b>Instituto Nacional de Educación Básica Centro Cajolá</b> para registrar la asistencia, los punteos y los documentos de evaluación de los alumnos.</p>
+                <div>
+                    <h4>Qué hace</h4>
+                    <ul>
+                        <li>Asistencia diaria y reportes mensuales.</li>
+                        <li>Punteos por unidad con cálculo de zona, examen y total.</li>
+                        <li>Envío de cuadros al maestro guía; consolidados y tarjetas por unidad.</li>
+                        <li>Revisión y sello digital de la Comisión de Evaluación.</li>
+                        <li>Alumnos en riesgo, resultados y alumnos distinguidos.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Institución</h4>
+                    <p>INEB Centro Cajolá<br>Cajolá, Quetzaltenango, Guatemala</p>
+                    ${APP_APPROVAL ? `<p class="mt-1">Herramienta oficial del establecimiento según ${escapeAttr(APP_APPROVAL)}.</p>` : ''}
+                </div>
+                <div>
+                    <h4>Desarrollo</h4>
+                    <p>${dev ? `<b>${escapeAttr(dev)}</b><br>Desarrollador Web / CEO` : 'Docente del establecimiento'}</p>
+                </div>
+                <div>
+                    <h4>Soporte</h4>
+                    <p>Para corregir un dato, recuperar el acceso o reportar un problema, comuníquese con el administrador del sistema o con la Dirección del instituto.</p>
+                </div>
+                <button type="button" onclick="closeAboutModal(); openTermsModal(false)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center justify-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-crimson-600"></i> Términos de uso y privacidad</button>
+                <p class="text-[11px] text-slate-500 text-center border-t border-slate-100 pt-3">© ${year} ${escapeAttr(dev || 'Autor del Aula Virtual')}. Todos los derechos reservados.<br>El programa es obra de su autor; los datos registrados pertenecen al establecimiento.</p>`;
+            document.getElementById('aboutModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+        window.closeAboutModal = () => { document.getElementById('aboutModal').classList.add('hidden'); };
 
         // ===== Términos de uso y aviso de privacidad =====
         // Cada usuario los acepta una vez por versión. Constancia en docentes/{uid}/terminos/v{versión}.
