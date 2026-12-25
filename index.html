@@ -11699,6 +11699,9 @@
         // Cuando la Dirección firme el acta de adopción, escriba aquí el número y la fecha, por ejemplo:
         // 'Acta No. 15-2027 del 10 de enero de 2027'. Mientras esté vacío, la línea no se muestra.
         const APP_APPROVAL = '';
+        // Contacto de soporte (administrador del sistema)
+        const APP_SUPPORT_PHONE = '4105-6303';
+        const APP_SUPPORT_EMAIL = 'daniloesperez@gmail.com';
         window.openAboutModal = () => {
             const dev = (document.getElementById('developerCeoName')?.textContent || '').trim();
             const year = new Date().getFullYear();
@@ -11727,6 +11730,11 @@
                 <div>
                     <h4>Soporte</h4>
                     <p>Para corregir un dato, recuperar el acceso o reportar un problema, comuníquese con el administrador del sistema o con la Dirección del instituto.</p>
+                    <div class="mt-2 flex flex-col gap-1.5">
+                        <a href="tel:${APP_SUPPORT_PHONE.replace(/\D/g, '')}" class="flex items-center gap-2 font-semibold text-navy-900 hover:underline"><i data-lucide="phone" class="w-4 h-4 text-crimson-600"></i> ${escapeAttr(APP_SUPPORT_PHONE)}</a>
+                        <a href="https://wa.me/502${APP_SUPPORT_PHONE.replace(/\D/g, '')}" target="_blank" rel="noopener" class="flex items-center gap-2 font-semibold text-navy-900 hover:underline"><i data-lucide="message-circle" class="w-4 h-4 text-emerald-600"></i> WhatsApp</a>
+                        <a href="mailto:${escapeAttr(APP_SUPPORT_EMAIL)}" class="flex items-center gap-2 font-semibold text-navy-900 hover:underline break-all"><i data-lucide="mail" class="w-4 h-4 text-crimson-600"></i> ${escapeAttr(APP_SUPPORT_EMAIL)}</a>
+                    </div>
                 </div>
                 <button type="button" onclick="closeAboutModal(); openTermsModal(false)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs font-bold flex items-center justify-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-crimson-600"></i> Términos de uso y privacidad</button>
                 <p class="text-[11px] text-slate-500 text-center border-t border-slate-100 pt-3">© ${year} ${escapeAttr(dev || 'Autor del Aula Virtual')}. Todos los derechos reservados.<br>El programa es obra de su autor; los datos registrados pertenecen al establecimiento.</p>`;
