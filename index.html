@@ -486,6 +486,86 @@
         html.theme-dark body #gradebookTopControls > div.bg-slate-50 { background: #17233A !important; }
         html.theme-dark body .fixed.inset-0.z-50 :is(input, select, textarea):focus, html.theme-dark body .field:focus { background-color: #0E1726 !important; border-color: #7D8FB0 !important; box-shadow: 0 0 0 3px rgba(125,143,176,.2) !important; }
         html.theme-dark body .hdr-select select option { color: #E6EBF3; background: #121C2E; }
+
+        /* ================= Rediseño "Cielo" (2027): blanco, celeste claro, azul marino y rojo ================= */
+        :root { --cloud: #EBF0F8; --ink2: #13203A; --gray2: #6B7280; --pill-shadow: 0 0 16px -8px rgba(0,0,0,.28); }
+        /* Letra: Inter firme en títulos y números (también en modo oscuro) */
+        body h1, body h2, body h3, body .card-title, body .hdr-title, body .auth-brand h1, body .kpi-val,
+        body .fixed.inset-0.z-50 h3, body .fixed.inset-0.z-50 h2 { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; letter-spacing: -.02em; }
+        body h1.font-extrabold, body h2.font-bold, body h3.font-bold { letter-spacing: -.02em; }
+        body .card-title { font-size: 20px; }
+        body .kpi-val { font-size: 32px; letter-spacing: -.03em; }
+        /* Botones redondos */
+        body .btn-primary, body .btn-secondary, body .hdr-ghost, body .seg, body .seg-btn, body .field,
+        body button.rounded-xl[class*=" px-"], body button.rounded-lg[class*=" px-"], body .auth-card .field { border-radius: 9999px; }
+        body .btn-secondary { border-color: transparent; box-shadow: var(--pill-shadow); }
+        body .auth-card { border-radius: 28px; }
+        body .hdr-icon-btn { width: 40px; height: 40px; border-radius: 9999px; }
+        body .hdr-select select { border-radius: 9999px; height: 42px; }
+        body .grades-action-scroll > button.subtab.is-selected-subtab { box-shadow: none; }
+        /* Indicadores del día: tres tarjetas separadas */
+        body .kpi-row { gap: 10px; background: transparent !important; border: 0; box-shadow: none; }
+        body .kpi { border-radius: 20px; padding: 14px 16px; }
+        body .kpi + .kpi { border-left: 0; }
+        html:not(.theme-dark) body .kpi { background: var(--cloud); }
+        html.theme-dark body .kpi-row { background: transparent !important; }
+        html.theme-dark body .kpi { background: #121C2E; border: 1px solid #22304A; }
+        /* Página y tarjetas (modo claro) */
+        html:not(.theme-dark) body.bg-slate-50 { background: #FFFFFF; }
+        html:not(.theme-dark) main .bg-white.rounded-2xl { background: var(--cloud); border-color: transparent; box-shadow: none; border-radius: 24px; }
+        html:not(.theme-dark) main .bg-white.rounded-2xl .bg-white.rounded-2xl { background: #FFFFFF; border-radius: 18px; }
+        html.theme-dark main .bg-white.rounded-2xl { border-radius: 24px; }
+        html:not(.theme-dark) body .app-footer { border-top-color: transparent; }
+        /* Encabezado claro (modo claro); en modo oscuro sigue azul marino */
+        html:not(.theme-dark) body .app-header { background: linear-gradient(180deg, #D6E3F7 0%, #EEF3FA 60%, #FFFFFF 100%); color: var(--ink2); box-shadow: none; }
+        html:not(.theme-dark) body .app-header::after { display: none; }
+        html:not(.theme-dark) body .app-header .hdr-title { color: var(--ink2); }
+        html:not(.theme-dark) body .app-header #currentTeacherName { color: var(--gray2); }
+        html:not(.theme-dark) body .app-header .text-slate-400 { color: var(--gray2); }
+        html:not(.theme-dark) body .hdr-logo { box-shadow: var(--pill-shadow); }
+        html:not(.theme-dark) body .hdr-icon-btn { background: #FFFFFF; color: #0B1F3F; border-color: transparent; box-shadow: var(--pill-shadow); }
+        html:not(.theme-dark) body .hdr-icon-btn:hover { background: #F3F6FB; color: #0B1F3F; }
+        html:not(.theme-dark) body .hdr-select select { background: #FFFFFF; color: var(--ink2); border-color: transparent !important; box-shadow: var(--pill-shadow); }
+        html:not(.theme-dark) body .hdr-select select:focus { box-shadow: 0 0 0 3px rgba(11,31,63,.15) !important; }
+        html:not(.theme-dark) body .hdr-ghost { background: #FFFFFF; color: var(--ink2); border-color: transparent; box-shadow: var(--pill-shadow); font-weight: 500; }
+        html:not(.theme-dark) body .hdr-ghost:hover { background: #F3F6FB; }
+        html:not(.theme-dark) body .hdr-ghost-brass { background: #0B1F3F; color: #EBF0F8; }
+        html:not(.theme-dark) body .hdr-ghost-brass:hover { background: #14284F; }
+        html:not(.theme-dark) body .app-header .notif-badge { box-shadow: 0 0 0 2px #FFFFFF; }
+        html:not(.theme-dark) body #guideInfoBox { background: #FFFFFF; border-color: transparent; color: var(--ink2); box-shadow: var(--pill-shadow); }
+        html:not(.theme-dark) body #guideInfoBox strong { color: #0B1F3F; }
+        html:not(.theme-dark) body .app-header .ev-tab { background: rgba(255,255,255,.7); color: var(--gray2); border-color: transparent; border-radius: 9999px; font-size: 13px; font-weight: 500; }
+        html:not(.theme-dark) body .app-header .ev-tab:hover { background: #FFFFFF; color: var(--ink2); }
+        html:not(.theme-dark) body .app-header .ev-tab.is-active { background: #0B1F3F; color: #EBF0F8; font-weight: 600; }
+        html.theme-dark body .app-header .ev-tab { border-radius: 9999px; }
+        .hdr-today { font-size: 13px; color: var(--gray2); white-space: nowrap; }
+        html.theme-dark .hdr-today { color: #AEB9CC; }
+        /* Pestañas del celular: la elegida en azul marino con ícono blanco */
+        html:not(.theme-dark) body .tab-btn.is-active .tab-ico { background: #0B1F3F; color: #FFFFFF; }
+        html:not(.theme-dark) body .main-tabs { box-shadow: 0 -1px 0 #E6EAF0; border-top-color: transparent; }
+        /* Pestañas en computadora: barra de botones redondos */
+        @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+            body .main-tabs { background: transparent !important; border-bottom: 0; padding: 0 0 12px; }
+            body .main-tabs > div { gap: 4px; }
+            body .tab-btn { height: 40px; padding: 0 18px; border-radius: 9999px; }
+            body .tab-btn::after { display: none; }
+            body .tab-lbl { font-size: 15px; }
+            body .tab-btn .tab-lbl { font-weight: 500; }
+            body .tab-btn.is-active .tab-lbl { font-weight: 600; }
+            html:not(.theme-dark) body .tab-btn { color: var(--gray2); }
+            html:not(.theme-dark) body .tab-btn:hover { color: var(--ink2); background: rgba(255,255,255,.7); }
+            html:not(.theme-dark) body .tab-btn.is-active { background: #0B1F3F; color: #EBF0F8; }
+            html:not(.theme-dark) body .tab-btn.is-active .tab-ico { color: #EBF0F8; background: none !important; }
+            html.theme-dark body .tab-btn.is-active { background: #FFFFFF; color: #0B1F3F !important; }
+            html.theme-dark body .tab-btn.is-active .tab-ico { color: #0B1F3F; background: none !important; }
+        }
+        @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+            body .main-tabs { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: auto; padding: 5px; border-radius: 9999px; }
+            body .main-tabs > div { padding: 0; max-width: none; }
+            html:not(.theme-dark) body .main-tabs { background: rgba(255,255,255,.78) !important; box-shadow: var(--pill-shadow); }
+            html.theme-dark body .main-tabs { background: rgba(255,255,255,.07) !important; }
+            body .app-header > div:first-child { padding-top: 16px; padding-bottom: 14px; }
+        }
         
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -623,6 +703,7 @@
                             <span id="avNotifSelector" class="notif-badge hidden" title="Hay avisos nuevos en otro grado: ábralo aquí">0</span>
                             <i data-lucide="chevron-down" class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
                         </div>
+                        <span id="hdrToday" class="hdr-today hidden sm:inline"></span>
                     </div>
                     <div class="hdr-actions flex items-stretch gap-2 w-full sm:w-auto shrink-0">
                         <button type="button" id="btnEmergencyModule" onclick="openEmergencyModule()" class="hidden hdr-ghost flex-1 sm:flex-none shrink-0 justify-center" title="Comisión de Emergencia" aria-label="Comisión de Emergencia">
@@ -14668,6 +14749,8 @@
             const todayRec = classAttendance[today] || {};
             const presentToday = activeStudents.filter(s => todayRec[s.id]?.status === 'ASISTENTE').length;
             document.getElementById('statTotal').textContent = activeStudents.length;
+            const hdrToday = document.getElementById('hdrToday');
+            if (hdrToday) { const t = new Date().toLocaleDateString('es-GT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); hdrToday.textContent = t.charAt(0).toUpperCase() + t.slice(1); }
             document.getElementById('statPresent').textContent = presentToday;
             document.getElementById('statAbsent').textContent = Math.max(0, activeStudents.length - presentToday);
             populateExportMonthSelector();
