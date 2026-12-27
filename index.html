@@ -487,6 +487,13 @@
         /* ================= Diseño de computadora (2027): franja azul marino, barra flotante y página blanca ================= */
         .pc-hero-title em { font-style: normal; color: #E41E26; }
         .pc-hero-ann { display: none; }
+        /* Cuadro de notas: nombre de cada actividad debajo de A1, A2… (solo computadora) */
+        .act-th-name { display: none; }
+        @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+            .act-th-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+                margin: 3px auto 0; max-width: 92px; font-size: 10px; font-weight: 600; line-height: 1.2; opacity: .92; text-transform: none; letter-spacing: 0; white-space: normal; word-break: break-word; }
+            #gradesTableHead th:has(.act-th-name) { min-width: 76px; vertical-align: top; }
+        }
         @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
             body h1, body h2, body h3, body .card-title, body .hdr-title, body .kpi-val,
             body .fixed.inset-0.z-50 h3, body .fixed.inset-0.z-50 h2 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -.02em; }
@@ -5495,6 +5502,7 @@
                 <th onclick="openActivityDetailModal(${idx})" class="py-2 px-1 text-center border-l border-white/20 min-w-[46px] cursor-pointer hover:brightness-95 transition-all" title="${escapeAttr(`Toca para ver: ${a.name} (${a.max} pts)`)}">
                     <div class="text-[10px] font-extrabold underline decoration-amber-300">A${idx + 1}</div>
                     <div class="text-[10px] font-bold text-amber-200">${escapeAttr(a.max)}</div>
+                    <div class="act-th-name">${escapeAttr(a.name)}</div>
                 </th>
             `).join('');
             headEl.innerHTML = `
