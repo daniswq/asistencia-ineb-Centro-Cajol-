@@ -494,8 +494,9 @@
         .act-th-name { display: none; }
         @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
             .act-th-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
-                margin: 3px auto 0; max-width: 92px; font-size: 10px; font-weight: 600; line-height: 1.2; opacity: .92; text-transform: none; letter-spacing: 0; white-space: normal; word-break: break-word; }
-            #gradesTableHead th:has(.act-th-name) { min-width: 76px; vertical-align: top; }
+                margin: 0 auto 2px; max-width: 92px; font-size: 10.5px; font-weight: 700; line-height: 1.2; text-transform: none; letter-spacing: 0; white-space: normal; word-break: break-word; }
+            #gradesTableHead th:has(.act-th-name) { min-width: 76px; }
+            .act-th-code { display: none; }
         }
         @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
             body h1, body h2, body h3, body .card-title, body .hdr-title, body .kpi-val,
@@ -5515,9 +5516,9 @@
             }
             const actHeaders = unitObj.activities.map((a, idx) => `
                 <th onclick="openActivityDetailModal(${idx})" class="py-2 px-1 text-center border-l border-white/20 min-w-[46px] cursor-pointer hover:brightness-95 transition-all" title="${escapeAttr(`Toca para ver: ${a.name} (${a.max} pts)`)}">
-                    <div class="text-[10px] font-extrabold underline decoration-amber-300">A${idx + 1}</div>
-                    <div class="text-[10px] font-bold text-amber-200">${escapeAttr(a.max)}</div>
+                    <div class="act-th-code text-[10px] font-extrabold underline decoration-amber-300">A${idx + 1}</div>
                     <div class="act-th-name">${escapeAttr(a.name)}</div>
+                    <div class="text-[10px] font-bold text-amber-200">${escapeAttr(a.max)}</div>
                 </th>
             `).join('');
             headEl.innerHTML = `
