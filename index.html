@@ -120,6 +120,12 @@
             -webkit-font-smoothing: antialiased;
         }
         body.bg-slate-50 { background: var(--paper); }
+        /* iPhone/iPad: sin el rebote que deja ver un espacio blanco al deslizar arriba o abajo.
+           (-webkit-touch-callout solo existe en Safari de iOS: Android y computadora no cambian) */
+        @supports (-webkit-touch-callout: none) {
+            html, body { overscroll-behavior-y: none; }
+            html { background: var(--navy); }
+        }
         [data-folder-item].fi-dark .fi-text, [data-folder-item].fi-dark .fi-pill { color: #fff; }
         [data-folder-item].fi-dark .fi-pill { border-color: rgba(255,255,255,.6); }
         /* PC: textos y espacios un poco más grandes, proporcionales en todo el diseño */
