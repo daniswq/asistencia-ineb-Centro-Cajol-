@@ -497,6 +497,25 @@
         .pc-hero-ann { display: none; }
         /* Cuadro de notas: nombre de cada actividad debajo de A1, A2… (solo computadora) */
         .act-th-name { display: none; }
+        /* Evaluación > Ver el cuadro completo: en computadora, igual que el cuadro de Punteos y a pantalla completa */
+        #cuadroViewBody .cv-pc { display: none; }
+        @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+            #cuadroViewBody .cv-pc { display: block; }
+            #cuadroViewBody .cv-phone { display: none; }
+            #cuadroViewModal { padding: 24px; }
+            #cuadroViewModal > div { max-width: 1600px; height: 100%; max-height: none !important; border-radius: 20px; }
+            #cuadroViewModal #cuadroViewTitle { font-size: 20px; }
+            #cuadroViewModal #cuadroViewSub { font-size: 13px; }
+            #cuadroViewBody { padding: 16px 20px; }
+            #cuadroViewBody .cv-pc th:has(.act-th-name) { min-width: 76px; }
+            /* mismos detalles que el cuadro de Punteos */
+            html:not(.theme-dark) #cuadroViewBody .cv-pc.bg-white { background: #F3F5F9; border: 1px solid #DCE2EC; border-radius: 20px; }
+            #cuadroViewBody .cv-pc table { border-collapse: separate; border-spacing: 0; }
+            #cuadroViewBody .cv-pc thead th { text-transform: none; font-size: 12px; font-weight: 600; letter-spacing: .03em; border-bottom: 3px solid var(--brass); padding-top: 12px; padding-bottom: 12px; }
+            #cuadroViewBody .cv-pc input[type="number"]::-webkit-inner-spin-button,
+            #cuadroViewBody .cv-pc input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+            #cuadroViewBody .cv-pc input[type="number"] { -moz-appearance: textfield; opacity: 1; }
+        }
         @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
             .act-th-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
                 margin: 0 auto 2px; max-width: 92px; font-size: 10.5px; font-weight: 700; line-height: 1.2; text-transform: none; letter-spacing: 0; white-space: normal; word-break: break-word; }
@@ -9967,11 +9986,45 @@
                     <td class="${td} font-extrabold ${low ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50'}">${t ? escapeAttr(fmt(t.total)) : ''}</td>
                 </tr>`;
             }).join('');
+            // Computadora: el cuadro se ve igual que en Punteos (mismos colores, nombres de actividades y casillas)
+            const subj = getSubjectHeaderStyle((item.courseName || '').trim());
+            const pcHead = `<tr>
+                    <th class="py-2.5 px-2 text-center sticky left-0 z-10" style="background-color: ${subj.bg}; color: ${subj.text};">No.</th>
+                    <th class="py-2.5 px-2.5 min-w-[165px]">Estudiante</th>
+                    ${acts.map((a, i) => `<th class="py-2 px-1 text-center border-l border-white/20 min-w-[76px]"><div class="act-th-name">${escapeAttr((a && a.name) || 'Actividad ' + (i + 1))}</div><div class="text-[10px] font-bold text-amber-200">${escapeAttr(String(Number(a && a.max) || 0))}</div></th>`).join('')}
+                    <th class="py-2.5 px-1.5 text-center border-l border-white/25 min-w-[48px]" style="background-color: rgba(0,0,0,0.16);"><div class="text-[9px] opacity-90">ZONA</div><div class="text-[11px] font-extrabold">${zonaMax}</div></th>
+                    <th class="py-2.5 px-1.5 text-center border-l border-white/25 min-w-[54px]"><div class="text-[9px] opacity-90">FINAL</div><div class="text-[11px] font-extrabold text-amber-200">${examMax}</div></th>
+                    <th class="py-2.5 px-2 text-center border-l border-white/25 min-w-[54px]" style="background-color:#0B1F3F"><div class="text-[9px] text-white/90">TOTAL</div><div class="text-[11px] font-extrabold text-white">${zonaMax + examMax}</div></th>
+                </tr>`;
+            const box = (v, w) => `<input type="number" disabled value="${escapeAttr(fmt(v))}" class="grade-grid-input ${w} py-1 px-1 text-center font-bold text-xs rounded border border-slate-300 bg-white disabled:bg-white disabled:text-navy-900">`;
+            const pcRows = studentsByClave(sec.cls.students).map((stu) => {
+                const isActive = stu.active !== false;
+                const e = resolveStudentScoreEntry(uObj, stu) || {};
+                const a = Array.isArray(e.acts) ? e.acts : [];
+                const has = hasStudentScoreInUnit(uObj, stu);
+                const t = has ? computeStudentGradeTotals(uObj, stu) : { zona: 0, total: 0 };
+                return `<tr class="${isActive ? '' : 'bg-slate-100/80 opacity-65'}">
+                    <td class="py-2 px-2 text-center font-bold text-navy-900 sticky left-0 bg-white z-10">${escapeAttr(stu.id)}</td>
+                    <td class="py-2 px-2.5 font-semibold text-navy-900 whitespace-nowrap">${escapeAttr(stu.name || '')}${isActive ? '' : ' <span class="text-[9px] text-amber-800">(Retirado)</span>'}</td>
+                    ${Array.from({ length: 10 }, (_, i) => `<td class="p-1 text-center border-l border-slate-200">${box(a[i], 'w-11')}</td>`).join('')}
+                    <td class="py-2 px-1.5 text-center font-extrabold text-navy-900 bg-slate-100/90 border-l border-slate-300">${escapeAttr(fmt(t.zona))}</td>
+                    <td class="p-1 text-center border-l border-slate-200">${box(e.exam, 'w-12')}</td>
+                    <td class="py-2 px-2 text-center font-extrabold border-l border-slate-300 ${Number(t.total) < 60 ? 'text-crimson-600 bg-red-50' : 'text-navy-900 bg-emerald-50/70'}">${escapeAttr(fmt(t.total))}</td>
+                </tr>`;
+            }).join('');
             document.getElementById('cuadroViewTitle').textContent = `${(item.courseName || '').trim()} • ${evSectionLabel(sec.cls)}`;
             document.getElementById('cuadroViewSub').textContent = `${unit} • Maestro: ${item.senderName || ''}${sentAtOf(item, unit) ? ' • enviado ' + sentAtOf(item, unit) : ''}`;
             document.getElementById('cuadroViewBody').innerHTML = `
+                <div class="cv-phone">
                 <table class="border-collapse text-[11px] min-w-full"><thead>${head}</thead><tbody>${rows || `<tr><td colspan="15" class="${td} text-slate-500">Sin alumnos.</td></tr>`}</tbody></table>
-                <p class="text-[10px] text-slate-500 mt-2">Deslice hacia los lados para ver todas las actividades.</p>`;
+                <p class="text-[10px] text-slate-500 mt-2">Deslice hacia los lados para ver todas las actividades.</p>
+                </div>
+                <div class="cv-pc bg-white rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="text-[10px]" style="background-color: ${subj.bg}; color: ${subj.text};">${pcHead}</thead>
+                        <tbody class="divide-y divide-slate-200">${pcRows || '<tr><td colspan="15" class="py-3 text-center text-slate-500">Sin alumnos.</td></tr>'}</tbody>
+                    </table>
+                </div>`;
             document.getElementById('cuadroViewModal').classList.remove('hidden');
             lucide.createIcons();
         };
