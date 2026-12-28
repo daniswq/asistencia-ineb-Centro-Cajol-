@@ -12781,7 +12781,14 @@
                 const myGuideClass = currentUser ? catalogClasses.find(c => c.guideUid === currentUser.uid) : null;
                 activeClassId = myGuideClass ? myGuideClass.id : catalogClasses[0].id;
             }
-            selector.innerHTML = catalogClasses.map(c => `<option value="${escapeAttr(c.id)}" ${c.id === activeClassId ? 'selected' : ''}>${escapeAttr(c.grade)} - ${escapeAttr(c.section)}</option>`).join('');
+            // Orden: 1ro Básico A, B, C…, luego 2do Básico A, B…, luego 3ro Básico ("Sección A" y "A" cuentan igual)
+            const ordered = [...catalogClasses].sort((x, y) => {
+                const gx = ncGradeNumber(x.grade) || 99, gy = ncGradeNumber(y.grade) || 99;
+                if (gx !== gy) return gx - gy;
+                return ncSectionKey(x.section).localeCompare(ncSectionKey(y.section), 'es', { numeric: true })
+                    || String(x.grade || '').localeCompare(String(y.grade || ''), 'es', { numeric: true });
+            });
+            selector.innerHTML = ordered.map(c => `<option value="${escapeAttr(c.id)}" ${c.id === activeClassId ? 'selected' : ''}>${escapeAttr(c.grade)} - ${escapeAttr(c.section)}</option>`).join('');
             renderAllUI();
             avRender(true);
         }
