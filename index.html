@@ -11502,6 +11502,31 @@
             else startVoiceAttendance();
         };
 
+        // iPhone no hace sonido al empezar ni al terminar el dictado (Android sí, lo pone el sistema).
+        // En iPhone la app hace dos tonos cortos parecidos: uno que sube al empezar y uno que baja al terminar.
+        let voiceBeepCtx = null;
+        function voiceBeep(up) {
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                if (!voiceBeepCtx) voiceBeepCtx = new AC();
+                const ctx = voiceBeepCtx;
+                if (ctx.state === 'suspended') ctx.resume();
+                const t = ctx.currentTime + 0.02;
+                const notes = up ? [880, 1320] : [1320, 880];
+                notes.forEach((f, i) => {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.type = 'sine'; o.frequency.value = f;
+                    const st = t + i * 0.11;
+                    g.gain.setValueAtTime(0.0001, st);
+                    g.gain.exponentialRampToValueAtTime(0.35, st + 0.015);
+                    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.1);
+                    o.connect(g).connect(ctx.destination);
+                    o.start(st); o.stop(st + 0.12);
+                });
+            } catch (_) {}
+        }
+
         function startVoiceAttendance() {
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRec) {
@@ -11572,6 +11597,7 @@
                 window.stopVoiceAttendance();
             };
             speechRecognition.onend = async () => {
+                if (iosVoice) voiceBeep(false);
                 const hadSession = isListeningVoice;
                 isListeningVoice = false;
                 btnText.textContent = 'Voz';
@@ -11586,6 +11612,7 @@
                 }
             };
             try {
+                if (iosVoice) voiceBeep(true);
                 speechRecognition.start();
             } catch (_) {
                 isListeningVoice = false;
