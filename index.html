@@ -11657,9 +11657,32 @@
         };
 
         window.toggleVoiceAttendance = () => {
-            if (isListeningVoice) window.stopVoiceAttendance();
+            if (isListeningVoice) finishVoiceAttendance();
             else startVoiceAttendance();
         };
+
+        // "Detener": deja de escuchar y aplica lo que se alcanzó a decir (como cuando el dictado termina solo).
+        // "Cerrar", cambiar de pestaña o de sección siguen descartando lo dictado.
+        function finishVoiceAttendance() {
+            const rec = speechRecognition;
+            const applyNow = async () => {
+                const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
+                window.stopVoiceAttendance();
+                const statusLabel = document.getElementById('voiceStatusLabel');
+                if (spoken) {
+                    await applyVoiceAttendanceCommand(spoken);
+                    if (statusLabel) statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
+                } else if (statusLabel) statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
+            };
+            if (!rec) { applyNow(); return; }
+            document.getElementById('btnVoiceText').textContent = 'Voz';
+            const statusLabel = document.getElementById('voiceStatusLabel');
+            if (statusLabel) statusLabel.textContent = 'Aplicando lo dictado...';
+            // Al detenerse, el teléfono entrega lo último que oyó y la app lo aplica (onend).
+            // Si el teléfono no avisa que terminó, se aplica igual a los 2.5 segundos.
+            setTimeout(() => { if (speechRecognition === rec && isListeningVoice) applyNow(); }, 2500);
+            try { rec.stop(); } catch (_) { applyNow(); }
+        }
 
         // iPhone no hace sonido al empezar ni al terminar el dictado (Android sí, lo pone el sistema).
         // En iPhone la app hace dos tonos cortos parecidos: uno que sube al empezar y uno que baja al terminar.
