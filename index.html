@@ -104,7 +104,7 @@
             };
         })();
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" integrity="sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA" crossorigin="anonymous"></script>
     <!-- Excel y PDF se guardan dentro de la app (carpeta vendor) para no depender de un servidor externo que algunas redes o antivirus bloquean -->
     <script src="vendor/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"></script>
     <style>
@@ -1953,6 +1953,7 @@
         let isScanning = false;
         let attendanceStream = null;
         let scanAnimationFrame = null;
+        let cameraStarting = false;
         let attendanceFacingMode = 'environment';
         let lastDetectedCooldown = {};
 
@@ -11527,7 +11528,9 @@
             voiceLatestHeard = '';
             isListeningVoice = true;
             speechRecognition = new SpeechRec();
-            speechRecognition.lang = 'es-GT';
+            // iPhone (Safari) no siempre tiene "español de Guatemala": allí se usa español de México, que entiende igual
+            const iosVoice = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none');
+            speechRecognition.lang = iosVoice ? 'es-MX' : 'es-GT';
             speechRecognition.interimResults = true;
             speechRecognition.maxAlternatives = 1;
             speechRecognition.onresult = (event) => {
@@ -11556,6 +11559,12 @@
                     'no-speech': 'No se escuchó nada. Acércate al micrófono e intenta de nuevo.',
                     'language-not-supported': 'El idioma español no está disponible en este navegador. Usa Google Chrome o Microsoft Edge.'
                 };
+                if (iosVoice) Object.assign(msgs, {
+                    'not-allowed': 'El micrófono está bloqueado. Vaya a Ajustes > Safari > Micrófono y elija "Permitir", luego recargue la página.',
+                    'service-not-allowed': 'Para dictar con la voz en iPhone, active el dictado: Ajustes > General > Teclado > "Activar dictado".',
+                    'network': 'El dictado por voz necesita internet. Revise su conexión e intente de nuevo.',
+                    'language-not-supported': 'El dictado en español no está disponible. Revise Ajustes > General > Teclado > Dictado.'
+                });
                 const msg = msgs[code] || ('Error de micrófono: ' + code);
                 statusLabel.textContent = msg;
                 transcriptEl.textContent = '';
@@ -13011,6 +13020,48 @@
         };
 
         window.toggleAttendanceCamera = () => isScanning ? stopAttendanceCamera() : startAttendanceCamera();
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'hidden') return;
+            if (isScanning) stopAttendanceCamera();
+            if (regStream) { stopRegCamera(); try { photoEl('Video').classList.add('hidden'); } catch (_) {} }
+        });
+
+        // Abre la cámara. Si el teléfono no acepta la resolución pedida (pasa en algunos iPhone), prueba con algo más simple.
+        async function openCameraStream(facing) {
+            const tries = [
+                { video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+                { video: { facingMode: facing }, audio: false },
+                { video: true, audio: false }
+            ];
+            let lastErr = null;
+            for (const c of tries) {
+                try { return await navigator.mediaDevices.getUserMedia(c); }
+                catch (err) {
+                    lastErr = err;
+                    // Si el permiso está negado, no tiene caso seguir probando
+                    if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) break;
+                }
+            }
+            throw lastErr || new Error('camara');
+        }
+        // Espera a que el video tenga imagen antes de reproducirlo (en iPhone a veces queda negro si no)
+        async function playCameraVideo(video, stream) {
+            video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', ''); video.muted = true;
+            video.srcObject = stream;
+            if (video.readyState < 1) await new Promise(r => { video.onloadedmetadata = () => r(); setTimeout(r, 3000); });
+            await video.play();
+        }
+        function cameraErrorMessage(err) {
+            const n = err && err.name;
+            const ios = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'Este navegador no permite usar la cámara. En iPhone use Safari.';
+            if (n === 'NotAllowedError' || n === 'SecurityError') return ios
+                ? 'La cámara está bloqueada. Vaya a Ajustes > Safari > Cámara y elija "Permitir", luego recargue la página.'
+                : 'La cámara está bloqueada. Toque el candado junto a la dirección y permita la cámara.';
+            if (n === 'NotReadableError' || n === 'AbortError') return 'Otra aplicación está usando la cámara. Ciérrela e intente de nuevo.';
+            if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No se encontró una cámara disponible.';
+            return 'No se pudo acceder a la cámara. Intente de nuevo.';
+        }
 
         async function startAttendanceCamera() {
             const cls = getActiveClass();
@@ -13018,23 +13069,28 @@
             window.stopVoiceAttendance();
             rebuildFaceMatcher();
             if (!faceMatcher) { showToast('Registra rostros válidos de alumnos activos primero.', 'error'); return; }
+            if (cameraStarting) return;
+            cameraStarting = true;
+            stopRegCamera();   // iPhone solo deja usar la cámara en un lugar a la vez
             try {
-                attendanceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: attendanceFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+                attendanceStream = await openCameraStream(attendanceFacingMode);
                 const video = document.getElementById('attendanceVideo');
-                video.srcObject = attendanceStream;
-                await video.play();
+                await playCameraVideo(video, attendanceStream);
                 document.getElementById('videoPlaceholder').classList.add('hidden');
                 document.getElementById('btnToggleCameraText').textContent = 'Detener Cámara';
                 isScanning = true;
                 detectLoop();
-            } catch (_) {
-                showToast('No se pudo acceder a la cámara.', 'error');
+            } catch (err) {
+                if (attendanceStream) { attendanceStream.getTracks().forEach(t => t.stop()); attendanceStream = null; }
+                showToast(cameraErrorMessage(err), 'error');
+            } finally {
+                cameraStarting = false;
             }
         }
 
         function stopAttendanceCamera() {
             isScanning = false;
-            if (scanAnimationFrame) { cancelAnimationFrame(scanAnimationFrame); scanAnimationFrame = null; }
+            if (scanAnimationFrame) { clearTimeout(scanAnimationFrame); scanAnimationFrame = null; }
             if (attendanceStream) { attendanceStream.getTracks().forEach(t => t.stop()); attendanceStream = null; }
             const video = document.getElementById('attendanceVideo');
             video.srcObject = null;
@@ -13049,10 +13105,10 @@
             const video = document.getElementById('attendanceVideo');
             const canvas = document.getElementById('attendanceCanvas');
             const cls = getActiveClass();
-            if (video.readyState === 4 && cls && faceMatcher) {
+            if (video.readyState >= 2 && cls && faceMatcher) {
                 const displaySize = { width: video.clientWidth, height: video.clientHeight };
                 if (displaySize.width > 0 && displaySize.height > 0) {
-                    faceapi.matchDimensions(canvas, displaySize);
+                    if (canvas.width !== displaySize.width || canvas.height !== displaySize.height) faceapi.matchDimensions(canvas, displaySize);
                     const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
                     const resized = faceapi.resizeResults(detections, displaySize);
                     const ctx = canvas.getContext('2d');
@@ -13072,7 +13128,8 @@
                     }
                 }
             }
-            scanAnimationFrame = requestAnimationFrame(detectLoop);
+            // Una revisión cada ~0.35 s: suficiente para reconocer rostros sin trabar el teléfono (iPhone se calentaba y se trababa)
+            if (isScanning) scanAnimationFrame = setTimeout(detectLoop, 350);
         }
 
         async function markStudentPresent(student) {
@@ -13103,16 +13160,17 @@
             try {
                 stopRegCamera();
                 regPhotoTarget = target === 'edit' ? 'edit' : 'reg';
-                regStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: regFacingMode }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+                if (isScanning) stopAttendanceCamera();   // iPhone solo deja usar la cámara en un lugar a la vez
+                regStream = await openCameraStream(regFacingMode);
                 const video = photoEl('Video');
-                video.srcObject = regStream;
-                await video.play();
+                await playCameraVideo(video, regStream);
                 photoEl('MediaContainer').classList.remove('hidden');
                 video.classList.remove('hidden');
                 photoEl('PreviewImg').classList.add('hidden');
                 photoEl('CameraControls').classList.remove('hidden');
-            } catch (_) {
-                showToast('No se pudo abrir la cámara.', 'error');
+            } catch (err) {
+                stopRegCamera();
+                showToast(cameraErrorMessage(err), 'error');
             }
         };
 
