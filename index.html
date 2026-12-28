@@ -11401,12 +11401,33 @@
                 .trim();
         }
 
+        // Números dichos en palabras ("el tres", "número veinticinco") se entienden como número de lista.
+        const VOICE_NUM_WORDS = (() => {
+            const u = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince',
+                'dieciseis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidos', 'veintitres', 'veinticuatro', 'veinticinco',
+                'veintiseis', 'veintisiete', 'veintiocho', 'veintinueve'];
+            const m = {};
+            u.forEach((w, n) => { if (n > 0) m[w] = n; });
+            m.primero = 1; m.veintiun = 21;
+            [['treinta', 30], ['cuarenta', 40], ['cincuenta', 50], ['sesenta', 60]].forEach(([w, n]) => {
+                m[w] = n;
+                for (let k = 1; k <= 9; k++) m[`${w} y ${u[k]}`] = n + k;
+            });
+            return Object.keys(m).sort((x, y) => y.length - x.length).map(k => [new RegExp(`(^| )${k}(?= |$)`, 'g'), String(m[k])]);
+        })();
+        function voiceNumbersToDigits(norm) {
+            let t = norm;
+            VOICE_NUM_WORDS.forEach(([rx, n]) => { t = t.replace(rx, `$1${n}`); });
+            return t;
+        }
+
         function matchStudentsFromPhrase(phrase, students) {
-            const normPhrase = normalizeText(phrase);
+            const normPhrase = voiceNumbersToDigits(normalizeText(phrase));
             if (!normPhrase) return [];
             const tokens = normPhrase.split(' ');
             const normalizedTokens = tokens.map(t => (/^\d+$/.test(t) ? String(parseInt(t, 10)) : t));
             const matchedIds = new Set();
+            const partial = new Map();
             students.forEach((student) => {
                 const normName = normalizeText(student.name);
                 const normId = normalizeText(student.id);
@@ -11417,15 +11438,17 @@
                     return;
                 }
                 if (normName && normPhrase.includes(normName)) {
-                    matchedIds.add(student.id);
+                    partial.set(student.id, new Set(nameParts.filter(part => part.length >= 3).concat(['\u0000nombre-completo'])));
                     return;
                 }
-                for (const part of nameParts) {
-                    if (part.length >= 3 && tokens.includes(part)) {
-                        matchedIds.add(student.id);
-                        break;
-                    }
-                }
+                const hit = new Set(nameParts.filter(part => part.length >= 3 && tokens.includes(part)));
+                if (hit.size) partial.set(student.id, hit);
+            });
+            // Si se dijo "Juan Carlos", no marcar también a "Juan José": se queda el alumno que coincide en más partes del nombre.
+            partial.forEach((hit, id) => {
+                const coveredByOther = Array.from(partial.entries()).some(([otherId, otherHit]) =>
+                    otherId !== id && otherHit.size > hit.size && Array.from(hit).every(t => otherHit.has(t)));
+                if (!coveredByOther) matchedIds.add(id);
             });
             return Array.from(matchedIds);
         }
@@ -11450,68 +11473,121 @@
             cls.students.filter(s => s.active === false).forEach((s) => {
                 delete classAttendance[today][s.id];
             });
-            const hasNoneKeyword = /\b(nadie|ninguno|ninguna|ningun|cero|nadie asistio|ninguno asistio|nadie bino|nadie vino|no asistio nadie|no vino nadie)\b/.test(norm);
-            const hasAllKeyword = !hasNoneKeyword && /\b(todos|todas|todo el mundo|la clase completa|presentes todos|todos vinieron|todos binieron|todos asistieron|todos estan aqui|todos estan presentes)\b/.test(norm);
-            const splitExceptMatch = norm.match(/\b(excepto|menos|salvo|fuera de|sin)\b([\s\S]*)/);
-            const splitAbsentOnlyMatch = !hasAllKeyword && !hasNoneKeyword
-                ? norm.match(/\b(falta|faltan|falto|faltaron|ausente|ausentes|no vino|no vinieron|no bino|no binieron|no asistio|no asistieron)\b([\s\S]*)/)
-                : null;
-            let absentIds = [];
-            let presentIds = [];
-            if (hasNoneKeyword) {
-                activeStudents.forEach((s) => {
-                    classAttendance[today][s.id] = { status: 'INASISTENTE', time: '--:--' };
-                    absentIds.push(s.id);
-                });
-            } else if (hasAllKeyword && splitExceptMatch) {
-                absentIds = matchStudentsFromPhrase(splitExceptMatch[2] || '', activeStudents);
-                activeStudents.forEach((s) => {
-                    if (absentIds.includes(s.id)) {
-                        classAttendance[today][s.id] = { status: 'INASISTENTE', time: '--:--' };
+            // Se pueden decir varias cosas en una sola frase separándolas con "pero", "además" o "también".
+            // Lo que se nombra en una parte no lo cambian "todos", "nadie" ni "los demás" de otra parte.
+            const RX_NONE = /\b(nadie|ninguno|ninguna|ningun|cero|nadie asistio|ninguno asistio|nadie bino|nadie vino|no asistio nadie|no vino nadie)\b/;
+            const RX_ALL = /\b(todos|todas|todo el mundo|la clase completa|presentes todos|todos vinieron|todos binieron|todos asistieron|todos estan aqui|todos estan presentes)\b/;
+            const RX_ABSENT = /\b(falta|faltan|falto|faltaron|ausente|ausentes|no vino|no vinieron|no bino|no binieron|no asistio|no asistieron)\b/;
+            const RX_REST = /\b(todos los demas|todas las demas|los demas|las demas|el resto|los otros|las otras)\b/;
+            const RX_CLEAR_ALL = /\b(borrar todo|borra todo|borrar la lista|borra la lista|limpiar todo|limpia todo|limpiar la lista|limpia la lista|empezar de nuevo|empecemos de nuevo|reiniciar|reinicia)\b/;
+            const RX_CLEAR = /\b(borrar|borra|borre|quitar|quita|quite|desmarcar|desmarca|desmarque)\b([\s\S]*)/;
+            const RX_PERMISO = /\b(con permiso|tiene permiso|tienen permiso|pidio permiso|pidieron permiso|permiso|permisos|excusa|excusado|excusada|excusados|justificado|justificada|justificados)\b/;
+            const RX_CMD_WORD = /\b(todos|todas|menos|excepto|salvo|sin|fuera de|falta|faltan|falto|faltaron|ausente|ausentes|no vino|no vinieron|no asistio|no asistieron|presente|presentes|vino|vinieron|asistio|asistieron|llego|llegaron|los demas|las demas|el resto|los otros|las otras)\b/;
+            const res = { present: new Set(), absent: new Set(), permiso: new Set(), cleared: new Set(), clearedAll: false, none: false, all: false, unknown: false };
+            const mentioned = new Set();
+            const mark = (id, st, named) => {
+                ['present', 'absent', 'permiso', 'cleared'].forEach(k => res[k].delete(id));
+                res[st].add(id);
+                if (named) mentioned.add(id);
+                if (st === 'cleared') delete classAttendance[today][id];
+                else if (st === 'present') classAttendance[today][id] = { status: 'ASISTENTE', time: timeStr };
+                else if (st === 'absent') classAttendance[today][id] = { status: 'INASISTENTE', time: '--:--' };
+                else classAttendance[today][id] = { status: 'PERMISO', time: timeStr };
+            };
+            const others = (skip) => activeStudents.filter(s => !mentioned.has(s.id) && !skip.includes(s.id));
+            const applyBase = (c, skip) => {
+                const named = (txt) => matchStudentsFromPhrase(txt, activeStudents).filter(id => !skip.includes(id));
+                const rest = c.match(RX_REST);
+                if (rest && !RX_NONE.test(c)) {
+                    const head = c.slice(0, rest.index);
+                    const restAbsent = RX_ABSENT.test(c.slice(rest.index));
+                    const headAbsent = RX_ABSENT.test(head);
+                    const ids = named(head);
+                    const namedSt = headAbsent ? 'absent' : (restAbsent ? 'present' : 'absent');
+                    ids.forEach(id => mark(id, namedSt, true));
+                    others(skip).forEach(s => mark(s.id, restAbsent ? 'absent' : 'present', false));
+                    return;
+                }
+                const hasNone = RX_NONE.test(c);
+                const hasAll = !hasNone && RX_ALL.test(c);
+                const except = c.match(/\b(excepto|menos|salvo|fuera de|sin)\b([\s\S]*)/);
+                const absentOnly = !hasAll && !hasNone ? c.match(RX_ABSENT) : null;
+                if (hasNone) {
+                    res.none = true;
+                    others(skip).forEach(s => mark(s.id, 'absent', false));
+                } else if (hasAll && except) {
+                    res.all = true;
+                    const ids = named(except[2] || '');
+                    if (!ids.length && (except[2] || '').trim()) res.unknown = true;
+                    ids.forEach(id => mark(id, 'absent', true));
+                    others(skip).forEach(s => mark(s.id, 'present', false));
+                } else if (hasAll) {
+                    res.all = true;
+                    others(skip).forEach(s => mark(s.id, 'present', false));
+                } else if (absentOnly) {
+                    const ids = named(c.slice(absentOnly.index + absentOnly[0].length) || c);
+                    const ids2 = ids.length ? ids : named(c);
+                    if (!ids2.length) res.unknown = true;
+                    ids2.forEach(id => mark(id, 'absent', true));
+                } else {
+                    const ids = named(c);
+                    if (!ids.length && !skip.length) res.unknown = true;
+                    ids.forEach(id => mark(id, 'present', true));
+                }
+            };
+            const clauses = norm.split(/\b(?:pero|ademas|tambien|y tambien|luego)\b/).map(c => c.trim()).filter(Boolean);
+            clauses.forEach((c) => {
+                if (RX_CLEAR_ALL.test(c)) {
+                    res.clearedAll = true;
+                    activeStudents.forEach(s => mark(s.id, 'cleared', true));
+                    return;
+                }
+                const del = c.match(RX_CLEAR);
+                if (del) {
+                    const ids = matchStudentsFromPhrase(del[2] || '', activeStudents);
+                    if (!ids.length) res.unknown = true;
+                    ids.forEach(id => mark(id, 'cleared', true));
+                    return;
+                }
+                let base = c;
+                let permisoIds = [];
+                const pm = c.match(RX_PERMISO);
+                if (pm) {
+                    const before = c.slice(0, pm.index).trim();
+                    const after = c.slice(pm.index + pm[0].length).trim();
+                    const cmdAfter = after.match(RX_CMD_WORD);
+                    const afterNames = cmdAfter ? after.slice(0, cmdAfter.index) : after;
+                    permisoIds = matchStudentsFromPhrase(afterNames, activeStudents);
+                    if (permisoIds.length) {
+                        base = (before + ' ' + after.slice(afterNames.length)).trim();
                     } else {
-                        classAttendance[today][s.id] = { status: 'ASISTENTE', time: timeStr };
-                        presentIds.push(s.id);
+                        // "Santos con permiso": los nombres dichos justo antes de la palabra permiso
+                        const parts = before.split(RX_CMD_WORD);
+                        const seg = parts[parts.length - 1] || '';
+                        permisoIds = matchStudentsFromPhrase(seg, activeStudents);
+                        base = before.slice(0, before.length - seg.length).trim();
                     }
-                });
-            } else if (hasAllKeyword) {
-                activeStudents.forEach((s) => {
-                    classAttendance[today][s.id] = { status: 'ASISTENTE', time: timeStr };
-                    presentIds.push(s.id);
-                });
-            } else if (splitAbsentOnlyMatch) {
-                absentIds = matchStudentsFromPhrase(splitAbsentOnlyMatch[2] || norm, activeStudents);
-                absentIds.forEach((id) => {
-                    classAttendance[today][id] = { status: 'INASISTENTE', time: '--:--' };
-                });
-            } else {
-                presentIds = matchStudentsFromPhrase(norm, activeStudents);
-                presentIds.forEach((id) => {
-                    classAttendance[today][id] = { status: 'ASISTENTE', time: timeStr };
-                });
-            }
+                    if (!permisoIds.length) res.unknown = true;
+                }
+                if (base) applyBase(base, permisoIds);
+                permisoIds.forEach(id => mark(id, 'permiso', true));
+            });
             renderAllUI();
             await saveMyPrivateAttendanceToCloud();
-            const absentNames = activeStudents.filter(s => absentIds.includes(s.id)).map(s => s.name);
-            const presentNames = activeStudents.filter(s => presentIds.includes(s.id)).map(s => s.name);
+            const namesOf = (set) => activeStudents.filter(s => set.has(s.id)).map(s => s.name);
             const summaryEl = document.getElementById('voiceResultSummary');
-            if (hasNoneKeyword) {
-                summaryEl.textContent = `Guardado: nadie asistió (${absentIds.length} activos marcados como inasistentes).`;
-            } else if (hasAllKeyword && splitExceptMatch) {
-                summaryEl.textContent = absentNames.length > 0
-                    ? `Guardado: ${presentIds.length} asistentes. Faltas: ${absentNames.join(', ')}.`
-                    : `Guardado: todos los activos (${presentIds.length}) marcados como asistentes.`;
-            } else if (hasAllKeyword) {
-                summaryEl.textContent = `Guardado: todos los activos (${presentIds.length}) marcados como asistentes.`;
-            } else if (splitAbsentOnlyMatch) {
-                summaryEl.textContent = absentNames.length > 0
-                    ? `Marcados como falta: ${absentNames.join(', ')}.`
-                    : 'No se reconoció ningún alumno activo para marcar falta en la frase.';
-            } else {
-                summaryEl.textContent = presentNames.length > 0
-                    ? `Guardado como asistentes: ${presentNames.join(', ')}.`
-                    : 'No se reconoció ningún alumno activo de esta aula en la frase.';
+            const parts = [];
+            if (res.clearedAll) parts.push('Se borró la asistencia de hoy. Puede volver a dictarla');
+            else {
+                if (res.present.size) parts.push(res.all && res.present.size > 3 ? `${res.present.size} presentes` : `Presentes: ${namesOf(res.present).join(', ')}`);
+                if (res.absent.size) parts.push(res.none && res.absent.size > 3 ? `Nadie asistió (${res.absent.size} faltas)` : `Faltas: ${namesOf(res.absent).join(', ')}`);
+                if (res.permiso.size) parts.push(`Permiso: ${namesOf(res.permiso).join(', ')}`);
+                if (res.cleared.size) parts.push(`Se quitó la marca de: ${namesOf(res.cleared).join(', ')}`);
             }
-            showToast('Asistencia por voz actualizada.', 'success');
+            if (summaryEl) summaryEl.textContent = parts.length
+                ? 'Guardado. ' + parts.join('. ') + '.' + (res.unknown ? ' (No se reconoció algún nombre.)' : '')
+                : 'No se reconoció ningún alumno activo de esta aula en la frase.';
+            showToast(parts.length ? 'Asistencia por voz actualizada.' : 'No se reconoció ningún alumno.', parts.length ? 'success' : 'error');
         }
 
         window.applyVoiceNow = async () => {
