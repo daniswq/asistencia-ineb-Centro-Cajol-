@@ -13681,7 +13681,9 @@
                     if (asisFirmaValida(sent)) opts.teacherUid = currentUser.uid;
                 }
             } catch (_) {}
-            await buildAttendancePdf(cls, selectedYM, classAttendance, opts);
+            const ok = await buildAttendancePdf(cls, selectedYM, classAttendance, opts);
+            // Ya descargó la asistencia con sello: se quita el aviso "asistencia sellada" de ese mes
+            if (ok && opts.seal) avMarkSeen(e => e.area === 'report' && e.clsId === cls.id && e.ym === selectedYM && String(e.key).startsWith('as|'));
         };
 
         // PDF de asistencia de un mes. opts: seal (sello de la comisión), teacherUid (firma del docente),
@@ -13906,6 +13908,7 @@
             const fileName = `Asistencia_${safeGrade}_Sección_${safeSection}_${monthLabelUpper}_${yearStr}${opts.docenteName ? '_' + String(opts.docenteName).replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g, '_') : ''}.pdf`;
             pdf.save(fileName);
             showToast(`PDF ${fileName} descargado. Imprímelo en hoja carta horizontal a tamaño real (100 %).`, 'success');
+            return true;
         }
 
         // ===== Asistencia enviada a la Comisión de Evaluación (colección asistencias_enviadas) =====
