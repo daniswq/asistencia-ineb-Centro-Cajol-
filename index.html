@@ -498,10 +498,28 @@
         /* Cuadro de notas: nombre de cada actividad debajo de A1, A2… (solo computadora) */
         .act-th-name { display: none; }
         /* Evaluación > Ver el cuadro completo: en computadora, igual que el cuadro de Punteos y a pantalla completa */
-        #cuadroViewBody .cv-pc, #sealModalBody .cv-pc { display: none; }
+        #cuadroViewBody .cv-pc { display: none; }
+        /* Revisar/sellar cuadro en teléfono: pantalla completa, cuadro como en Punteos (A1, A2…) y botones abajo */
+        @media not all and (hover: hover) and (pointer: fine), (max-width: 639px) {
+            #sealModal { padding: 0 !important; }
+            #sealModal > div { max-width: none; height: 100%; max-height: none !important; border-radius: 0; border-top-width: 0; }
+            #sealModalBody { padding: 10px; }
+            #sealModalBody .cv-pc { background: #F3F5F9; border: 1px solid #DCE2EC; border-radius: 16px; }
+            html.theme-dark #sealModalBody .cv-pc { background: #17233A; border-color: #2E3F5F; }
+            #sealModalBody .cv-pc table { border-collapse: separate; border-spacing: 0; }
+            #sealModalBody .cv-pc thead tr { background: inherit; }
+            #sealModalBody .cv-pc thead th { text-transform: none; font-size: 11px; font-weight: 600; border-bottom: 3px solid var(--brass); padding-top: 10px; padding-bottom: 10px; min-width: 0; }
+            #sealModalBody .cv-pc th:first-child, #sealModalBody .cv-pc td:first-child { display: none; }
+            #sealModalBody .cv-pc th:nth-child(2), #sealModalBody .cv-pc td:nth-child(2) { position: sticky; left: 0; z-index: 2; background: inherit; min-width: 0; }
+            #sealModalBody .cv-pc td:nth-child(2) { background: #fff; white-space: normal; min-width: 120px; max-width: 130px; }
+            html.theme-dark #sealModalBody .cv-pc td:nth-child(2) { background: #17233A; }
+            #sealModalBody .cv-pc input[type="number"]::-webkit-inner-spin-button,
+            #sealModalBody .cv-pc input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+            #sealModalBody .cv-pc input[type="number"] { -moz-appearance: textfield; opacity: 1; }
+        }
         @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
-            #cuadroViewBody .cv-pc, #sealModalBody .cv-pc { display: block; }
-            #cuadroViewBody .cv-phone, #sealModalBody .cv-phone { display: none; }
+            #cuadroViewBody .cv-pc { display: block; }
+            #cuadroViewBody .cv-phone { display: none; }
             /* Revisar/sellar cuadro: a pantalla completa, con el cuadro grande y los botones abajo */
             #sealModal { padding: 24px; }
             #sealModal > div { max-width: 1600px; height: 100%; max-height: none !important; border-radius: 20px; }
@@ -9935,15 +9953,6 @@
                     </div>
                     ${stateBox}
                     ${evPcGridHtml(sec, item, unit)}
-                    <div class="cv-phone border border-slate-200 rounded-xl overflow-hidden">
-                        <div class="overflow-y-auto" style="max-height: 38vh;">
-                            <table class="w-full border-collapse">
-                                <thead class="sticky top-0 text-white text-[10px]" style="background-color:#0B1F3F"><tr><th class="px-1.5 py-1">No.</th><th class="px-1.5 py-1 text-left">Alumno</th><th class="px-1.5 py-1">Zona</th><th class="px-1.5 py-1">Examen</th><th class="px-1.5 py-1">Total</th></tr></thead>
-                                <tbody>${rowsHtml || '<tr><td colspan="5" class="px-2 py-3 text-center text-slate-500">Sin alumnos.</td></tr>'}</tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <button type="button" onclick="evOpenCuadroView()" class="cv-phone w-full px-3 py-2 rounded-lg border border-slate-300 text-navy-900 font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="table-2" class="w-4 h-4 text-crimson-600"></i> Ver el cuadro completo</button>
  ${st === 'noEnviado' ? '' : `
                     <div class="seal-actions space-y-2">
                     ${st === 'sellado' ? '' : `<button type="button" id="sealDoButton" onclick="evSealDo()" class="w-full px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center justify-center gap-1.5"><i data-lucide="stamp" class="w-4 h-4"></i> Sellar ${escapeAttr(unit)}</button>`}
@@ -9968,7 +9977,7 @@
             const pcHead = `<tr>
                     <th class="py-2.5 px-2 text-center sticky left-0 z-10" style="background-color: ${subj.bg}; color: ${subj.text};">No.</th>
                     <th class="py-2.5 px-2.5 min-w-[165px]">Estudiante</th>
-                    ${acts.map((a, i) => `<th class="py-2 px-1 text-center border-l border-white/20 min-w-[76px]"><div class="act-th-name">${escapeAttr((a && a.name) || 'Actividad ' + (i + 1))}</div><div class="text-[10px] font-bold text-amber-200">${escapeAttr(String(Number(a && a.max) || 0))}</div></th>`).join('')}
+                    ${acts.map((a, i) => `<th class="py-2 px-1 text-center border-l border-white/20 min-w-[76px]"><div class="act-th-code text-[10px] font-extrabold underline decoration-amber-300">A${i + 1}</div><div class="act-th-name">${escapeAttr((a && a.name) || 'Actividad ' + (i + 1))}</div><div class="text-[10px] font-bold text-amber-200">${escapeAttr(String(Number(a && a.max) || 0))}</div></th>`).join('')}
                     <th class="py-2.5 px-1.5 text-center border-l border-white/25 min-w-[48px]" style="background-color: rgba(0,0,0,0.16);"><div class="text-[9px] opacity-90">ZONA</div><div class="text-[11px] font-extrabold">${zonaMax}</div></th>
                     <th class="py-2.5 px-1.5 text-center border-l border-white/25 min-w-[54px]"><div class="text-[9px] opacity-90">FINAL</div><div class="text-[11px] font-extrabold text-amber-200">${examMax}</div></th>
                     <th class="py-2.5 px-2 text-center border-l border-white/25 min-w-[54px]" style="background-color:#0B1F3F"><div class="text-[9px] text-white/90">TOTAL</div><div class="text-[11px] font-extrabold text-white">${zonaMax + examMax}</div></th>
