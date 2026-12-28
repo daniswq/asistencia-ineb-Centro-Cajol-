@@ -6522,6 +6522,8 @@
             const guideSig = await consolidadoGuideSignature(data);
             const pdf = drawConsolidatedPdf(JsPDF, data, headerDataUrl, sealImg, signatures, guideSig);
             pdf.save(`Consolidado_Notas_${data.cls.grade}_${data.cls.section}_${data.roman}_Unidad${mode === 'con' ? '_Sellado' : ''}.pdf`.replace(/\s+/g, '_'));
+            // Ya descargó el consolidado con sello: se quita el aviso "consolidado sellado" de esa unidad
+            if (mode === 'con') avMarkSeen(e => e.consol && e.clsId === data.cls.id && e.unit === data.targetUnit && String(e.key).startsWith('ks|'));
             showToast('Consolidado en PDF generado. Imprímelo en hoja carta a tamaño real (100 %).', 'success');
         };
 
