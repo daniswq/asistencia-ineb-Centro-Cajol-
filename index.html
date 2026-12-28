@@ -7326,6 +7326,8 @@
             const headerDataUrl = (await loadImageAsDataUrl('encabezado-tarjeta.png')) || (await loadImageAsDataUrl('encabezado1.png'));
             const pdf = drawReportCardsPdf(JsPDF, { ...prep, headerDataUrl, sealImg });
             pdf.save(`Tarjetas_${cls.grade}_${cls.section}${tarjFileTag(ui)}${mode === 'con' ? '_Sellada' : ''}.pdf`.replace(/\s+/g, '_'));
+            // Ya descargó la tarjeta con sello: se quita el aviso "tarjeta sellada" de esa unidad
+            if (mode === 'con') { const tid = tarjDocId(ui); avMarkSeen(e => e.tarj && e.clsId === cls.id && e.tid === tid && String(e.key).startsWith('ts|')); }
             showToast('Tarjetas en PDF generadas. Imprímelas en hoja oficio a tamaño real (100 %).', 'success');
         };
 
