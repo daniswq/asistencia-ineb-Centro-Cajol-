@@ -4346,10 +4346,13 @@
                 const sheets = (gb && gb.sheets) || {};
                 const col = collection(db, "aulas_catalogo", docClass, "cursos_docentes");
                 try {
+                    // Lo recordado es de UNA cuenta: si en este aparato entró otra persona, se vuelve a leer
+                    if (rosterKnown[classId] && rosterKnown[classId].uid !== uid) delete rosterKnown[classId];
                     if (!rosterKnown[classId]) {
                         const known = new Map();
                         const snap = await getDocs(query(col, where('senderUid', '==', uid)));
                         snap.forEach(d => known.set(d.id, `${(d.data().courseName || '').trim()}|${d.data().senderName || ''}`));
+                        known.uid = uid;
                         rosterKnown[classId] = known;
                     }
                     const known = rosterKnown[classId];
@@ -4365,7 +4368,7 @@
                         known.set(id, sig);
                     }
                     for (const id of Array.from(known.keys())) {
-                        if (want.has(id)) continue;
+                        if (want.has(id) || !id.startsWith(uid + '_')) continue;
                         await deleteDoc(doc(col, id));
                         known.delete(id);
                     }
@@ -12461,6 +12464,7 @@
 
         window.logoutTeacher = async () => {
             try { errSteps.length = 0; } catch (_) {}
+            try { Object.keys(rosterKnown).forEach(k => delete rosterKnown[k]); if (rosterTimer) clearTimeout(rosterTimer); } catch (_) {}
             document.getElementById('termsModal')?.classList.add('hidden');
             if (termsResolve) { const r = termsResolve; termsResolve = null; r(false); }
             cloudDataLoaded = false;
