@@ -150,6 +150,19 @@ service cloud.firestore {
         request.resource.data.get('todos', false) is bool;
     }
 
+    // Fallas de la app que se anotan solas (id = "<uid>_<día>_<clave del error>"). Solo el administrador las lee y borra.
+    // Cada maestro aprobado solo escribe las suyas, con campos fijos y textos cortos.
+    match /errores_app/{errId} {
+      allow read, delete: if esAdmin();
+      allow create, update: if aprobado() && errId.matches(request.auth.uid + '_.*') &&
+        request.resource.data.get('uid', '') == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['uid', 'nombre', 'area', 'mensaje', 'aparato', 'version', 'dia', 'ultima', 'veces']) &&
+        textoOk(request.resource.data, 'nombre', 150) && textoOk(request.resource.data, 'area', 40) &&
+        textoOk(request.resource.data, 'mensaje', 300) && textoOk(request.resource.data, 'aparato', 120) &&
+        textoOk(request.resource.data, 'version', 20) && textoOk(request.resource.data, 'dia', 10) &&
+        request.resource.data.get('veces', 0) is int && request.resource.data.get('veces', 0) <= 1000;
+    }
+
     // Incidentes de la Comisión de Emergencia (datos de salud de menores):
     // cualquier maestro aprobado puede reportar; solo la comisión ve todo, edita y borra;
     // cada maestro ve solo lo que él reportó.
