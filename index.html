@@ -12133,6 +12133,7 @@
             voiceFinishing = true;
             const rec = speechRecognition;
             vt('detener');
+            const T0 = voiceTrace;
             const applyNow = async () => {
                 const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
                 if (speechRecognition === rec && rec) vt('no-cerró-solo');
@@ -12142,7 +12143,8 @@
                 if (spoken) {
                     await applyVoiceAttendanceCommand(spoken);
                     if (statusLabel) statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
-                } else if (statusLabel) statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
+                } else if (statusLabel && T0 && T0.ios && voiceSessionId > 1 && !T0.ev.some(e => /^(sonido|habla|oye)/.test(e))) showVoiceReactivate(statusLabel);
+                else if (statusLabel) statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
             };
             if (!rec) { applyNow(); return; }
             document.getElementById('btnVoiceText').textContent = 'Voz';
@@ -12150,7 +12152,8 @@
             if (statusLabel) statusLabel.textContent = 'Aplicando lo dictado...';
             // Al detenerse, el teléfono entrega lo último que oyó y la app lo aplica (onend).
             // Si el teléfono no avisa que terminó, se aplica igual a los 2.5 segundos.
-            setTimeout(() => { if (speechRecognition === rec && isListeningVoice) applyNow(); }, 2500);
+            const fsid = voiceSessionId;   // en iPhone el micrófono es el mismo objeto en cada dictado: se compara el número de dictado
+            setTimeout(() => { if (fsid === voiceSessionId && speechRecognition === rec && isListeningVoice) applyNow(); }, 2500);
             try { rec.stop(); } catch (_) { applyNow(); }
         }
 
@@ -12161,7 +12164,7 @@
         // No guarda lo que se dijo, solo cuántas letras oyó (salvo en un reporte del maestro).
         let voiceTrace = null, lastVoiceTrace = null;
         // Cada dictado tiene su número: los relojes de un dictado anterior ya no pueden cortar uno nuevo
-        let voiceSessionId = 0, voiceSilenceTimer = null;
+        let voiceSessionId = 0, voiceSilenceTimer = null, iosRecShared = null;
         function vt(tag) {
             const T = voiceTrace;
             if (!T || T.done) return;
@@ -12171,12 +12174,12 @@
         function voiceTraceStart(ios, lang) {
             const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
             const camOn = Array.from(document.querySelectorAll('video')).some(v => v.srcObject && v.srcObject.getTracks && v.srcObject.getTracks().some(t => t.readyState === 'live'));
-            voiceTrace = { t0: Date.now(), ev: [], done: false, heard: '', info: [ios ? 'iOS' : 'otro', standalone ? 'app instalada' : 'navegador', lang, navigator.onLine ? 'con internet' : 'SIN internet', camOn ? 'cámara ABIERTA' : ''].filter(Boolean) };
+            voiceTrace = { ios, t0: Date.now(), ev: [], done: false, heard: '', info: [ios ? 'iOS' : 'otro', standalone ? 'instalada' : 'navegador', lang, navigator.onLine ? '' : 'SIN internet', camOn ? 'cámara ABIERTA' : ''].filter(Boolean) };
             vt('toque');
             try {
                 if (navigator.permissions && navigator.permissions.query) {
                     const T = voiceTrace;
-                    navigator.permissions.query({ name: 'microphone' }).then(r => { T.info.push('permiso:' + r.state); }).catch(() => {});
+                    navigator.permissions.query({ name: 'microphone' }).then(r => { if (r.state !== 'granted') T.info.push('permiso:' + r.state); }).catch(() => {});
                 }
             } catch (_) {}
         }
@@ -12199,6 +12202,15 @@
             const bad = out !== 'bien' && !(out === 'cancelado' && gotAudio);
             if (bad && !T.sent) { T.sent = true; reportAppError(voiceTraceText(T, false), 'voz', { manual: true }); }
         }
+
+        // iPhone: si deja de dar sonido al micrófono, se recarga la app y se vuelve al Escáner (el primer dictado siempre oye)
+        function showVoiceReactivate(label) {
+            label.innerHTML = '<span class="flex flex-col gap-1.5"><span>El iPhone dejó de pasar el sonido al micrófono.</span><button type="button" onclick="reactivateVoiceMic()" class="self-start px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Reactivar micrófono</button></span>';
+        }
+        window.reactivateVoiceMic = () => {
+            try { sessionStorage.setItem('ineb_tras_recarga', 'voz'); } catch (_) {}
+            location.reload();
+        };
 
         let voiceBeepCtx = null;
         function voiceBeep(up) {
@@ -12261,7 +12273,7 @@
             let iosPrefix = '';
             let iosRestarts = 0;
             const sid = ++voiceSessionId;
-            if (voiceTrace) voiceTrace.info.push('dictado n.º ' + sid + ' desde que abrió la app');
+            if (voiceTrace) voiceTrace.info.push('n.º ' + sid);
             clearTimeout(voiceSilenceTimer);
             const armSilence = (rec, ms) => {
                 if (!iosVoice) return;
@@ -12271,7 +12283,13 @@
                 }, ms);
             };
             const makeRec = () => {
-                const rec = new SpeechRec();
+                // iPhone: solo el PRIMER reconocedor de la página recibe sonido; los nuevos quedan mudos.
+                // Por eso en iPhone se crea uno solo y se vuelve a usar en cada dictado.
+                let rec;
+                if (iosVoice) {
+                    if (!iosRecShared) iosRecShared = new SpeechRec();
+                    rec = iosRecShared;
+                } else rec = new SpeechRec();
                 rec.lang = iosVoice ? 'es-MX' : 'es-GT';
                 rec.interimResults = true;
                 rec.maxAlternatives = 1;
@@ -12357,10 +12375,13 @@
                     speechRecognition = null;
                     if (!hadSession) return;
                     const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
+                    const T = voiceTrace;
                     voiceTraceEnd(spoken ? 'bien' : 'no oyó nada');
                     if (spoken) {
                         await applyVoiceAttendanceCommand(spoken);
                         statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
+                    } else if (iosVoice && sid > 1 && T && !T.ev.some(e => /^(sonido|habla|oye)/.test(e))) {
+                        showVoiceReactivate(statusLabel);
                     } else {
                         statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
                     }
@@ -12368,7 +12389,8 @@
                 return rec;
             };
             speechRecognition = makeRec();
-            const startRec = (rec) => {
+            if (iosVoice && sid > 1) vt('reusa');
+            const startRec = (rec, retry) => {
                 if (rec !== speechRecognition || !isListeningVoice) return;
                 try {
                     vt('abre'); rec.start(); armSilence(rec, 8000);
@@ -12378,6 +12400,12 @@
                 }
                 catch (e) {
                     vt('abre-falla(' + String(e && (e.name || e.message) || e).slice(0, 30) + ')');
+                    // El mismo micrófono del dictado anterior aún no terminó de cerrarse: se cierra y se intenta otra vez
+                    if (iosVoice && !retry && e && e.name === 'InvalidStateError') {
+                        try { rec.abort(); } catch (_) {}
+                        setTimeout(() => startRec(rec, true), 350);
+                        return;
+                    }
                     voiceTraceEnd('no arrancó');
                     isListeningVoice = false; speechRecognition = null;
                     btnText.textContent = 'Voz';
@@ -13404,6 +13432,18 @@
             startDiagWatch(uid);
             setTimeout(flushErrQueue, 3000);
             setTimeout(recordTeacherVisit, 2500);
+            try {
+                if (sessionStorage.getItem('ineb_tras_recarga') === 'voz') {
+                    sessionStorage.removeItem('ineb_tras_recarga');
+                    setTimeout(() => {
+                        try { switchTab('scanner'); } catch (_) {}
+                        const lbl = document.getElementById('voiceStatusLabel');
+                        if (lbl) lbl.textContent = 'Micrófono listo. Toque "Voz" para dictar.';
+                        document.getElementById('voicePanel')?.classList.remove('hidden');
+                        showToast('Micrófono listo. Toque "Voz" para dictar.', 'success');
+                    }, 600);
+                }
+            } catch (_) {}
             let teacherSnap = null;
             try {
                 teacherSnap = await getDoc(doc(db, "docentes", uid));
