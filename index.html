@@ -12319,6 +12319,7 @@
                     };
                     if (iosVoice) Object.assign(msgs, {
                         'not-allowed': 'El micrófono está bloqueado. Vaya a Ajustes > Safari > Micrófono y elija "Permitir", luego recargue la página.',
+                        'audio-capture': 'El iPhone apagó el micrófono. Cierre otras apps que lo usen (llamadas, WhatsApp, grabadora) y toque "Voz" otra vez.',
                         'service-not-allowed': 'Para dictar con la voz en iPhone, active el dictado: Ajustes > General > Teclado > "Activar dictado".',
                         'network': 'El dictado por voz necesita internet. Revise su conexión e intente de nuevo.',
                         'language-not-supported': 'El dictado en español no está disponible. Revise Ajustes > General > Teclado > Dictado.'
@@ -12382,11 +12383,11 @@
             };
             try {
                 if (iosVoice) {
-                    // Primero suena el tono y se cierra el audio; luego se abre el micrófono (si van juntos, Safari no escucha)
-                    voiceBeep(true);
-                    vt('tono');
-                    const rec = speechRecognition;
-                    setTimeout(() => startRec(rec), 450);
+                    // En iPhone NO suena tono al empezar: el audio de la página, al apagarse justo cuando se abre el
+                    // micrófono, hace que iOS lo silencie ("Source is muted") y el dictado no oye nada.
+                    // Si quedó abierto el audio del tono final de un dictado anterior, se cierra antes de abrir el micrófono.
+                    if (voiceBeepCtx) { const c = voiceBeepCtx; voiceBeepCtx = null; try { c.close(); } catch (_) {} vt('cierra-audio'); }
+                    startRec(speechRecognition);
                 } else {
                     startRec(speechRecognition);
                 }
