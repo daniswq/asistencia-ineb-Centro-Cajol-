@@ -13,6 +13,49 @@
     <meta name="apple-mobile-web-app-title" content="Aula Virtual">
     <link rel="manifest" href="manifest.json">
     <script>
+        // Registro temprano de fallas: funciona aunque el resto de la app no cargue (por ejemplo, si no baja un archivo).
+        // Lo que pase antes de entrar o sin sesión se guarda en el aparato y se manda al administrador al entrar.
+        (function () {
+            var Q = 'ineb_err_cola';
+            function queue(m, area) {
+                try {
+                    var q = JSON.parse(localStorage.getItem(Q) || '[]');
+                    m = String(m).slice(0, 300);
+                    if (q.length >= 15 || q.some(function (x) { return x.m === m; })) return;
+                    q.push({ m: m, a: area || 'inicio', t: Date.now() });
+                    localStorage.setItem(Q, JSON.stringify(q));
+                } catch (e) {}
+            }
+            function save(m, area) {
+                if (window.__inebReport) { try { window.__inebReport(m, area); } catch (e) {} return; }
+                queue(m, area);
+            }
+            window.__inebQueueErr = queue;
+            window.addEventListener('error', function (e) {
+                var el = e && e.target;
+                if (el && el !== window && el.tagName && /^(SCRIPT|LINK)$/.test(el.tagName)) {
+                    if (navigator.onLine === false) return;
+                    var u = String(el.src || el.href || '').split('?')[0];
+                    save('No cargó un archivo de la app: ' + u.slice(-110), null);
+                    return;
+                }
+                var m = e && e.message;
+                if (!m || /ResizeObserver|^Script error/i.test(m)) return;
+                var where = e.filename ? ' (' + String(e.filename).split('/').pop().split('?')[0] + ':' + e.lineno + ')' : '';
+                save('Falla interna: ' + m + where, null);
+            }, true);
+            window.addEventListener('unhandledrejection', function (e) {
+                var r = e && e.reason;
+                var m = r ? (r.code || r.message || String(r)) : '';
+                if (!m || /aborted|AbortError/i.test(m) || navigator.onLine === false) return;
+                save('Falla interna: ' + m, null);
+            });
+            window.addEventListener('securitypolicyviolation', function (e) {
+                save('Bloqueado por seguridad del navegador: ' + String(e.blockedURI || '').slice(0, 90) + ' (' + (e.violatedDirective || '') + ')', null);
+            });
+        })();
+    </script>
+    <script>
         // Modo oscuro: lo elige el maestro (se guarda en este aparato). Si nunca lo eligió, sigue al celular/computadora.
         (function () {
             var KEY = 'ineb-tema', mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -770,6 +813,7 @@
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); openAboutModal()" class="menu-item" role="menuitem"><i data-lucide="badge-info" class="w-4 h-4"></i> Acerca de</button>
                             <button type="button" id="menuDiagBtn" onclick="closeHeaderMenu(); openDiagnosticModal()" class="menu-item" role="menuitem" style="display:none"><i data-lucide="stethoscope" class="w-4 h-4"></i> Diagnóstico</button>
+                            <button type="button" id="menuReportBtn" onclick="closeHeaderMenu(); openReportModal()" class="menu-item" role="menuitem"><i data-lucide="flag" class="w-4 h-4"></i> Reportar un problema</button>
                             <button type="button" onclick="closeHeaderMenu(); openTermsModal(false)" class="menu-item" role="menuitem"><i data-lucide="shield-check" class="w-4 h-4"></i> Términos de uso y privacidad</button>
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); logoutTeacher()" class="menu-item menu-item-danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Cerrar sesión</button>
@@ -1186,6 +1230,24 @@
             </div>
             <div id="diagBody" class="overflow-y-auto px-4 py-3 min-h-0 flex-1 text-xs space-y-2"></div>
             <div id="diagFooter" class="px-4 py-3 border-t border-slate-100 flex flex-wrap gap-2 justify-end"></div>
+        </div>
+    </div>
+
+    <div id="reportModal" onclick="if(event.target === this) closeReportModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-4 shadow-2xl border-t-4 border-crimson-600 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <h3 class="font-bold text-navy-900 text-base flex items-center gap-2"><i data-lucide="flag" class="w-5 h-5 text-crimson-600 shrink-0"></i> Reportar un problema</h3>
+                    <p class="text-[11px] text-slate-500">Le llega al administrador con el tipo de aparato, para que lo corrija.</p>
+                </div>
+                <button type="button" onclick="closeReportModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100 shrink-0" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <textarea id="reportText" maxlength="220" rows="4" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-crimson-600" placeholder="¿Qué pasó y qué estaba haciendo? Por ejemplo: la cámara no reconoce a un alumno aunque tiene foto; o el botón Guardar tarda mucho."></textarea>
+            <p class="text-[11px] text-slate-500">No escriba notas ni datos de salud de los alumnos.</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeReportModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-navy-900 text-sm font-bold">Cancelar</button>
+                <button type="button" id="reportSendBtn" onclick="sendProblemReport()" class="px-4 py-2 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-sm font-extrabold">Enviar</button>
+            </div>
         </div>
     </div>
 
@@ -11791,6 +11853,7 @@
 
             diagRunning = false;
             draw();
+            results.filter(r => r.st === 'fail').forEach(r => reportAppError(`Diagnóstico: ${r.t}: ${r.d}`, 'diagModal'));
             const who = (document.getElementById('currentTeacherName')?.textContent || '').trim();
             const mark = { ok: '✅', warn: '⚠️', fail: '❌', info: 'ℹ️' };
             diagLastReport = `Diagnóstico Aula Virtual INEB\n${who}\n${new Date().toLocaleString('es-GT')}\n\n` + results.map(r => `${mark[r.st] || ''} ${r.t}: ${r.d}`).join('\n');
@@ -12394,6 +12457,7 @@
         setInterval(() => { enforceIdleLogout(); }, 5 * 60 * 1000);
 
         window.logoutTeacher = async () => {
+            try { errSteps.length = 0; } catch (_) {}
             document.getElementById('termsModal')?.classList.add('hidden');
             if (termsResolve) { const r = termsResolve; termsResolve = null; r(false); }
             cloudDataLoaded = false;
@@ -13247,6 +13311,7 @@
             const uid = currentUser.uid;
             updateEvaluationButtonVisibility();
             startDiagWatch(uid);
+            setTimeout(flushErrQueue, 3000);
             let teacherSnap = null;
             try {
                 teacherSnap = await getDoc(doc(db, "docentes", uid));
@@ -15288,7 +15353,7 @@
             ['registerStudentModal', 'closeRegisterStudentModal'], ['guardianInfoModal', 'closeGuardianInfoModal'],
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
-            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'], ['diagModal', 'closeDiagnosticModal'],
+            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'], ['diagModal', 'closeDiagnosticModal'], ['reportModal', 'closeReportModal'],
             ['asisSendModal', 'closeAsisSendModal'], ['docSealModal', 'closeDocSeal'], ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
@@ -15650,7 +15715,7 @@
             emergencyModal: 'Emergencia', teacherAccessModal: 'Maestros', diagModal: 'Diagnóstico',
             registerStudentModal: 'Registrar alumno', editStudentModal: 'Editar alumno', signatureModal: 'Firma',
             asisSendModal: 'Enviar asistencia', newCycleModal: 'Nuevo ciclo', cuadroViewModal: 'Ver cuadro',
-            newCourseSheetModal: 'Nuevo cuadro', activitiesConfigModal: 'Actividades', termsModal: 'Términos', login: 'Inicio de sesión'
+            newCourseSheetModal: 'Nuevo cuadro', activitiesConfigModal: 'Actividades', termsModal: 'Términos', login: 'Inicio de sesión', inicio: 'Al abrir la app'
         };
         function errCurrentArea() {
             if (!currentUser) return 'login';
@@ -15661,42 +15726,102 @@
         function errHash(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
         // Avisos que solo indican un paso que falta o un dato mal escrito: no son fallas de la app y no se anotan
         const ERR_NOT_A_FAILURE = /^(Solo (el|los|la) |Sal del modo|Selecciona|Seleccione|Escribe|Escriba|Ingresa|Marca |Marque|Elige|Espera|Firme |La firma es muy|Primero selecciona|Corrija|Crea un cuadro|Registra rostros|Ya existe|Esta función está reservada|Estás viendo|Los alumnos retirados|Este grado no tiene|Esta sección no tiene|No hay alumnos activos|No hay cuadros|Correo o contraseña|No se entendió la nota|No se detectó ninguna frase|No se reconoció ningún alumno|La Comisión de Evaluación te devolvió|Acción no permitida|Esa sección no está|El archivo de respaldo|No se encontraron datos de|El respaldo no tiene|La imagen es demasiado|Tu cuadro cambió en otro aparato|El maestro reenvió|Este cuadro tiene unidades|Este cuadro ya no existe|Sin conexión|Demasiadas solicitudes|No se escuchó nada)/i;
-        function reportAppError(mensaje, area) {
+        function reportAppError(mensaje, area, opts) {
+            opts = opts || {};
             try {
-                if (!currentUser || !db) return;
-                const msg = String(mensaje || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-                if (!msg || ERR_NOT_A_FAILURE.test(msg)) return;
+                const msg = String(mensaje || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+                if (!msg || (!opts.manual && ERR_NOT_A_FAILURE.test(msg))) return Promise.resolve(false);
                 const zona = String(area || errCurrentArea() || '').slice(0, 40);
+                // Sin sesión todavía: se guarda en el aparato y se manda al entrar
+                if (!currentUser || !db) { if (window.__inebQueueErr) window.__inebQueueErr(msg, zona); return Promise.resolve(false); }
                 const key = errHash(zona + '|' + msg);
                 const now = Date.now();
-                if (errRecent.has(key) && now - errRecent.get(key) < 60000) return;   // el mismo error en el mismo minuto cuenta una vez
+                if (!opts.manual && errRecent.has(key) && now - errRecent.get(key) < 60000) return Promise.resolve(false);   // el mismo error en el mismo minuto cuenta una vez
                 errRecent.set(key, now);
                 const dia = getTodayStr();
                 const lk = 'ineb_err_' + dia;
                 let n = 0; try { n = Number(localStorage.getItem(lk)) || 0; } catch (_) {}
-                if (n >= ERR_MAX_DIA) return;
+                if (n >= ERR_MAX_DIA) return Promise.resolve(false);
                 try { localStorage.setItem(lk, String(n + 1)); } catch (_) {}
+                const pasos = errSteps.length ? ' · pasos: ' + errSteps.join(' › ') : '';
                 const d = diagDevice();
                 const nombre = (document.getElementById('currentTeacherName')?.textContent || currentUser.displayName || currentUser.email || '').trim().slice(0, 150);
-                setDoc(doc(db, 'errores_app', `${currentUser.uid}_${dia}_${key}`), {
-                    uid: currentUser.uid, nombre, area: zona, mensaje: msg,
+                return setDoc(doc(db, 'errores_app', `${currentUser.uid}_${dia}_${key}`), {
+                    uid: currentUser.uid, nombre, area: zona, mensaje: (msg + pasos).slice(0, 300),
                     aparato: deviceLabel(d).slice(0, 120),
                     version: String(APP_VERSION).slice(0, 20), dia, ultima: serverTimestamp(), veces: increment(1)
-                }, { merge: true }).catch(() => {});
-            } catch (_) {}
+                }, { merge: true }).then(() => true).catch(() => false);
+            } catch (_) { return Promise.resolve(false); }
         }
-        window.addEventListener('error', (e) => {
-            const m = e && e.message;
-            if (!m || /ResizeObserver|^Script error/i.test(m)) return;
-            const where = e.filename ? ` (${String(e.filename).split('/').pop().split('?')[0]}:${e.lineno})` : '';
-            reportAppError('Falla interna: ' + m + where);
+        // Desde aquí, las fallas que capta el registro temprano (en <head>) pasan por reportAppError
+        window.__inebReport = (m, area) => reportAppError(m, area);
+        // Fallas anotadas antes de entrar o sin sesión: se mandan al entrar
+        function flushErrQueue() {
+            let q = [];
+            try { q = JSON.parse(localStorage.getItem('ineb_err_cola') || '[]'); localStorage.removeItem('ineb_err_cola'); } catch (_) {}
+            q.forEach(x => reportAppError(x.m + ' (antes de entrar)', x.a || 'inicio'));
+        }
+        // Lo último que tocó el maestro antes de la falla (solo el nombre de la acción, nunca nombres ni notas)
+        const errSteps = [];
+        const ERR_STEP_SKIP = /^(if|closeHeaderMenu|event|stopPropagation|preventDefault|return|this)$/;
+        document.addEventListener('click', (e) => {
+            try {
+                const el = e.target && e.target.closest ? e.target.closest('[onclick]') : null;
+                if (!el) return;
+                const code = el.getAttribute('onclick') || '';
+                const calls = Array.from(code.matchAll(/(?:window\.)?([A-Za-z_$][\w$]*)\s*\(\s*('([a-z]+)')?/g)).filter(c => !ERR_STEP_SKIP.test(c[1]));
+                if (!calls.length) return;
+                const c = calls[0];
+                const step = /^(switchTab|setEvaluationTab|setEmergencyTab)$/.test(c[1]) && c[3] ? `${c[1]}(${c[3]})` : c[1];
+                if (errSteps[errSteps.length - 1] === step) return;
+                errSteps.push(step);
+                if (errSteps.length > 4) errSteps.shift();
+            } catch (_) {}
+        }, true);
+        // Fallas que el código solo escribe por dentro (consola), sin avisar al maestro
+        let errInConsole = false;
+        ['error', 'warn'].forEach(level => {
+            const orig = console[level] ? console[level].bind(console) : () => {};
+            console[level] = (...args) => {
+                orig(...args);
+                if (errInConsole) return;
+                try {
+                    errInConsole = true;
+                    const txt = args.map(a => {
+                        if (a && typeof a === 'object') {
+                            if (a.code || a.message) return [a.code, a.message].filter(Boolean).join(': ');
+                            try { return JSON.stringify(a).slice(0, 200); } catch (_) { return String(a); }
+                        }
+                        return String(a);
+                    }).join(' ').replace(/\s+/g, ' ').trim();
+                    // Mensajes propios de Firebase (sin internet, reconexión): no son fallas de la app
+                    if (!txt || /@firebase|Firestore \(\d|WebChannel|Could not reach|transport errored|errores_app|offline|tailwindcss|should not be used in production|tfjs|TensorFlow|backend was already|Platform browser|Initialization of backend|webgl|deprecated/i.test(txt)) return;
+                    reportAppError((level === 'error' ? 'Falla interna: ' : 'Aviso interno: ') + txt);
+                } catch (_) {} finally { errInConsole = false; }
+            };
         });
-        window.addEventListener('unhandledrejection', (e) => {
-            const r = e && e.reason;
-            const m = r ? (r.code || r.message || String(r)) : '';
-            if (!m || /aborted|AbortError/i.test(m)) return;
-            reportAppError('Falla interna: ' + m);
-        });
+
+        // Cualquier maestro: reportar a mano lo que el código no puede detectar (algo lento, raro o que reconoce mal)
+        let reportArea = '';
+        window.openReportModal = () => {
+            reportArea = errCurrentArea();
+            document.getElementById('reportText').value = '';
+            document.getElementById('reportModal').classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('reportText').focus(), 50);
+        };
+        window.closeReportModal = () => document.getElementById('reportModal').classList.add('hidden');
+        window.sendProblemReport = async () => {
+            const txt = document.getElementById('reportText').value.replace(/\s+/g, ' ').trim();
+            if (txt.length < 5) { showToast('Escriba un poco más de lo que pasó.', 'info'); return; }
+            const btn = document.getElementById('reportSendBtn');
+            btn.disabled = true; btn.textContent = 'Enviando…';
+            const res = await Promise.race([reportAppError('Reporte del maestro: ' + txt, reportArea, { manual: true }), new Promise(r => setTimeout(() => r('lento'), 8000))]);
+            btn.disabled = false; btn.textContent = 'Enviar';
+            if (res === true) { closeReportModal(); showToast('Se envió su reporte al administrador. Gracias.', 'success'); }
+            else if (res === 'lento') { closeReportModal(); showToast('Se guardó y se enviará cuando haya internet.', 'info'); }
+            else showToast('No se pudo enviar el reporte. Si mandó varios hoy, intente mañana.', 'info');
+        };
 
         // Administrador: ver y borrar los errores
         window.loadAppErrors = async () => {
@@ -15717,15 +15842,21 @@
                     : 'No hay errores registrados. Todo bien.';
                 if (!rows.length) { box.innerHTML = ''; box.classList.add('hidden'); return; }
                 box.innerHTML = rows.map(r => {
+                    const full = String(r.mensaje || '');
+                    const cut = full.indexOf(' · pasos: ');
+                    const main = cut >= 0 ? full.slice(0, cut) : full;
+                    const steps = cut >= 0 ? full.slice(cut + 10) : '';
+                    const manual = /^Reporte del maestro: /.test(main);
                     const t = r.ultima && r.ultima.toDate ? r.ultima.toDate() : null;
                     const when = t ? t.toLocaleString('es-GT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (r.dia || '');
                     const area = ERR_AREAS[r.area] || r.area || '';
                     return `<div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
                         <div class="flex items-start gap-2">
-                            <i data-lucide="alert-octagon" class="w-3.5 h-3.5 text-crimson-600 shrink-0 mt-0.5"></i>
+                            <i data-lucide="${manual ? 'flag' : 'alert-octagon'}" class="w-3.5 h-3.5 ${manual ? 'text-navy-900' : 'text-crimson-600'} shrink-0 mt-0.5"></i>
                             <div class="min-w-0 flex-1">
-                                <div class="font-bold text-navy-900 break-words">${escapeAttr(r.mensaje || '')}</div>
+                                <div class="font-bold text-navy-900 break-words">${manual ? '<span class="text-[10px] font-extrabold uppercase text-navy-900 bg-slate-100 rounded px-1 mr-1">Reporte</span>' + escapeAttr(main.slice(21)) : escapeAttr(main)}</div>
                                 <div class="text-[11px] text-slate-500 break-words">${escapeAttr([area, r.nombre, r.aparato, when].filter(Boolean).join(' · '))}</div>
+                                ${steps ? `<div class="text-[10px] text-slate-400 break-words">Lo último que tocó: ${escapeAttr(steps)}</div>` : ''}
                             </div>
                             ${(r.veces || 1) > 1 ? `<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-red-50 text-crimson-700 text-[10px] font-extrabold">${Number(r.veces)} veces</span>` : ''}
                         </div>
