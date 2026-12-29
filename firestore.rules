@@ -78,7 +78,7 @@ service cloud.firestore {
     function alumnoValido() {
       let d = request.resource.data;
       return textoOk(d, 'name', 150) &&
-        (!('id' in d) || (d.id is string && d.id.matches('^[^<>"\'`]{1,40}$'))) &&
+        (!('id' in d) || (d.id is string && d.id.matches('^[^<>"`]{1,40}$') && !d.id.matches(".*'.*"))) &&
         textoOk(d, 'studentCode', 60) &&
         textoOk(d, 'guardianName', 150) && textoOk(d, 'guardianPhone', 40) &&
         textoOk(d, 'guardian2Name', 150) && textoOk(d, 'guardian2Phone', 40) &&
