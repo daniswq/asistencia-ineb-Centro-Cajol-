@@ -11883,6 +11883,8 @@
             await step('Sonido', async () => {
                 const AC = window.AudioContext || window.webkitAudioContext;
                 if (!AC) return ['warn', 'Este navegador no permite sonidos de la app.'];
+                // En iPhone no se prueba: un sonido de la página deja silenciado el micrófono del dictado
+                if (dev.apple) return ['info', 'En iPhone la app no hace sonidos (en iPhone apagan el micrófono del dictado).'];
                 voiceBeep(true);
                 return ['info', 'Sonó un tono corto. Si no lo escuchó, suba el volumen o quite el modo silencio.'];
             });
@@ -12319,6 +12321,7 @@
             let iosPrefix = '';
             let iosRestarts = 0;
             const sid = ++voiceSessionId;
+            if (voiceTrace) voiceTrace.info.push('dictado n.º ' + sid + ' desde que abrió la app');
             clearTimeout(voiceSilenceTimer);
             const armSilence = (rec, ms) => {
                 if (!iosVoice) return;
@@ -12406,7 +12409,8 @@
                         catch (e) { vt('reabre-falla(' + String(e && e.name || e).slice(0, 30) + ')'); speechRecognition = rec; }
                     }
                     clearTimeout(voiceSilenceTimer);
-                    if (iosVoice) voiceBeep(false);
+                    // En iPhone tampoco suena el tono final: después de cualquier sonido de la página, iOS deja el
+                    // micrófono silenciado y el SIGUIENTE dictado ya no oye nada (el primero sí funcionaba).
                     const hadSession = isListeningVoice;
                     isListeningVoice = false;
                     btnText.textContent = 'Voz';
