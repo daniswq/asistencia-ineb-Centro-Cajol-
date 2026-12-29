@@ -2046,6 +2046,7 @@
         let isListeningVoice = false;
         let voiceFinalBuffer = '';
         let voiceLatestHeard = '';
+        let voiceFinishing = false;
 
         const UNIT_KEYS = ['Primera Unidad', 'Segunda Unidad', 'Tercera Unidad', 'Cuarta Unidad'];
         const UNIT_ROMAN = { 'Primera Unidad': 'I', 'Segunda Unidad': 'II', 'Tercera Unidad': 'III', 'Cuarta Unidad': 'IV' };
@@ -11966,6 +11967,7 @@
         // "Detener": deja de escuchar y aplica lo que se alcanzó a decir (como cuando el dictado termina solo).
         // "Cerrar", cambiar de pestaña o de sección siguen descartando lo dictado.
         function finishVoiceAttendance() {
+            voiceFinishing = true;
             const rec = speechRecognition;
             const applyNow = async () => {
                 const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
@@ -12039,68 +12041,104 @@
             voiceFinalBuffer = '';
             voiceLatestHeard = '';
             isListeningVoice = true;
-            speechRecognition = new SpeechRec();
             // iPhone (Safari) no siempre tiene "español de Guatemala": allí se usa español de México, que entiende igual
             const iosVoice = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none');
-            speechRecognition.lang = iosVoice ? 'es-MX' : 'es-GT';
-            speechRecognition.interimResults = true;
-            speechRecognition.maxAlternatives = 1;
-            speechRecognition.onresult = (event) => {
-                let interim = '';
-                let builtFinal = '';
-                for (let i = 0; i < event.results.length; i++) {
-                    const res = event.results[i];
-                    const txt = (res[0] && res[0].transcript) ? res[0].transcript : '';
-                    if (res.isFinal) builtFinal += txt + ' ';
-                    else interim += txt + ' ';
-                }
-                if (builtFinal.trim()) {
-                    voiceFinalBuffer = builtFinal.trim();
-                }
-                voiceLatestHeard = (voiceFinalBuffer + ' ' + interim).trim();
-                transcriptEl.textContent = `"${voiceLatestHeard || 'Escuchando...'}"`;
+            // En iPhone el dictado se corta solo en la primera pausa. Allí se escucha sin cortar y la app termina
+            // cuando la persona deja de hablar 3 segundos (como Android). Si el iPhone corta antes, se vuelve a abrir
+            // el micrófono y se junta todo lo dicho.
+            voiceFinishing = false;
+            let iosPrefix = '';
+            let iosRestarts = 0;
+            let silenceTimer = null;
+            const armSilence = (rec, ms) => {
+                if (!iosVoice) return;
+                clearTimeout(silenceTimer);
+                silenceTimer = setTimeout(() => {
+                    if (speechRecognition && isListeningVoice && !voiceFinishing) finishVoiceAttendance();
+                }, ms);
             };
-            speechRecognition.onerror = (event) => {
-                const code = event.error || '';
-                if (code === 'aborted') return;
-                const msgs = {
-                    'not-allowed': 'El navegador bloqueó el micrófono. Toca el candado junto a la dirección y permite el micrófono.',
-                    'service-not-allowed': 'Este navegador no permite el dictado por voz. Usa Google Chrome o Microsoft Edge.',
-                    'audio-capture': 'No se encontró un micrófono. Conecta o activa el micrófono de la PC.',
-                    'network': 'El dictado por voz necesita internet y un navegador compatible (Google Chrome o Microsoft Edge).',
-                    'no-speech': 'No se escuchó nada. Acércate al micrófono e intenta de nuevo.',
-                    'language-not-supported': 'El idioma español no está disponible en este navegador. Usa Google Chrome o Microsoft Edge.'
+            const makeRec = () => {
+                const rec = new SpeechRec();
+                rec.lang = iosVoice ? 'es-MX' : 'es-GT';
+                rec.interimResults = true;
+                rec.maxAlternatives = 1;
+                if (iosVoice) rec.continuous = true;
+                rec.onresult = (event) => {
+                    if (rec !== speechRecognition) return;
+                    let interim = '';
+                    let builtFinal = '';
+                    for (let i = 0; i < event.results.length; i++) {
+                        const res = event.results[i];
+                        const txt = (res[0] && res[0].transcript) ? res[0].transcript : '';
+                        if (res.isFinal) builtFinal += txt + ' ';
+                        else interim += txt + ' ';
+                    }
+                    const fin = (iosPrefix + ' ' + builtFinal).trim();
+                    if (fin) voiceFinalBuffer = fin;
+                    voiceLatestHeard = (iosPrefix + ' ' + builtFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
+                    if (iosVoice && interim.trim()) voiceFinalBuffer = '';   // lo último aún no es final: se usa todo lo oído
+                    transcriptEl.textContent = `"${voiceLatestHeard || 'Escuchando...'}"`;
+                    if ((builtFinal + interim).trim()) armSilence(rec, 3000);   // el silencio se cuenta desde la última palabra
                 };
-                if (iosVoice) Object.assign(msgs, {
-                    'not-allowed': 'El micrófono está bloqueado. Vaya a Ajustes > Safari > Micrófono y elija "Permitir", luego recargue la página.',
-                    'service-not-allowed': 'Para dictar con la voz en iPhone, active el dictado: Ajustes > General > Teclado > "Activar dictado".',
-                    'network': 'El dictado por voz necesita internet. Revise su conexión e intente de nuevo.',
-                    'language-not-supported': 'El dictado en español no está disponible. Revise Ajustes > General > Teclado > Dictado.'
-                });
-                const msg = msgs[code] || ('El micrófono no respondió (' + code + '). Toque "Voz" otra vez.');
-                statusLabel.textContent = msg;
-                transcriptEl.textContent = '';
-                showToast(msg, 'error');
-                window.stopVoiceAttendance();
+                rec.onerror = (event) => {
+                    if (rec !== speechRecognition) return;
+                    const code = event.error || '';
+                    if (code === 'aborted') return;
+                    // En iPhone, "no se oyó nada" después de haber hablado solo es el final del dictado
+                    if (iosVoice && code === 'no-speech' && (voiceLatestHeard || iosPrefix)) return;
+                    const msgs = {
+                        'not-allowed': 'El navegador bloqueó el micrófono. Toca el candado junto a la dirección y permite el micrófono.',
+                        'service-not-allowed': 'Este navegador no permite el dictado por voz. Usa Google Chrome o Microsoft Edge.',
+                        'audio-capture': 'No se encontró un micrófono. Conecta o activa el micrófono de la PC.',
+                        'network': 'El dictado por voz necesita internet y un navegador compatible (Google Chrome o Microsoft Edge).',
+                        'no-speech': 'No se escuchó nada. Acércate al micrófono e intenta de nuevo.',
+                        'language-not-supported': 'El idioma español no está disponible en este navegador. Usa Google Chrome o Microsoft Edge.'
+                    };
+                    if (iosVoice) Object.assign(msgs, {
+                        'not-allowed': 'El micrófono está bloqueado. Vaya a Ajustes > Safari > Micrófono y elija "Permitir", luego recargue la página.',
+                        'service-not-allowed': 'Para dictar con la voz en iPhone, active el dictado: Ajustes > General > Teclado > "Activar dictado".',
+                        'network': 'El dictado por voz necesita internet. Revise su conexión e intente de nuevo.',
+                        'language-not-supported': 'El dictado en español no está disponible. Revise Ajustes > General > Teclado > Dictado.'
+                    });
+                    const msg = msgs[code] || ('El micrófono no respondió (' + code + '). Toque "Voz" otra vez.');
+                    clearTimeout(silenceTimer);
+                    statusLabel.textContent = msg;
+                    transcriptEl.textContent = '';
+                    showToast(msg, 'error');
+                    window.stopVoiceAttendance();
+                };
+                rec.onend = async () => {
+                    if (rec !== speechRecognition) return;
+                    // iPhone cortó solo mientras la persona aún dictaba: se vuelve a abrir el micrófono sin perder lo dicho
+                    if (iosVoice && isListeningVoice && !voiceFinishing && iosRestarts < 6) {
+                        iosRestarts++;
+                        iosPrefix = (voiceFinalBuffer || voiceLatestHeard || iosPrefix).trim();
+                        const next = makeRec();
+                        speechRecognition = next;
+                        try { next.start(); return; }   // el reloj del silencio sigue corriendo; no se reinicia
+                        catch (_) { speechRecognition = rec; }
+                    }
+                    clearTimeout(silenceTimer);
+                    if (iosVoice) voiceBeep(false);
+                    const hadSession = isListeningVoice;
+                    isListeningVoice = false;
+                    btnText.textContent = 'Voz';
+                    speechRecognition = null;
+                    if (!hadSession) return;
+                    const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
+                    if (spoken) {
+                        await applyVoiceAttendanceCommand(spoken);
+                        statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
+                    } else {
+                        statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
+                    }
+                };
+                return rec;
             };
-            speechRecognition.onend = async () => {
-                if (iosVoice) voiceBeep(false);
-                const hadSession = isListeningVoice;
-                isListeningVoice = false;
-                btnText.textContent = 'Voz';
-                speechRecognition = null;
-                if (!hadSession) return;
-                const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
-                if (spoken) {
-                    await applyVoiceAttendanceCommand(spoken);
-                    statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
-                } else {
-                    statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
-                }
-            };
+            speechRecognition = makeRec();
             const startRec = (rec) => {
                 if (rec !== speechRecognition || !isListeningVoice) return;
-                try { rec.start(); }
+                try { rec.start(); armSilence(rec, 8000); }
                 catch (_) {
                     isListeningVoice = false; speechRecognition = null;
                     btnText.textContent = 'Voz';
