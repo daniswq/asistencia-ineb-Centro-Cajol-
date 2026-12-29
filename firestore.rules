@@ -122,6 +122,7 @@ service cloud.firestore {
         request.resource.data.get('aprobado', true) == false &&
         request.resource.data.get('comisionEmergencia', false) == false &&
         request.resource.data.get('comisionEvaluacion', false) == false &&
+        request.resource.data.get('diagnostico', false) == false &&
         docenteValido()
       );
       // El maestro puede actualizar su registro, pero no aprobarse a sí mismo
@@ -130,6 +131,7 @@ service cloud.firestore {
         request.resource.data.get('aprobado', null) == resource.data.get('aprobado', null) &&
         request.resource.data.get('comisionEmergencia', false) == resource.data.get('comisionEmergencia', false) &&
         request.resource.data.get('comisionEvaluacion', false) == resource.data.get('comisionEvaluacion', false) &&
+        request.resource.data.get('diagnostico', false) == resource.data.get('diagnostico', false) &&
         docenteValido()
       );
       allow delete: if esAdmin();
@@ -137,6 +139,15 @@ service cloud.firestore {
       match /{subcoleccion}/{docId} {
         allow read, write: if esAdmin() || (request.auth != null && request.auth.uid == userId && aprobado());
       }
+    }
+
+    // Ajustes generales de la app que solo cambia el administrador (por ejemplo, el diagnóstico para todos).
+    // Los maestros aprobados los leen para saber si les aparece la opción.
+    match /app_config/{cfgId} {
+      allow read: if aprobado();
+      allow write: if esAdmin() && cfgId == 'diagnostico' &&
+        request.resource.data.keys().hasOnly(['todos', 'actualizado']) &&
+        request.resource.data.get('todos', false) is bool;
     }
 
     // Incidentes de la Comisión de Emergencia (datos de salud de menores):

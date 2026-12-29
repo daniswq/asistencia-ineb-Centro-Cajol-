@@ -780,6 +780,7 @@
                             <button type="button" onclick="closeHeaderMenu(); openNewClassModal()" class="menu-item" role="menuitem"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo grado / sección</button>
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); openAboutModal()" class="menu-item" role="menuitem"><i data-lucide="badge-info" class="w-4 h-4"></i> Acerca de</button>
+                            <button type="button" id="menuDiagBtn" onclick="closeHeaderMenu(); openDiagnosticModal()" class="menu-item" role="menuitem" style="display:none"><i data-lucide="stethoscope" class="w-4 h-4"></i> Diagnóstico</button>
                             <button type="button" onclick="closeHeaderMenu(); openTermsModal(false)" class="menu-item" role="menuitem"><i data-lucide="shield-check" class="w-4 h-4"></i> Términos de uso y privacidad</button>
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); logoutTeacher()" class="menu-item menu-item-danger" role="menuitem"><i data-lucide="log-out" class="w-4 h-4"></i> Cerrar sesión</button>
@@ -1184,6 +1185,21 @@
             </div>
         </div>
     </div>
+    <!-- Diagnóstico: revisa cómo funciona la app en este aparato (lo habilita el administrador) -->
+    <div id="diagModal" onclick="if(event.target === this) closeDiagnosticModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border-t-4 border-crimson-600 flex flex-col" style="max-height: 94vh; max-height: 94dvh;">
+            <div class="flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-slate-100">
+                <div class="min-w-0">
+                    <h3 class="font-bold text-navy-900 text-base flex items-center gap-2"><i data-lucide="stethoscope" class="w-5 h-5 text-crimson-600 shrink-0"></i> Diagnóstico de la app</h3>
+                    <p class="text-[11px] text-slate-500">Revisa si todo funciona en este aparato. No cambia notas ni asistencia.</p>
+                </div>
+                <button type="button" onclick="closeDiagnosticModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100 shrink-0" aria-label="Cerrar"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="diagBody" class="overflow-y-auto px-4 py-3 min-h-0 flex-1 text-xs space-y-2"></div>
+            <div id="diagFooter" class="px-4 py-3 border-t border-slate-100 flex flex-wrap gap-2 justify-end"></div>
+        </div>
+    </div>
+
     <div id="teacherAccessModal" onclick="if(event.target === this) closeTeacherAccessModal()" class="hidden fixed inset-0 z-50 bg-navy-950/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border-t-4 border-crimson-600 space-y-3 max-h-[90vh] flex flex-col">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -1196,6 +1212,13 @@
                 </button>
             </div>
             <div class="overflow-y-auto space-y-3 min-h-0">
+                <div id="diagGlobalBox" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-bold text-navy-900 flex items-center gap-1.5"><i data-lucide="stethoscope" class="w-4 h-4 text-crimson-600 shrink-0"></i> Diagnóstico de la app</div>
+                        <p id="diagGlobalHint" class="text-[11px] text-slate-500">Desactivado para todos. Puede activarlo a un maestro en sus tres puntos.</p>
+                    </div>
+                    <button type="button" id="diagGlobalBtn" onclick="toggleDiagGlobal()" role="switch" aria-checked="false" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-slate-300 bg-white text-navy-900">Activar a todos</button>
+                </div>
                 <div id="teacherAccessList" class="space-y-1.5 text-xs"></div>
                 <div class="border-t border-slate-100 pt-2.5 space-y-1.5">
                     <h4 class="font-bold text-navy-900 text-sm">Términos de uso: quién aceptó</h4>
@@ -2216,6 +2239,9 @@
             const isAdmin = Boolean(user && user.uid === ADMIN_UID);
             controls.classList.toggle('hidden', !isAdmin);
             controls.classList.toggle('flex', isAdmin);
+            // Diagnóstico: al cerrar sesión se dejan de escuchar los permisos; el administrador lo ve siempre
+            if (!user) { diagUnsubs.forEach(u => { try { u(); } catch (_) {} }); diagUnsubs = []; diagGlobal = false; diagMine = false; diagLastReport = ''; }
+            updateDiagMenu();
         }
 
         function canWritePrivateCloudData() {
@@ -11419,6 +11445,277 @@
             }
         };
 
+        // ================= Diagnóstico de la app =================
+        // El administrador lo activa a todos (app_config/diagnostico.todos) o a cada maestro (docentes/{uid}.diagnostico).
+        // El administrador siempre lo ve. Solo escribe una prueba en docentes/{uid}/diagnostico/prueba y la borra.
+        let diagGlobal = false;
+        let diagMine = false;
+        let diagUnsubs = [];
+        let diagRunning = false;
+        let diagLastReport = '';
+        function updateDiagMenu() {
+            const btn = document.getElementById('menuDiagBtn');
+            const on = isAdminUser() || diagGlobal || diagMine;
+            if (btn) btn.style.display = on ? '' : 'none';
+            if (!on) closeDiagnosticModal();
+        }
+        function updateDiagGlobalUI() {
+            const btn = document.getElementById('diagGlobalBtn');
+            const hint = document.getElementById('diagGlobalHint');
+            if (!btn || !hint) return;
+            btn.textContent = diagGlobal ? 'Desactivar a todos' : 'Activar a todos';
+            btn.setAttribute('aria-checked', diagGlobal ? 'true' : 'false');
+            btn.className = diagGlobal
+                ? 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-crimson-600 bg-crimson-600 text-white'
+                : 'shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-slate-300 bg-white text-navy-900';
+            const n = teacherAccessRows.filter(r => r.diagnostico && r.uid !== ADMIN_UID).length;
+            hint.textContent = diagGlobal
+                ? 'Activado para todos los maestros aprobados. Aparece en su menú ☰.'
+                : (n ? `Desactivado para todos. Activado solo a ${n} maestro${n === 1 ? '' : 's'}.` : 'Desactivado para todos. Puede activarlo a un maestro en sus tres puntos.');
+        }
+        function startDiagWatch(uid) {
+            diagUnsubs.forEach(u => { try { u(); } catch (_) {} });
+            diagUnsubs = [];
+            diagGlobal = false; diagMine = false;
+            updateDiagMenu();
+            try {
+                diagUnsubs.push(onSnapshot(doc(db, 'app_config', 'diagnostico'), (snap) => {
+                    diagGlobal = Boolean(snap.exists() && snap.data().todos === true);
+                    updateDiagMenu(); updateDiagGlobalUI();
+                }, () => { diagGlobal = false; updateDiagMenu(); }));
+                diagUnsubs.push(onSnapshot(doc(db, 'docentes', uid), (snap) => {
+                    diagMine = Boolean(snap.exists() && snap.data().diagnostico === true);
+                    updateDiagMenu();
+                }, () => { diagMine = false; updateDiagMenu(); }));
+            } catch (_) {}
+        }
+        window.toggleDiagGlobal = async () => {
+            if (!isAdminUser()) return;
+            const next = !diagGlobal;
+            if (next && !confirm('¿Activar el diagnóstico a todos los maestros? Les aparecerá en el menú ☰.')) return;
+            try {
+                await setDoc(doc(db, 'app_config', 'diagnostico'), { todos: next, actualizado: serverTimestamp() }, { merge: true });
+                diagGlobal = next; updateDiagMenu(); updateDiagGlobalUI();
+                showToast(next ? 'Diagnóstico activado para todos.' : 'Diagnóstico desactivado para todos. Siguen teniéndolo los maestros que activó uno por uno.', 'success');
+            } catch (err) {
+                showToast('No se pudo cambiar: ' + (err.code === 'permission-denied' ? 'faltan actualizar las reglas de Firebase.' : (err.code || err.message)), 'error');
+            }
+        };
+        window.setTeacherDiagnostico = async (uid, value) => {
+            if (!isAdminUser() || uid === ADMIN_UID) return;
+            const row = teacherAccessRows.find(r => r.uid === uid);
+            const label = row ? (row.name || row.email) : uid;
+            try {
+                await updateDoc(doc(db, 'docentes', uid), { diagnostico: Boolean(value) });
+                if (row) row.diagnostico = Boolean(value);
+                renderTeacherAccessList(); updateDiagGlobalUI();
+                showToast(value ? `Diagnóstico activado para ${label}.` : `Diagnóstico quitado a ${label}.`, 'success');
+            } catch (err) {
+                showToast('No se pudo cambiar: ' + (err.code || err.message), 'error');
+            }
+        };
+
+        function diagDevice() {
+            const ua = navigator.userAgent || '';
+            const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+            let os = 'Otro', osVer = '';
+            let m;
+            if (/iPhone|iPod/.test(ua)) { os = 'iOS (iPhone)'; m = ua.match(/OS (\d+)[_.](\d+)/); }
+            else if (/iPad/.test(ua) || touchMac) { os = 'iPadOS (iPad)'; m = ua.match(/OS (\d+)[_.](\d+)/) || ua.match(/Version\/(\d+)\.(\d+)/); }
+            else if (/Android/.test(ua)) { os = 'Android'; m = ua.match(/Android (\d+(?:\.\d+)?)/); }
+            else if (/Windows NT/.test(ua)) { os = 'Windows'; m = ua.match(/Windows NT (\d+\.\d+)/); if (m) m = [m[0], m[1] === '10.0' ? '10 u 11' : m[1]]; }
+            else if (/Mac OS X/.test(ua)) { os = 'Mac (macOS)'; m = ua.match(/Mac OS X (\d+)[_.](\d+)/); }
+            else if (/CrOS/.test(ua)) os = 'Chromebook';
+            else if (/Linux/.test(ua)) os = 'Linux';
+            if (m) osVer = m[2] && !String(m[1]).includes(' ') ? `${m[1]}.${m[2]}` : m[1];
+            let br = 'Otro', brVer = '';
+            const pick = (rx, name) => { const x = ua.match(rx); if (x && br === 'Otro') { br = name; brVer = x[1]; } };
+            pick(/EdgA?\/(\d+)/, 'Edge'); pick(/SamsungBrowser\/(\d+)/, 'Samsung Internet'); pick(/OPR\/(\d+)/, 'Opera');
+            pick(/CriOS\/(\d+)/, 'Chrome'); pick(/FxiOS\/(\d+)/, 'Firefox'); pick(/Firefox\/(\d+)/, 'Firefox');
+            pick(/Chrome\/(\d+)/, 'Chrome'); if (br === 'Otro' && /Safari/.test(ua)) pick(/Version\/(\d+(?:\.\d+)?)/, 'Safari');
+            const installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+            const apple = /iOS|iPadOS/.test(os);
+            return { os, osVer, br, brVer, installed, apple };
+        }
+
+        window.openDiagnosticModal = () => {
+            if (!(isAdminUser() || diagGlobal || diagMine)) return;
+            document.getElementById('diagModal').classList.remove('hidden');
+            if (!diagRunning && !diagLastReport) {
+                const d = diagDevice();
+                document.getElementById('diagBody').innerHTML = `
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+                        <p class="font-bold text-navy-900 text-sm">Este aparato: ${escapeAttr(d.os)} ${escapeAttr(d.osVer)} · ${escapeAttr(d.br)} ${escapeAttr(d.brVer)}</p>
+                        <p class="text-slate-600">La revisión tarda unos 20 segundos. Le pedirá permiso para usar la <b>cámara</b> y el <b>micrófono</b> (solo para comprobar que funcionan; no se graba nada) y sonará un tono corto.</p>
+                        <p class="text-slate-600">Hágala en el lugar donde usa la app, con el internet de siempre.</p>
+                    </div>`;
+                document.getElementById('diagFooter').innerHTML = `<button type="button" onclick="runDiagnostic()" class="px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-extrabold inline-flex items-center gap-1.5"><i data-lucide="play" class="w-4 h-4"></i> Iniciar diagnóstico</button>`;
+            }
+            lucide.createIcons();
+        };
+        window.closeDiagnosticModal = () => {
+            const m = document.getElementById('diagModal');
+            if (m) m.classList.add('hidden');
+        };
+
+        window.runDiagnostic = async () => {
+            if (diagRunning) return;
+            diagRunning = true;
+            const body = document.getElementById('diagBody');
+            const footer = document.getElementById('diagFooter');
+            footer.innerHTML = '<span class="text-slate-500 font-semibold py-2">Revisando… no cierre esta ventana.</span>';
+            const results = [];
+            const ICON = { ok: ['check', 'bg-emerald-100 text-emerald-700'], warn: ['alert-triangle', 'bg-amber-100 text-amber-700'], fail: ['x', 'bg-red-100 text-crimson-700'], info: ['info', 'bg-slate-100 text-navy-900'], run: ['loader', 'bg-slate-100 text-slate-500'] };
+            const draw = () => {
+                const bad = results.filter(r => r.st === 'fail').length, warn = results.filter(r => r.st === 'warn').length;
+                const head = diagRunning
+                    ? '<div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 font-bold text-navy-900">Revisando…</div>'
+                    : bad ? `<div class="rounded-xl bg-red-50 border-2 border-red-300 px-3 py-2 font-bold text-crimson-700">${bad} cosa${bad === 1 ? '' : 's'} no funciona${bad === 1 ? '' : 'n'}${warn ? ` y ${warn} por revisar` : ''} en este aparato.</div>`
+                    : warn ? `<div class="rounded-xl bg-amber-50 border-2 border-amber-300 px-3 py-2 font-bold text-amber-900">Funciona, con ${warn} cosa${warn === 1 ? '' : 's'} por revisar.</div>`
+                    : '<div class="rounded-xl bg-emerald-50 border-2 border-emerald-300 px-3 py-2 font-bold text-emerald-800">Todo funciona en este aparato.</div>';
+                body.innerHTML = head + results.map(r => `
+                    <div class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${ICON[r.st][1]}"><i data-lucide="${ICON[r.st][0]}" class="w-3.5 h-3.5 ${r.st === 'run' ? 'animate-spin' : ''}"></i></span>
+                        <div class="min-w-0"><div class="font-bold text-navy-900">${escapeAttr(r.t)}</div><div class="text-slate-600 break-words">${escapeAttr(r.d)}</div></div>
+                    </div>`).join('');
+                lucide.createIcons();
+            };
+            const step = async (t, fn) => {
+                const r = { t, st: 'run', d: 'Revisando…' };
+                results.push(r); draw();
+                try { const [st, d] = await fn(); r.st = st; r.d = d; }
+                catch (err) { r.st = 'fail'; r.d = 'Error: ' + ((err && (err.code || err.message)) || err); }
+                draw();
+            };
+            const ms = (t0) => Math.round(performance.now() - t0);
+            const dev = diagDevice();
+            const stopTracks = (stream) => { try { stream.getTracks().forEach(t => t.stop()); } catch (_) {} };
+
+            await step('Aparato', async () => {
+                const parts = [`${dev.os} ${dev.osVer}`.trim(), `${dev.br} ${dev.brVer}`.trim(), dev.installed ? 'instalada en la pantalla de inicio' : 'abierta en el navegador', `versión de la app ${APP_VERSION}`];
+                if (navigator.deviceMemory) parts.push(`${navigator.deviceMemory} GB de memoria`);
+                if (navigator.hardwareConcurrency) parts.push(`${navigator.hardwareConcurrency} núcleos`);
+                return ['info', parts.join(' · ')];
+            });
+            await step('Internet y nube (Firebase)', async () => {
+                if (!navigator.onLine) return ['fail', 'El aparato dice que no tiene internet. La app guarda en el teléfono y sube cuando vuelva la señal.'];
+                if (!currentUser) return ['fail', 'No hay sesión iniciada.'];
+                const ref = doc(db, 'docentes', currentUser.uid, 'diagnostico', 'prueba');
+                let t0 = performance.now();
+                await Promise.race([setDoc(ref, { at: serverTimestamp(), aparato: `${dev.os} ${dev.br}` }), new Promise((_, rej) => setTimeout(() => rej(new Error('tardó más de 15 segundos en guardar')), 15000))]);
+                const wMs = ms(t0); t0 = performance.now();
+                const snap = await getDocFromServer(ref);
+                const rMs = ms(t0);
+                deleteDoc(ref).catch(() => {});
+                if (!snap.exists()) return ['fail', 'Se guardó pero no se pudo leer de la nube.'];
+                const worst = Math.max(wMs, rMs);
+                const txt = `Guardar: ${wMs} ms · Leer: ${rMs} ms`;
+                return worst > 3000 ? ['warn', txt + '. El internet está lento; las notas se guardan igual pero tardan en llegar.'] : ['ok', txt + '. Conexión buena.'];
+            });
+            await step('Guardado en el aparato (para trabajar sin internet)', async () => {
+                const k = '__diag_' + Date.now();
+                localStorage.setItem(k, '1'); const okLs = localStorage.getItem(k) === '1'; localStorage.removeItem(k);
+                const okIdb = await new Promise((res) => { try { const rq = indexedDB.open('__diag'); rq.onsuccess = () => { rq.result.close(); indexedDB.deleteDatabase('__diag'); res(true); }; rq.onerror = () => res(false); setTimeout(() => res(false), 4000); } catch (_) { res(false); } });
+                let extra = '';
+                if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota) extra = ` · espacio disponible: ${Math.round((e.quota - (e.usage || 0)) / 1048576)} MB`; }
+                const sw = 'serviceWorker' in navigator && navigator.serviceWorker.controller ? ' · lista para abrir sin internet' : ' · todavía no lista para abrir sin internet (se prepara al usarla con internet)';
+                if (!okLs || !okIdb) return ['fail', 'El navegador no deja guardar datos' + (dev.apple ? ' (¿modo privado de Safari?)' : ' (¿modo incógnito?)') + '. Sin internet se pueden perder cambios.'];
+                return ['ok', 'Puede guardar datos en el aparato' + extra + sw];
+            });
+            await step('Cámara', async () => {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return ['fail', window.isSecureContext ? 'Este navegador no permite usar la cámara.' : 'La app no está abierta con https, por eso no se puede usar la cámara.'];
+                if (isScanning || regStream) return ['ok', 'La cámara está abierta en este momento, así que funciona.'];
+                const t0 = performance.now();
+                let stream;
+                try { stream = await openCameraStream('user'); }
+                catch (err) { return ['fail', cameraErrorMessage(err)]; }
+                const tr = stream.getVideoTracks()[0]; const st = tr && tr.getSettings ? tr.getSettings() : {};
+                stopTracks(stream);
+                return ['ok', `Abrió en ${ms(t0)} ms${st.width ? ` · imagen de ${st.width}×${st.height}` : ''}.`];
+            });
+            await step('Reconocimiento facial', async () => {
+                const gl = (() => { try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); } catch (_) { return false; } })();
+                const glTxt = gl ? 'el aparato tiene aceleración gráfica' : 'el aparato NO tiene aceleración gráfica (el reconocimiento será lento)';
+                if (typeof faceapi === 'undefined') return ['fail', 'No se descargó la librería del reconocimiento facial. Revise el internet y recargue la app.'];
+                if (modelsLoaded) return [gl ? 'ok' : 'warn', `Listo para usar · ${glTxt}.`];
+                const t0 = performance.now();
+                let okFetch = false;
+                for (const base of [MODEL_URL, MODEL_URL_FALLBACK]) {
+                    try { const r = await fetch(base + 'tiny_face_detector_model-weights_manifest.json', { cache: 'no-store' }); if (r.ok) { okFetch = true; break; } } catch (_) {}
+                }
+                if (!okFetch) return ['fail', 'No se pudieron descargar los modelos del reconocimiento facial. Puede ser el internet o un bloqueo de la red.'];
+                return ['warn', `Los modelos se pueden descargar (${ms(t0)} ms), pero todavía no han terminado de cargar. Espere unos segundos con el Escáner abierto · ${glTxt}.`];
+            });
+            await step('Dictado por voz', async () => {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SR) return ['fail', dev.apple ? 'Safari no ofrece dictado aquí. Actualice el iPhone o use la Lista para marcar.' : `${dev.br} no permite dictado por voz. Use Chrome o Edge.`];
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return ['warn', 'Hay dictado, pero no se pudo comprobar el micrófono.'];
+                let stream;
+                try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); }
+                catch (err) {
+                    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+                    return ['fail', denied ? (dev.apple ? 'El micrófono está bloqueado. Actívelo en Ajustes > Safari > Micrófono.' : 'El micrófono está bloqueado. Tóquelo en el candado de la barra de dirección y permita el micrófono.') : 'No se encontró micrófono.'];
+                }
+                stopTracks(stream);
+                return ['ok', 'El dictado está disponible y el micrófono funciona' + (dev.apple ? ' (en iPhone debe estar activo el Dictado del teclado: Ajustes > General > Teclado).' : '.')];
+            });
+            await step('Sonido', async () => {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return ['warn', 'Este navegador no permite sonidos de la app.'];
+                voiceBeep(true);
+                return ['info', 'Sonó un tono corto. Si no lo escuchó, suba el volumen o quite el modo silencio.'];
+            });
+            await step('PDF y Excel', async () => {
+                const out = [];
+                let st = 'ok';
+                try {
+                    const J = await loadJsPdf();
+                    if (!J) throw new Error('no cargó');
+                    const pdf = new J(); pdf.text('Prueba', 10, 10);
+                    const b = pdf.output('blob'); out.push(b && b.size > 0 ? 'PDF funciona' : 'PDF vacío');
+                } catch (_) { st = 'fail'; out.push('PDF NO funciona (no se podrán descargar listas, cuadros ni tarjetas)'); }
+                try {
+                    if (typeof ExcelJS === 'undefined') throw new Error('no cargó');
+                    const wb = new ExcelJS.Workbook(); wb.addWorksheet('Prueba').getCell('A1').value = 1;
+                    const buf = await wb.xlsx.writeBuffer(); out.push(buf && buf.byteLength > 0 ? 'Excel funciona' : 'Excel vacío');
+                } catch (_) { st = st === 'fail' ? 'fail' : 'warn'; out.push('Excel NO funciona'); }
+                return [st, out.join(' · ') + '.'];
+            });
+            await step('Pantalla', async () => {
+                const W = window.innerWidth, H = window.innerHeight;
+                const over = document.documentElement.scrollWidth > W + 2;
+                const dark = document.documentElement.classList.contains('theme-dark') ? 'modo oscuro' : 'modo claro';
+                const kind = (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches && W >= 640) ? 'diseño de computadora' : 'diseño de teléfono';
+                return [over ? 'warn' : 'ok', `${W}×${H} px · ${kind} · ${dark}${over ? ' · algo se sale de la pantalla hacia el lado' : ''}.`];
+            });
+            await step('Velocidad al abrir', async () => {
+                const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+                if (!nav) return ['info', 'Este navegador no informa el tiempo de carga.'];
+                const t = Math.round(nav.domContentLoadedEventEnd || nav.duration);
+                const s = (t / 1000).toFixed(1);
+                return t > 8000 ? ['warn', `La app tardó ${s} s en abrir. Es lento; puede ser el internet o un aparato con poca memoria.`] : ['ok', `La app tardó ${s} s en abrir.`];
+            });
+
+            diagRunning = false;
+            draw();
+            const who = (document.getElementById('currentTeacherName')?.textContent || '').trim();
+            const mark = { ok: '✅', warn: '⚠️', fail: '❌', info: 'ℹ️' };
+            diagLastReport = `Diagnóstico Aula Virtual INEB\n${who}\n${new Date().toLocaleString('es-GT')}\n\n` + results.map(r => `${mark[r.st] || ''} ${r.t}: ${r.d}`).join('\n');
+            footer.innerHTML = `
+                <button type="button" onclick="runDiagnostic()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-navy-900 font-bold inline-flex items-center gap-1.5"><i data-lucide="rotate-cw" class="w-4 h-4"></i> Volver a revisar</button>
+                <button type="button" onclick="copyDiagnosticReport()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-navy-900 font-bold inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-4 h-4"></i> Copiar</button>
+                <button type="button" onclick="sendDiagnosticWhatsApp()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> Enviar por WhatsApp</button>`;
+            lucide.createIcons();
+        };
+        window.copyDiagnosticReport = async () => {
+            try { await navigator.clipboard.writeText(diagLastReport); showToast('Resultado copiado.', 'success'); }
+            catch (_) { showToast('No se pudo copiar en este navegador.', 'error'); }
+        };
+        window.sendDiagnosticWhatsApp = () => {
+            if (!diagLastReport) return;
+            window.open(`https://wa.me/502${APP_SUPPORT_PHONE.replace(/\D/g, '')}?text=${encodeURIComponent(diagLastReport)}`, '_blank', 'noopener');
+        };
+
         window.closeGuardianInfoModal = () => {
             document.getElementById('guardianInfoModal').classList.add('hidden');
         };
@@ -12217,7 +12514,7 @@
             const rows = [];
             snap.forEach((d) => {
                 const v = d.data() || {};
-                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true, comisionEvaluacion: v.comisionEvaluacion === true });
+                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true, comisionEvaluacion: v.comisionEvaluacion === true, diagnostico: v.diagnostico === true });
             });
             const rank = (r) => (r.aprobado === false ? 0 : 1);
             rows.sort((a, b) => rank(a) - rank(b) || (a.name || a.email).localeCompare(b.name || b.email));
@@ -12255,7 +12552,8 @@
                 // Insignias visibles (para saber de un vistazo en qué comisión está)
                 const chips = (isAdmin || pending) ? '' :
                     (r.comisionEmergencia ? '<span class="text-[10px] font-extrabold bg-crimson-600 text-white px-1.5 py-0.5 rounded">Emergencia</span>' : '') +
-                    (r.comisionEvaluacion ? '<span class="text-[10px] font-extrabold bg-navy-900 text-white px-1.5 py-0.5 rounded">Evaluación</span>' : '');
+                    (r.comisionEvaluacion ? '<span class="text-[10px] font-extrabold bg-navy-900 text-white px-1.5 py-0.5 rounded">Evaluación</span>' : '') +
+                    (r.diagnostico ? '<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded">Diagnóstico</span>' : '');
                 const approveBtn = (!isAdmin && pending)
                     ? `<button type="button" onclick="setTeacherApproval('${jsUid}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold">Aprobar</button>`
                     : '';
@@ -12266,7 +12564,7 @@
                         <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
                         <div class="text-slate-500 truncate">${escapeAttr(r.email || r.uid)}</div>
                     </div>
-                    <div class="flex flex-wrap justify-end items-center gap-1.5 shrink-0">${status}${chips}${approveBtn}${dots}</div>
+                    <div class="flex flex-wrap justify-end items-center gap-1.5 max-w-[62%]">${status}${chips}${approveBtn}${dots}</div>
                 </div>`;
             }).join('');
             lucide.createIcons();
@@ -12295,6 +12593,9 @@
                 parts.push(r.comisionEvaluacion
                     ? item(`setTeacherEvaluacion('${jsUid}', false)`, 'clipboard-check', 'Quitar de Comisión de Evaluación', 'text-navy-900')
                     : item(`setTeacherEvaluacion('${jsUid}', true)`, 'clipboard-check', 'Agregar a Comisión de Evaluación', 'text-navy-900'));
+                parts.push(r.diagnostico
+                    ? item(`setTeacherDiagnostico('${jsUid}', false)`, 'stethoscope', 'Quitar diagnóstico', 'text-navy-900')
+                    : item(`setTeacherDiagnostico('${jsUid}', true)`, 'stethoscope', 'Activar diagnóstico', 'text-navy-900'));
                 parts.push('<div class="border-t border-slate-200 my-1"></div>');
                 parts.push(item(`setTeacherApproval('${jsUid}', false)`, 'user-x', 'Quitar acceso', 'text-crimson-700'));
             } else {
@@ -12358,6 +12659,7 @@
                 renderSectionGuidesList();
                 refreshPendingTeachersBadge();
                 renderTermsAcceptList();
+                updateDiagGlobalUI();
             } catch (err) {
                 document.getElementById('teacherAccessList').innerHTML = `<p class="text-crimson-600">No se pudieron cargar las cuentas: ${escapeAttr(err.code || err.message)}</p>`;
             }
@@ -12794,6 +13096,7 @@
             const debugErrors = [];
             const uid = currentUser.uid;
             updateEvaluationButtonVisibility();
+            startDiagWatch(uid);
             let teacherSnap = null;
             try {
                 teacherSnap = await getDoc(doc(db, "docentes", uid));
@@ -12810,6 +13113,7 @@
                 currentTeacherIsComision = tData.comisionEmergencia === true;
                 currentTeacherIsEvaluacion = tData.comisionEvaluacion === true;
                 updateEvaluationButtonVisibility();
+                diagMine = tData.diagnostico === true;
                 if (tData.name) resolvedName = tData.name;
                 if (!tData.name || !tData.email) {
                     setDoc(doc(db, "docentes", uid), {
@@ -14822,7 +15126,7 @@
             ['registerStudentModal', 'closeRegisterStudentModal'], ['guardianInfoModal', 'closeGuardianInfoModal'],
             ['newClassModal', 'closeNewClassModal'], ['noClassReasonModal', 'closeNoClassReasonModal'],
             ['editGuideModal', 'closeEditGuideModal'], ['editStudentModal', 'closeEditStudentModal'],
-            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'],
+            ['newCycleModal', 'closeNewCycleModal'], ['sealModal', 'closeSealModal'], ['cuadroViewModal', 'closeCuadroView'], ['diagModal', 'closeDiagnosticModal'],
             ['asisSendModal', 'closeAsisSendModal'], ['docSealModal', 'closeDocSeal'], ['signatureModal', 'closeSignatureModal']
         ];
         function isShown(el) { return Boolean(el) && !el.classList.contains('hidden') && el.offsetParent !== null; }
