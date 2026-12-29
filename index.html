@@ -11948,6 +11948,8 @@
                     o.connect(g).connect(ctx.destination);
                     o.start(st); o.stop(st + 0.12);
                 });
+                // En iPhone, si el audio de la página queda abierto, Safari no deja usar el micrófono: se cierra al terminar el tono
+                setTimeout(() => { if (voiceBeepCtx === ctx) { voiceBeepCtx = null; try { ctx.close(); } catch (_) {} } }, 400);
             } catch (_) {}
         }
 
@@ -11963,6 +11965,7 @@
                 return;
             }
             stopAttendanceCamera();
+            stopRegCamera();   // iPhone no deja usar el micrófono para dictar mientras la cámara está abierta
             const panel = document.getElementById('voicePanel');
             const transcriptEl = document.getElementById('voiceTranscriptText');
             const summaryEl = document.getElementById('voiceResultSummary');
@@ -12014,7 +12017,7 @@
                     'network': 'El dictado por voz necesita internet. Revise su conexión e intente de nuevo.',
                     'language-not-supported': 'El dictado en español no está disponible. Revise Ajustes > General > Teclado > Dictado.'
                 });
-                const msg = msgs[code] || ('Error de micrófono: ' + code);
+                const msg = msgs[code] || ('El micrófono no respondió (' + code + '). Toque "Voz" otra vez.');
                 statusLabel.textContent = msg;
                 transcriptEl.textContent = '';
                 showToast(msg, 'error');
@@ -12035,9 +12038,25 @@
                     statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
                 }
             };
+            const startRec = (rec) => {
+                if (rec !== speechRecognition || !isListeningVoice) return;
+                try { rec.start(); }
+                catch (_) {
+                    isListeningVoice = false; speechRecognition = null;
+                    btnText.textContent = 'Voz';
+                    statusLabel.textContent = 'No se pudo iniciar el micrófono. Toque "Voz" otra vez.';
+                    showToast('No se pudo iniciar el micrófono.', 'error');
+                }
+            };
             try {
-                if (iosVoice) voiceBeep(true);
-                speechRecognition.start();
+                if (iosVoice) {
+                    // Primero suena el tono y se cierra el audio; luego se abre el micrófono (si van juntos, Safari no escucha)
+                    voiceBeep(true);
+                    const rec = speechRecognition;
+                    setTimeout(() => startRec(rec), 450);
+                } else {
+                    speechRecognition.start();
+                }
             } catch (_) {
                 isListeningVoice = false;
                 btnText.textContent = 'Voz';
@@ -13407,6 +13426,8 @@
             }
         }
 
+        // En iPhone y iPad la revisión en vivo usa una imagen más chica: reconoce igual de cerca y es casi el doble de rápida
+        const FACE_LIVE_INPUT = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none')) ? 224 : 320;
         async function loadFaceApiModels() {
             if (modelsLoaded) { setFaceStatus('ready'); return; }
             const badge = document.getElementById('aiStatusBadge');
@@ -13440,6 +13461,15 @@
                         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL_FALLBACK)
                     ]);
                 }
+                // La primera revisión de un rostro es muy lenta en iPhone (prepara la tarjeta gráfica).
+                // Se hace aquí, con una imagen vacía, para que al abrir la cámara reconozca rápido.
+                try {
+                    text.textContent = 'Preparando IA...';
+                    const warm = document.createElement('canvas'); warm.width = 160; warm.height = 160;
+                    const wctx = warm.getContext('2d'); wctx.fillStyle = '#888'; wctx.fillRect(0, 0, 160, 160);
+                    await faceapi.detectAllFaces(warm, new faceapi.TinyFaceDetectorOptions({ inputSize: FACE_LIVE_INPUT, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+                    await faceapi.computeFaceDescriptor(warm);
+                } catch (_) {}
                 modelsLoaded = true;
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
@@ -13567,7 +13597,7 @@
                 const displaySize = { width: video.clientWidth, height: video.clientHeight };
                 if (displaySize.width > 0 && displaySize.height > 0) {
                     if (canvas.width !== displaySize.width || canvas.height !== displaySize.height) faceapi.matchDimensions(canvas, displaySize);
-                    const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+                    const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: FACE_LIVE_INPUT, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
                     const resized = faceapi.resizeResults(detections, displaySize);
                     const ctx = canvas.getContext('2d');
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
