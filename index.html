@@ -13427,6 +13427,7 @@
         }
 
         // En iPhone y iPad la revisión en vivo usa una imagen más chica: reconoce igual de cerca y es casi el doble de rápida
+        let faceWarmup = null;
         const FACE_LIVE_INPUT = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none')) ? 224 : 320;
         async function loadFaceApiModels() {
             if (modelsLoaded) { setFaceStatus('ready'); return; }
@@ -13461,16 +13462,19 @@
                         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL_FALLBACK)
                     ]);
                 }
-                // La primera revisión de un rostro es muy lenta en iPhone (prepara la tarjeta gráfica).
-                // Se hace aquí, con una imagen vacía, para que al abrir la cámara reconozca rápido.
-                try {
-                    text.textContent = 'Preparando IA...';
-                    const warm = document.createElement('canvas'); warm.width = 160; warm.height = 160;
-                    const wctx = warm.getContext('2d'); wctx.fillStyle = '#888'; wctx.fillRect(0, 0, 160, 160);
-                    await faceapi.detectAllFaces(warm, new faceapi.TinyFaceDetectorOptions({ inputSize: FACE_LIVE_INPUT, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
-                    await faceapi.computeFaceDescriptor(warm);
-                } catch (_) {}
                 modelsLoaded = true;
+                // La primera revisión de un rostro es muy lenta en iPhone (prepara la tarjeta gráfica).
+                // Se hace en segundo plano, sin hacer esperar el botón: la cámara abre de una vez
+                // y empieza a reconocer en cuanto esto termina.
+                faceWarmup = new Promise(r => setTimeout(r, 1500)).then(async () => {
+                    try {
+                        const warm = document.createElement('canvas'); warm.width = 160; warm.height = 160;
+                        const wctx = warm.getContext('2d'); wctx.fillStyle = '#888'; wctx.fillRect(0, 0, 160, 160);
+                        await faceapi.detectAllFaces(warm, new faceapi.TinyFaceDetectorOptions({ inputSize: FACE_LIVE_INPUT, scoreThreshold: 0.5 }));
+                        await faceapi.computeFaceDescriptor(warm);
+                    } catch (_) {}
+                    faceWarmup = null;
+                });
                 badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
                 dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
                 text.textContent = 'IA Lista';
@@ -13590,6 +13594,10 @@
 
         async function detectLoop() {
             if (!isScanning) return;
+            if (faceWarmup) {
+                await faceWarmup;
+                if (!isScanning) return;
+            }
             const video = document.getElementById('attendanceVideo');
             const canvas = document.getElementById('attendanceCanvas');
             const cls = getActiveClass();
