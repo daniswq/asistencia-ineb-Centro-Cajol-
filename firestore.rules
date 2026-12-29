@@ -66,7 +66,9 @@ service cloud.firestore {
 
     function docenteValido() {
       let d = request.resource.data;
-      return textoOk(d, 'name', 150) && textoOk(d, 'email', 200);
+      return textoOk(d, 'name', 150) && textoOk(d, 'email', 200) &&
+        textoOk(d, 'aparato', 120) && textoOk(d, 'versionApp', 20) &&
+        (!('ultimoIngreso' in d) || d.ultimoIngreso is timestamp);
     }
 
     function claseValida() {

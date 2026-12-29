@@ -12662,7 +12662,7 @@
 
         // ===== Términos de uso y aviso de privacidad =====
         // Cada usuario los acepta una vez por versión. Constancia en docentes/{uid}/terminos/v{versión}.
-        const TERMS_VERSION = '2';
+        const TERMS_VERSION = '3';
         const TERMS_DATE = '29 de diciembre de 2026';
         const TERMS_HTML = `
             <h4>1. Qué es esta aplicación</h4>
@@ -12672,7 +12672,7 @@
             <h4>3. Datos que se guardan</h4>
             <ul>
                 <li><b>De los alumnos:</b> nombre, código, grado, sección, asistencia y punteos.</li>
-                <li><b>De los maestros:</b> nombre, correo electrónico, cursos asignados y firma digital (si la registra).</li>
+                <li><b>De los maestros:</b> nombre, correo electrónico, cursos asignados, firma digital (si la registra), y la fecha del último ingreso con el tipo de aparato y navegador que usa (solo lo ve el administrador, para dar soporte).</li>
                 <li><b>De los documentos:</b> quién envió, selló o devolvió cada cuadro, consolidado, tarjeta o asistencia, con fecha y hora.</li>
                 <li><b>De las fallas de la app:</b> cuando algo no funciona (por ejemplo, la cámara o el micrófono), se anota el aviso que salió, en qué parte de la app, el tipo de aparato y navegador, y la fecha. No incluye notas, alumnos ni datos de salud. Solo lo ve el administrador, sirve para corregir la app y se borra a los 30 días.</li>
             </ul>
@@ -12791,7 +12791,7 @@
             const rows = [];
             snap.forEach((d) => {
                 const v = d.data() || {};
-                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true, comisionEvaluacion: v.comisionEvaluacion === true, diagnostico: v.diagnostico === true });
+                rows.push({ uid: d.id, name: v.name || '', email: v.email || '', aprobado: v.aprobado, comisionEmergencia: v.comisionEmergencia === true, comisionEvaluacion: v.comisionEvaluacion === true, diagnostico: v.diagnostico === true, ultimoIngreso: v.ultimoIngreso || null, aparato: v.aparato || '' });
             });
             const rank = (r) => (r.aprobado === false ? 0 : 1);
             rows.sort((a, b) => rank(a) - rank(b) || (a.name || a.email).localeCompare(b.name || b.email));
@@ -12840,6 +12840,7 @@
                     <div class="min-w-0">
                         <div class="font-bold text-navy-900 truncate">${escapeAttr(r.name || '(sin nombre)')}</div>
                         <div class="text-slate-500 truncate">${escapeAttr(r.email || r.uid)}</div>
+                        ${(() => { const ls = lastSeenText(r.ultimoIngreso); return `<div class="text-[10px] leading-snug mt-0.5 break-words ${ls.old ? 'text-amber-700 font-semibold' : 'text-slate-500'}"><span class="font-semibold">${escapeAttr(ls.text)}</span>${r.aparato ? ` · ${escapeAttr(r.aparato)}` : ''}</div>`; })()}
                     </div>
                     <div class="flex flex-wrap justify-end items-center gap-1.5 max-w-[62%]">${status}${chips}${approveBtn}${dots}</div>
                 </div>`;
@@ -13375,6 +13376,7 @@
             updateEvaluationButtonVisibility();
             startDiagWatch(uid);
             setTimeout(flushErrQueue, 3000);
+            setTimeout(recordTeacherVisit, 2500);
             let teacherSnap = null;
             try {
                 teacherSnap = await getDoc(doc(db, "docentes", uid));
@@ -15870,6 +15872,33 @@
                 } catch (_) {} finally { errInConsole = false; }
             };
         });
+
+        // Último ingreso y aparato de cada maestro (lo ve el administrador en MAESTROS).
+        // Se escribe al abrir la app y al volver a ella, como máximo una vez cada 30 minutos (o si cambió de aparato).
+        function recordTeacherVisit() {
+            try {
+                if (!currentUser || !db) return;
+                const aparato = deviceLabel(diagDevice()).slice(0, 120);
+                const k = 'ineb_visita_' + currentUser.uid;
+                let last = {};
+                try { last = JSON.parse(localStorage.getItem(k) || '{}'); } catch (_) {}
+                if (last.aparato === aparato && Date.now() - (last.t || 0) < 30 * 60000) return;
+                setDoc(doc(db, 'docentes', currentUser.uid), { ultimoIngreso: serverTimestamp(), aparato, versionApp: String(APP_VERSION).slice(0, 20) }, { merge: true })
+                    .then(() => { try { localStorage.setItem(k, JSON.stringify({ aparato, t: Date.now() })); } catch (_) {} })
+                    .catch(() => {});
+            } catch (_) {}
+        }
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudDataLoaded) recordTeacherVisit(); });
+        function lastSeenText(ts) {
+            const t = ts && ts.toDate ? ts.toDate() : null;
+            if (!t) return { text: 'Sin datos de ingreso todavía', old: false };
+            const now = new Date();
+            const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+            const diff = Math.round((day(now) - day(t)) / 86400000);
+            const hour = t.toLocaleTimeString('es-GT', { hour: 'numeric', minute: '2-digit' });
+            const text = diff <= 0 ? `hoy ${hour}` : diff === 1 ? `ayer ${hour}` : diff < 7 ? `hace ${diff} días` : t.toLocaleDateString('es-GT', { day: 'numeric', month: 'short', year: t.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+            return { text: 'Último ingreso: ' + text, old: diff >= 14 };
+        }
 
         // Cualquier maestro: reportar a mano lo que el código no puede detectar (algo lento, raro o que reconoce mal)
         let reportArea = '';
