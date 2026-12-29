@@ -12190,8 +12190,11 @@
         function finishVoiceAttendance() {
             voiceFinishing = true;
             const rec = speechRecognition;
+            vt('detener');
             const applyNow = async () => {
                 const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
+                if (speechRecognition === rec && rec) vt('no-cerró-solo');
+                voiceTraceEnd(spoken ? 'bien' : 'no oyó nada');
                 window.stopVoiceAttendance();
                 const statusLabel = document.getElementById('voiceStatusLabel');
                 if (spoken) {
@@ -12211,6 +12214,50 @@
 
         // iPhone no hace sonido al empezar ni al terminar el dictado (Android sí, lo pone el sistema).
         // En iPhone la app hace dos tonos cortos parecidos: uno que sube al empezar y uno que baja al terminar.
+        // ===== Rastreador del dictado: anota cada paso del micrófono con su tiempo, para saber dónde falla =====
+        // Solo se manda al administrador si el dictado NO terminó bien (o si el maestro reporta un problema poco después).
+        // No guarda lo que se dijo, solo cuántas letras oyó (salvo en un reporte del maestro).
+        let voiceTrace = null, lastVoiceTrace = null;
+        // Cada dictado tiene su número: los relojes de un dictado anterior ya no pueden cortar uno nuevo
+        let voiceSessionId = 0, voiceSilenceTimer = null;
+        function vt(tag) {
+            const T = voiceTrace;
+            if (!T || T.done) return;
+            T.ev.push(tag + '@' + ((Date.now() - T.t0) / 1000).toFixed(1));
+            if (T.ev.length > 30) T.ev.splice(2, 1);
+        }
+        function voiceTraceStart(ios, lang) {
+            const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+            const camOn = Array.from(document.querySelectorAll('video')).some(v => v.srcObject && v.srcObject.getTracks && v.srcObject.getTracks().some(t => t.readyState === 'live'));
+            voiceTrace = { t0: Date.now(), ev: [], done: false, heard: '', info: [ios ? 'iOS' : 'otro', standalone ? 'app instalada' : 'navegador', lang, navigator.onLine ? 'con internet' : 'SIN internet', camOn ? 'cámara ABIERTA' : ''].filter(Boolean) };
+            vt('toque');
+            try {
+                if (navigator.permissions && navigator.permissions.query) {
+                    const T = voiceTrace;
+                    navigator.permissions.query({ name: 'microphone' }).then(r => { T.info.push('permiso:' + r.state); }).catch(() => {});
+                }
+            } catch (_) {}
+        }
+        function voiceTraceText(T, withHeard) {
+            let ev = T.ev.slice();
+            const head = `Dictado: ${T.out} — ${T.info.join(', ')}`;
+            const tail = withHeard && T.heard ? ` | oyó: "${T.heard.slice(0, 50)}"` : '';
+            let txt = `${head} | rastro: ${ev.join(' ')}${tail}`;
+            while (txt.length > 238 && ev.length > 4) { ev.splice(2, 1); ev[1] = ev[1].startsWith('…') ? ev[1] : '…' + ev[1]; txt = `${head} | rastro: ${ev.join(' ')}${tail}`; }
+            return txt.slice(0, 240);
+        }
+        // out: 'bien' (se aplicó), 'no oyó nada', 'error …', 'no arrancó', 'se trabó', 'cancelado'
+        function voiceTraceEnd(out) {
+            const T = voiceTrace;
+            if (!T || T.done) return;
+            vt('fin:' + out);
+            T.done = true; T.out = out; T.at = Date.now();
+            lastVoiceTrace = T;
+            const gotAudio = T.ev.some(e => /^(audio|oye)/.test(e));
+            const bad = out !== 'bien' && !(out === 'cancelado' && gotAudio);
+            if (bad && !T.sent) { T.sent = true; reportAppError(voiceTraceText(T, false), 'voz', { manual: true }); }
+        }
+
         let voiceBeepCtx = null;
         function voiceBeep(up) {
             try {
@@ -12268,14 +12315,16 @@
             // cuando la persona deja de hablar 3 segundos (como Android). Si el iPhone corta antes, se vuelve a abrir
             // el micrófono y se junta todo lo dicho.
             voiceFinishing = false;
+            voiceTraceStart(iosVoice, iosVoice ? 'es-MX' : 'es-GT');
             let iosPrefix = '';
             let iosRestarts = 0;
-            let silenceTimer = null;
+            const sid = ++voiceSessionId;
+            clearTimeout(voiceSilenceTimer);
             const armSilence = (rec, ms) => {
                 if (!iosVoice) return;
-                clearTimeout(silenceTimer);
-                silenceTimer = setTimeout(() => {
-                    if (speechRecognition && isListeningVoice && !voiceFinishing) finishVoiceAttendance();
+                clearTimeout(voiceSilenceTimer);
+                voiceSilenceTimer = setTimeout(() => {
+                    if (sid === voiceSessionId && speechRecognition && isListeningVoice && !voiceFinishing) finishVoiceAttendance();
                 }, ms);
             };
             const makeRec = () => {
@@ -12284,6 +12333,11 @@
                 rec.interimResults = true;
                 rec.maxAlternatives = 1;
                 if (iosVoice) rec.continuous = true;
+                rec.onstart = () => { if (rec === speechRecognition) vt('listo'); };
+                rec.onaudiostart = () => { if (rec === speechRecognition) vt('audio'); };
+                rec.onsoundstart = () => { if (rec === speechRecognition) vt('sonido'); };
+                rec.onspeechstart = () => { if (rec === speechRecognition) vt('habla'); };
+                rec.onaudioend = () => { if (rec === speechRecognition) vt('audio-fin'); };
                 rec.onresult = (event) => {
                     if (rec !== speechRecognition) return;
                     let interim = '';
@@ -12299,11 +12353,19 @@
                     voiceLatestHeard = (iosPrefix + ' ' + builtFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
                     if (iosVoice && interim.trim()) voiceFinalBuffer = '';   // lo último aún no es final: se usa todo lo oído
                     transcriptEl.textContent = `"${voiceLatestHeard || 'Escuchando...'}"`;
+                    if (voiceTrace && !voiceTrace.done) {
+                        const n = voiceLatestHeard.length;
+                        const last = voiceTrace.ev[voiceTrace.ev.length - 1] || '';
+                        if (last.startsWith('oye(')) voiceTrace.ev.pop();   // una sola marca por tramo, con lo último que oyó
+                        vt('oye(' + n + ')');
+                        voiceTrace.heard = voiceLatestHeard;
+                    }
                     if ((builtFinal + interim).trim()) armSilence(rec, 3000);   // el silencio se cuenta desde la última palabra
                 };
                 rec.onerror = (event) => {
                     if (rec !== speechRecognition) return;
                     const code = event.error || '';
+                    vt('error:' + code + (event.message ? '(' + String(event.message).slice(0, 40) + ')' : ''));
                     if (code === 'aborted') return;
                     // En iPhone, "no se oyó nada" después de haber hablado solo es el final del dictado
                     if (iosVoice && code === 'no-speech' && (voiceLatestHeard || iosPrefix)) return;
@@ -12322,7 +12384,8 @@
                         'language-not-supported': 'El dictado en español no está disponible. Revise Ajustes > General > Teclado > Dictado.'
                     });
                     const msg = msgs[code] || ('El micrófono no respondió (' + code + '). Toque "Voz" otra vez.');
-                    clearTimeout(silenceTimer);
+                    clearTimeout(voiceSilenceTimer);
+                    voiceTraceEnd('error ' + code);
                     statusLabel.textContent = msg;
                     transcriptEl.textContent = '';
                     showToast(msg, 'error');
@@ -12330,16 +12393,18 @@
                 };
                 rec.onend = async () => {
                     if (rec !== speechRecognition) return;
+                    vt('corte');
                     // iPhone cortó solo mientras la persona aún dictaba: se vuelve a abrir el micrófono sin perder lo dicho
                     if (iosVoice && isListeningVoice && !voiceFinishing && iosRestarts < 6) {
                         iosRestarts++;
                         iosPrefix = (voiceFinalBuffer || voiceLatestHeard || iosPrefix).trim();
                         const next = makeRec();
                         speechRecognition = next;
+                        vt('reabre' + iosRestarts);
                         try { next.start(); return; }   // el reloj del silencio sigue corriendo; no se reinicia
-                        catch (_) { speechRecognition = rec; }
+                        catch (e) { vt('reabre-falla(' + String(e && e.name || e).slice(0, 30) + ')'); speechRecognition = rec; }
                     }
-                    clearTimeout(silenceTimer);
+                    clearTimeout(voiceSilenceTimer);
                     if (iosVoice) voiceBeep(false);
                     const hadSession = isListeningVoice;
                     isListeningVoice = false;
@@ -12347,6 +12412,7 @@
                     speechRecognition = null;
                     if (!hadSession) return;
                     const spoken = (voiceFinalBuffer || voiceLatestHeard || '').trim();
+                    voiceTraceEnd(spoken ? 'bien' : 'no oyó nada');
                     if (spoken) {
                         await applyVoiceAttendanceCommand(spoken);
                         statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
@@ -12359,8 +12425,15 @@
             speechRecognition = makeRec();
             const startRec = (rec) => {
                 if (rec !== speechRecognition || !isListeningVoice) return;
-                try { rec.start(); armSilence(rec, 8000); }
-                catch (_) {
+                try {
+                    vt('abre'); rec.start(); armSilence(rec, 8000);
+                    // Si el teléfono no responde en 5 segundos, el micrófono se trabó: se anota (sin cortar al maestro)
+                    const WT = voiceTrace;
+                    setTimeout(() => { if (sid === voiceSessionId && voiceTrace === WT && WT && !WT.done && !WT.ev.some(e => /^(listo|audio|oye|error|corte)/.test(e))) { vt('sin-respuesta'); const T = WT; T.out = 'se trabó (no respondió en 5 s)'; if (!T.sent) { T.sent = true; reportAppError(voiceTraceText(T, false), 'voz', { manual: true }); } } }, 5000);
+                }
+                catch (e) {
+                    vt('abre-falla(' + String(e && (e.name || e.message) || e).slice(0, 30) + ')');
+                    voiceTraceEnd('no arrancó');
                     isListeningVoice = false; speechRecognition = null;
                     btnText.textContent = 'Voz';
                     statusLabel.textContent = 'No se pudo iniciar el micrófono. Toque "Voz" otra vez.';
@@ -12371,12 +12444,15 @@
                 if (iosVoice) {
                     // Primero suena el tono y se cierra el audio; luego se abre el micrófono (si van juntos, Safari no escucha)
                     voiceBeep(true);
+                    vt('tono');
                     const rec = speechRecognition;
                     setTimeout(() => startRec(rec), 450);
                 } else {
-                    speechRecognition.start();
+                    startRec(speechRecognition);
                 }
-            } catch (_) {
+            } catch (e) {
+                vt('abre-falla(' + String(e && (e.name || e.message) || e).slice(0, 30) + ')');
+                voiceTraceEnd('no arrancó');
                 isListeningVoice = false;
                 btnText.textContent = 'Voz';
                 statusLabel.textContent = 'No se pudo iniciar el micrófono.';
@@ -12386,6 +12462,8 @@
 
         window.stopVoiceAttendance = () => {
             const wasListening = isListeningVoice;
+            if (wasListening) voiceTraceEnd('cancelado');
+            clearTimeout(voiceSilenceTimer);
             isListeningVoice = false;
             document.getElementById('btnVoiceText').textContent = 'Voz';
             if (speechRecognition) {
@@ -15791,7 +15869,7 @@
             emergencyModal: 'Emergencia', teacherAccessModal: 'Maestros', diagModal: 'Diagnóstico',
             registerStudentModal: 'Registrar alumno', editStudentModal: 'Editar alumno', signatureModal: 'Firma',
             asisSendModal: 'Enviar asistencia', newCycleModal: 'Nuevo ciclo', cuadroViewModal: 'Ver cuadro',
-            newCourseSheetModal: 'Nuevo cuadro', activitiesConfigModal: 'Actividades', termsModal: 'Términos', login: 'Inicio de sesión', inicio: 'Al abrir la app'
+            newCourseSheetModal: 'Nuevo cuadro', activitiesConfigModal: 'Actividades', termsModal: 'Términos', login: 'Inicio de sesión', inicio: 'Al abrir la app', voz: 'Dictado por voz', reportModal: 'Reportar un problema'
         };
         function errCurrentArea() {
             if (!currentUser) return 'login';
@@ -15921,6 +15999,8 @@
             btn.disabled = true; btn.textContent = 'Enviando…';
             const res = await Promise.race([reportAppError('Reporte del maestro: ' + txt, reportArea, { manual: true }), new Promise(r => setTimeout(() => r('lento'), 8000))]);
             btn.disabled = false; btn.textContent = 'Enviar';
+            const T = lastVoiceTrace;
+            if (res !== false && T && Date.now() - T.at < 10 * 60000 && !T.withReport) { T.withReport = true; T.out = T.out + ' (con reporte)'; reportAppError(voiceTraceText(T, true), 'voz', { manual: true }); }
             if (res === true) { closeReportModal(); showToast('Se envió su reporte al administrador. Gracias.', 'success'); }
             else if (res === 'lento') { closeReportModal(); showToast('Se guardó y se enviará cuando haya internet.', 'info'); }
             else showToast('No se pudo enviar el reporte. Si mandó varios hoy, intente mañana.', 'info');
@@ -15950,14 +16030,17 @@
                     const main = cut >= 0 ? full.slice(0, cut) : full;
                     const steps = cut >= 0 ? full.slice(cut + 10) : '';
                     const manual = /^Reporte del maestro: /.test(main);
+                    const voz = /^Dictado: /.test(main);
+                    const rcut = main.indexOf(' | rastro: ');
                     const t = r.ultima && r.ultima.toDate ? r.ultima.toDate() : null;
                     const when = t ? t.toLocaleString('es-GT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (r.dia || '');
                     const area = ERR_AREAS[r.area] || r.area || '';
                     return `<div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
                         <div class="flex items-start gap-2">
-                            <i data-lucide="${manual ? 'flag' : 'alert-octagon'}" class="w-3.5 h-3.5 ${manual ? 'text-navy-900' : 'text-crimson-600'} shrink-0 mt-0.5"></i>
+                            <i data-lucide="${manual ? 'flag' : voz ? 'mic-off' : 'alert-octagon'}" class="w-3.5 h-3.5 ${manual ? 'text-navy-900' : 'text-crimson-600'} shrink-0 mt-0.5"></i>
                             <div class="min-w-0 flex-1">
-                                <div class="font-bold text-navy-900 break-words">${manual ? '<span class="text-[10px] font-extrabold uppercase text-navy-900 bg-slate-100 rounded px-1 mr-1">Reporte</span>' + escapeAttr(main.slice(21)) : escapeAttr(main)}</div>
+                                <div class="font-bold text-navy-900 break-words">${manual ? '<span class="text-[10px] font-extrabold uppercase text-navy-900 bg-slate-100 rounded px-1 mr-1">Reporte</span>' + escapeAttr(main.slice(21)) : escapeAttr(voz && rcut > 0 ? main.slice(0, rcut) : main)}</div>
+                                ${voz && rcut > 0 ? `<div class="text-[10px] font-mono text-slate-600 bg-slate-50 rounded px-1 mt-0.5 break-words">Pasos del micrófono: ${escapeAttr(main.slice(rcut + 11))}</div>` : ''}
                                 <div class="text-[11px] text-slate-500 break-words">${escapeAttr([area, r.nombre, r.aparato, when].filter(Boolean).join(' · '))}</div>
                                 ${steps ? `<div class="text-[10px] text-slate-400 break-words">Lo último que tocó: ${escapeAttr(steps)}</div>` : ''}
                             </div>
