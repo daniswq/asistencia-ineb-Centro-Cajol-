@@ -1208,6 +1208,16 @@
                     </div>
                     <button type="button" id="diagGlobalBtn" onclick="toggleDiagGlobal()" role="switch" aria-checked="false" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-slate-300 bg-white text-navy-900">Activar a todos</button>
                 </div>
+                <div id="errBox" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs space-y-2">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="font-bold text-navy-900 flex items-center gap-1.5"><i data-lucide="bug" class="w-4 h-4 text-crimson-600 shrink-0"></i> Errores de la app</div>
+                            <p id="errHint" class="text-[11px] text-slate-500">Fallas que les salieron a los maestros, con su aparato. Solo usted las ve.</p>
+                        </div>
+                        <button type="button" onclick="loadAppErrors()" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-slate-300 bg-white text-navy-900">Ver errores</button>
+                    </div>
+                    <div id="errList" class="hidden space-y-1.5 max-h-80 overflow-y-auto pr-0.5"></div>
+                </div>
                 <div id="teacherAccessList" class="space-y-1.5 text-xs"></div>
                 <div class="border-t border-slate-100 pt-2.5 space-y-1.5">
                     <h4 class="font-bold text-navy-900 text-sm">Términos de uso: quién aceptó</h4>
@@ -1951,7 +1961,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, updateDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, collection, deleteDoc, writeBatch, deleteField, query, where, Timestamp, serverTimestamp, FieldPath, increment, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
 
         // Nombres de archivo descargados sin tildes ni ñ: algunos navegadores cambian un nombre con
         // tildes ("Sección", "BÁSICO") por "download", sin extensión. Aplica a TODAS las descargas
@@ -12385,8 +12395,8 @@
 
         // ===== Términos de uso y aviso de privacidad =====
         // Cada usuario los acepta una vez por versión. Constancia en docentes/{uid}/terminos/v{versión}.
-        const TERMS_VERSION = '1';
-        const TERMS_DATE = '25 de diciembre de 2026';
+        const TERMS_VERSION = '2';
+        const TERMS_DATE = '29 de diciembre de 2026';
         const TERMS_HTML = `
             <h4>1. Qué es esta aplicación</h4>
             <p>El Aula Virtual es la herramienta oficial del Instituto Nacional de Educación Básica Centro Cajolá para registrar la asistencia, los punteos y los documentos de evaluación de los alumnos. Es de uso exclusivo del instituto y para fines educativos.</p>
@@ -12397,6 +12407,7 @@
                 <li><b>De los alumnos:</b> nombre, código, grado, sección, asistencia y punteos.</li>
                 <li><b>De los maestros:</b> nombre, correo electrónico, cursos asignados y firma digital (si la registra).</li>
                 <li><b>De los documentos:</b> quién envió, selló o devolvió cada cuadro, consolidado, tarjeta o asistencia, con fecha y hora.</li>
+                <li><b>De las fallas de la app:</b> cuando algo no funciona (por ejemplo, la cámara o el micrófono), se anota el aviso que salió, en qué parte de la app, el tipo de aparato y navegador, y la fecha. No incluye notas, alumnos ni datos de salud. Solo lo ve el administrador, sirve para corregir la app y se borra a los 30 días.</li>
             </ul>
             <h4>4. Para qué se usan</h4>
             <p>Únicamente para llevar el control de asistencia y calificaciones, generar cuadros, consolidados, tarjetas y reportes oficiales, y para la revisión y el sello de la Comisión de Evaluación. <b>No se venden, no se comparten con personas o empresas ajenas al instituto y no se usan para publicidad.</b></p>
@@ -15483,7 +15494,132 @@
             toast.textContent = msg;
             container.appendChild(toast);
             setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 250); }, 2800);
+            if (type === 'error') reportAppError(msg);
         }
+
+        // ================= Registro de errores de la app =================
+        // Cada aviso rojo que le sale a un maestro y cada falla interna se anota en errores_app (solo lo lee el administrador).
+        // Un mismo error del mismo aparato en el mismo día se junta en un solo registro con un contador ("veces").
+        // No se guardan notas, alumnos ni datos de salud: solo el mensaje, la parte de la app y el aparato.
+        const ERR_MAX_DIA = 20;          // máximo de registros nuevos por aparato al día
+        const ERR_DIAS_GUARDAR = 30;     // los de más de 30 días se borran al abrir la lista
+        const errRecent = new Map();
+        const ERR_AREAS = {
+            scanner: 'Escáner', register: 'Alumnos', report: 'Lista', grades: 'Punteos',
+            evaluationModal: 'Evaluación', sealModal: 'Evaluación · sellar', docSealModal: 'Evaluación · sellar',
+            emergencyModal: 'Emergencia', teacherAccessModal: 'Maestros', diagModal: 'Diagnóstico',
+            registerStudentModal: 'Registrar alumno', editStudentModal: 'Editar alumno', signatureModal: 'Firma',
+            asisSendModal: 'Enviar asistencia', newCycleModal: 'Nuevo ciclo', cuadroViewModal: 'Ver cuadro',
+            newCourseSheetModal: 'Nuevo cuadro', activitiesConfigModal: 'Actividades', termsModal: 'Términos', login: 'Inicio de sesión'
+        };
+        function errCurrentArea() {
+            if (!currentUser) return 'login';
+            const open = Array.from(document.querySelectorAll('[id$="Modal"]')).filter(m => !m.classList.contains('hidden') && m.offsetParent !== null);
+            if (open.length) return open[open.length - 1].id;
+            return typeof currentMainTab === 'function' ? currentMainTab() : '';
+        }
+        function errHash(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+        function reportAppError(mensaje, area) {
+            try {
+                if (!currentUser || !db) return;
+                const msg = String(mensaje || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+                if (!msg) return;
+                const zona = String(area || errCurrentArea() || '').slice(0, 40);
+                const key = errHash(zona + '|' + msg);
+                const now = Date.now();
+                if (errRecent.has(key) && now - errRecent.get(key) < 60000) return;   // el mismo error en el mismo minuto cuenta una vez
+                errRecent.set(key, now);
+                const dia = getTodayStr();
+                const lk = 'ineb_err_' + dia;
+                let n = 0; try { n = Number(localStorage.getItem(lk)) || 0; } catch (_) {}
+                if (n >= ERR_MAX_DIA) return;
+                try { localStorage.setItem(lk, String(n + 1)); } catch (_) {}
+                const d = diagDevice();
+                const nombre = (document.getElementById('currentTeacherName')?.textContent || currentUser.displayName || currentUser.email || '').trim().slice(0, 150);
+                setDoc(doc(db, 'errores_app', `${currentUser.uid}_${dia}_${key}`), {
+                    uid: currentUser.uid, nombre, area: zona, mensaje: msg,
+                    aparato: `${d.os} ${d.osVer} · ${d.br} ${d.brVer}${d.installed ? ' · instalada' : ''}`.replace(/\s+/g, ' ').slice(0, 120),
+                    version: String(APP_VERSION).slice(0, 20), dia, ultima: serverTimestamp(), veces: increment(1)
+                }, { merge: true }).catch(() => {});
+            } catch (_) {}
+        }
+        window.addEventListener('error', (e) => {
+            const m = e && e.message;
+            if (!m || /ResizeObserver|^Script error/i.test(m)) return;
+            const where = e.filename ? ` (${String(e.filename).split('/').pop().split('?')[0]}:${e.lineno})` : '';
+            reportAppError('Falla interna: ' + m + where);
+        });
+        window.addEventListener('unhandledrejection', (e) => {
+            const r = e && e.reason;
+            const m = r ? (r.code || r.message || String(r)) : '';
+            if (!m || /aborted|AbortError/i.test(m)) return;
+            reportAppError('Falla interna: ' + m);
+        });
+
+        // Administrador: ver y borrar los errores
+        window.loadAppErrors = async () => {
+            if (!isAdminUser()) return;
+            const box = document.getElementById('errList');
+            const hint = document.getElementById('errHint');
+            box.classList.remove('hidden');
+            box.innerHTML = '<p class="text-slate-500">Cargando…</p>';
+            try {
+                // Borra los viejos sin preguntar (más de 30 días)
+                const cutoff = Timestamp.fromMillis(Date.now() - ERR_DIAS_GUARDAR * 86400000);
+                const old = await getDocs(query(collection(db, 'errores_app'), where('ultima', '<', cutoff), limit(200)));
+                await Promise.all(old.docs.map(x => deleteDoc(x.ref).catch(() => {})));
+                const snap = await getDocs(query(collection(db, 'errores_app'), orderBy('ultima', 'desc'), limit(50)));
+                const rows = snap.docs.map(x => ({ id: x.id, ...x.data() }));
+                hint.textContent = rows.length
+                    ? `Últimos ${rows.length} errores de los últimos ${ERR_DIAS_GUARDAR} días. Un error repetido en el mismo aparato y día se cuenta una sola vez.`
+                    : 'No hay errores registrados. Todo bien.';
+                if (!rows.length) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+                box.innerHTML = rows.map(r => {
+                    const t = r.ultima && r.ultima.toDate ? r.ultima.toDate() : null;
+                    const when = t ? t.toLocaleString('es-GT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : (r.dia || '');
+                    const area = ERR_AREAS[r.area] || r.area || '';
+                    return `<div class="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="alert-octagon" class="w-3.5 h-3.5 text-crimson-600 shrink-0 mt-0.5"></i>
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-navy-900 break-words">${escapeAttr(r.mensaje || '')}</div>
+                                <div class="text-[11px] text-slate-500 break-words">${escapeAttr([area, r.nombre, r.aparato, when].filter(Boolean).join(' · '))}</div>
+                            </div>
+                            ${(r.veces || 1) > 1 ? `<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-red-50 text-crimson-700 text-[10px] font-extrabold">${Number(r.veces)} veces</span>` : ''}
+                        </div>
+                    </div>`;
+                }).join('') + `<div class="flex justify-end gap-2 pt-1">
+                        <button type="button" onclick="copyAppErrors()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-navy-900 text-[11px] font-bold">Copiar</button>
+                        <button type="button" onclick="clearAppErrors()" class="px-2.5 py-1.5 rounded-lg border border-crimson-600 text-crimson-700 bg-white text-[11px] font-bold">Borrar todos</button>
+                    </div>`;
+                window.__appErrRows = rows;
+                lucide.createIcons();
+            } catch (err) {
+                box.innerHTML = `<p class="text-crimson-600">No se pudieron cargar: ${escapeAttr(err.code === 'permission-denied' ? 'faltan actualizar las reglas de Firebase.' : (err.code || err.message))}</p>`;
+            }
+        };
+        window.copyAppErrors = async () => {
+            const rows = window.__appErrRows || [];
+            const txt = 'Errores Aula Virtual INEB\n\n' + rows.map(r => `• ${r.mensaje} — ${ERR_AREAS[r.area] || r.area} · ${r.nombre} · ${r.aparato} · ${r.dia}${(r.veces || 1) > 1 ? ` · ${r.veces} veces` : ''}`).join('\n');
+            try { await navigator.clipboard.writeText(txt); showToast('Lista de errores copiada.', 'success'); } catch (_) { showToast('No se pudo copiar en este navegador.', 'info'); }
+        };
+        window.clearAppErrors = async () => {
+            if (!isAdminUser() || !confirm('¿Borrar todos los errores registrados?')) return;
+            try {
+                let total = 0;
+                for (;;) {
+                    const snap = await getDocs(query(collection(db, 'errores_app'), limit(200)));
+                    if (snap.empty) break;
+                    await Promise.all(snap.docs.map(x => deleteDoc(x.ref)));
+                    total += snap.size;
+                    if (snap.size < 200) break;
+                }
+                showToast(`Se borraron ${total} errores.`, 'success');
+                loadAppErrors();
+            } catch (err) {
+                showToast('No se pudieron borrar: ' + (err.code || err.message), 'info');
+            }
+        };
 
         let deferredPwaPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
