@@ -11528,28 +11528,166 @@
             }
         };
 
-        function diagDevice() {
-            const ua = navigator.userAgent || '';
-            const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
-            let os = 'Otro', osVer = '';
-            let m;
-            if (/iPhone|iPod/.test(ua)) { os = 'iOS (iPhone)'; m = ua.match(/OS (\d+)[_.](\d+)/); }
-            else if (/iPad/.test(ua) || touchMac) { os = 'iPadOS (iPad)'; m = ua.match(/OS (\d+)[_.](\d+)/) || ua.match(/Version\/(\d+)\.(\d+)/); }
-            else if (/Android/.test(ua)) { os = 'Android'; m = ua.match(/Android (\d+(?:\.\d+)?)/); }
-            else if (/Windows NT/.test(ua)) { os = 'Windows'; m = ua.match(/Windows NT (\d+\.\d+)/); if (m) m = [m[0], m[1] === '10.0' ? '10 u 11' : m[1]]; }
-            else if (/Mac OS X/.test(ua)) { os = 'Mac (macOS)'; m = ua.match(/Mac OS X (\d+)[_.](\d+)/); }
-            else if (/CrOS/.test(ua)) os = 'Chromebook';
-            else if (/Linux/.test(ua)) os = 'Linux';
-            if (m) osVer = m[2] && !String(m[1]).includes(' ') ? `${m[1]}.${m[2]}` : m[1];
-            let br = 'Otro', brVer = '';
-            const pick = (rx, name) => { const x = ua.match(rx); if (x && br === 'Otro') { br = name; brVer = x[1]; } };
-            pick(/EdgA?\/(\d+)/, 'Edge'); pick(/SamsungBrowser\/(\d+)/, 'Samsung Internet'); pick(/OPR\/(\d+)/, 'Opera');
-            pick(/CriOS\/(\d+)/, 'Chrome'); pick(/FxiOS\/(\d+)/, 'Firefox'); pick(/Firefox\/(\d+)/, 'Firefox');
-            pick(/Chrome\/(\d+)/, 'Chrome'); if (br === 'Otro' && /Safari/.test(ua)) pick(/Version\/(\d+(?:\.\d+)?)/, 'Safari');
-            const installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-            const apple = /iOS|iPadOS/.test(os);
-            return { os, osVer, br, brVer, installed, apple };
+        // ===== DETECCIÓN DEL APARATO (inicio) =====
+        // Qué teléfono o computadora es, con qué sistema y navegador. Se usa en el Diagnóstico y en el registro de errores.
+        // Cuidado: desde iOS 26 el iPhone siempre dice "iOS 18.x" (la versión real es la de Safari), y Chrome en Android
+        // dice siempre "Android 10" sin modelo: por eso, donde se puede, se pregunta al navegador la versión y el modelo reales.
+        const IPHONE_SCREENS = {
+            '320x568@2': 'iPhone SE (1.ª gen.) o 5s',
+            '375x667@2': 'iPhone SE (2.ª o 3.ª gen.), 6s, 7 u 8',
+            '414x736@3': 'iPhone 6s Plus, 7 Plus u 8 Plus',
+            '375x812@3': 'iPhone X, XS, 11 Pro, 12 mini o 13 mini',
+            '414x896@2': 'iPhone XR u 11',
+            '414x896@3': 'iPhone XS Max u 11 Pro Max',
+            '390x844@3': 'iPhone 12, 13, 14 o 16e',
+            '428x926@3': 'iPhone 12 Pro Max, 13 Pro Max o 14 Plus',
+            '393x852@3': 'iPhone 14 Pro, 15, 15 Pro o 16',
+            '430x932@3': 'iPhone 14 Pro Max, 15 Plus, 15 Pro Max o 16 Plus',
+            '402x874@3': 'iPhone 16 Pro, 17 o 17 Pro',
+            '420x912@3': 'iPhone Air',
+            '440x956@3': 'iPhone 16 Pro Max o 17 Pro Max'
+        };
+        function androidBrand(model) {
+            const m = String(model || '').trim();
+            if (!m) return '';
+            let x;
+            if ((x = m.match(/^SM-([AMFEN])(\d{2})\d/i))) return `Samsung Galaxy ${x[1].toUpperCase()}${x[2]}`;
+            if ((x = m.match(/^SM-S9(\d)\d/i))) return `Samsung Galaxy S${22 + Number(x[1])}`;
+            if (/^SM-G99\d/i.test(m)) return 'Samsung Galaxy S21';
+            if (/^SM-[FX]\d/i.test(m) || /^SM-T\d/i.test(m)) return 'Samsung Galaxy';
+            if (/^SM-/i.test(m) || /galaxy/i.test(m)) return 'Samsung';
+            if (/^Pixel/i.test(m)) return 'Google ' + m;
+            if (/^(moto|motorola)|^XT\d{4}/i.test(m)) return 'Motorola';
+            if (/redmi|poco|^mi\s|xiaomi/i.test(m) || /^2\d{3,8}[A-Z0-9]{2,6}$/i.test(m) || /^M\d{4}[A-Z]\d+[A-Z]*$/i.test(m)) return 'Xiaomi';
+            if (/^RMX\d/i.test(m)) return 'realme';
+            if (/^(IN|LE|KB|NE|PJ|CPH2[45])\d{3}/i.test(m) || /oneplus/i.test(m)) return 'OnePlus';
+            if (/^CPH\d/i.test(m) || /oppo/i.test(m)) return 'OPPO';
+            if (/^V2\d{3}|^vivo/i.test(m)) return 'vivo';
+            if (/^TECNO|^(KG|KF|KI|KJ|CK|LH|BG)\d/i.test(m)) return 'TECNO';
+            if (/^Infinix|^X6\d{2}/i.test(m)) return 'Infinix';
+            if (/^itel/i.test(m)) return 'itel';
+            if (/^(ZTE|Blade)/i.test(m)) return 'ZTE';
+            if (/^Nokia/i.test(m)) return 'Nokia';
+            if (/^(LM-|LG)/i.test(m)) return 'LG';
+            if (/^(HONOR|HUAWEI)/i.test(m) || /^[A-Z]{3}-[A-Z]{1,3}\d{1,2}[A-Z]?$/.test(m)) return 'Huawei u Honor';
+            if (/^(Lenovo|TB-)/i.test(m)) return 'Lenovo';
+            return '';
         }
+        function parseDevice(ua, nav, scr, standalone, ch) {
+            ua = ua || ''; nav = nav || {}; scr = scr || {}; ch = ch || null;
+            const touchMac = /Macintosh/.test(ua) && (nav.maxTouchPoints || 0) > 1;
+            const d = { os: 'Otro', osVer: '', br: 'Navegador', brVer: '', model: '', kind: 'computadora', installed: Boolean(standalone), apple: false, inApp: '', exact: true };
+            let m;
+            const safariVer = (ua.match(/Version\/(\d+(?:\.\d+)?)/) || [])[1] || '';
+            if (/iPhone|iPod/.test(ua) || /iPad/.test(ua) || touchMac) {
+                const pad = /iPad/.test(ua) || touchMac;
+                d.apple = true; d.kind = pad ? 'tableta' : 'teléfono';
+                d.os = pad ? 'iPadOS' : 'iOS';
+                m = ua.match(/OS (\d+)[_.](\d+)/);
+                let v = m ? `${m[1]}.${m[2]}` : (touchMac ? '' : '');
+                // iOS 26 en adelante deja el sistema fijo en "18.x": la versión real es la de Safari (26, 27…)
+                if (safariVer && Number(safariVer.split('.')[0]) >= 26) v = safariVer;
+                else if (touchMac && safariVer) v = safariVer;
+                else if (m && Number(m[1]) === 18 && Number(m[2]) >= 6 && !safariVer) { v = `${m[1]}.${m[2]} o más nuevo`; d.exact = false; }
+                d.osVer = v;
+                if (pad) d.model = 'iPad';
+                else {
+                    const w = Math.min(scr.width || 0, scr.height || 0), h = Math.max(scr.width || 0, scr.height || 0);
+                    d.model = IPHONE_SCREENS[`${w}x${h}@${Math.round(scr.dpr || 0)}`] || 'iPhone';
+                }
+            } else if (/Android/.test(ua)) {
+                d.os = 'Android';
+                d.kind = /Mobile/.test(ua) ? 'teléfono' : 'tableta';
+                m = ua.match(/Android (\d+(?:\.\d+)?)/);
+                d.osVer = m ? m[1] : '';
+                const mm = ua.match(/Android [\d.]+; (?:[a-z]{2}[-_][a-z]{2}; )?(.+?) Build\//i) || ua.match(/Android [\d.]+; (?:[a-z]{2}[-_][a-z]{2}; )?([^;)]+)(?:\)|;)/i);
+                const uaModel = mm ? mm[1].trim() : '';
+                if (uaModel && uaModel !== 'K' && !/^(Mobile|wv|Linux|U)$/i.test(uaModel)) d.model = uaModel;
+                // Chrome nuevo dice siempre "Android 10; K": la versión y el modelo reales vienen del navegador (ch)
+                if (d.osVer === '10' && uaModel === 'K') { d.osVer = ''; d.exact = false; }
+            } else if (/Windows NT/.test(ua)) {
+                d.os = 'Windows';
+                m = ua.match(/Windows NT (\d+\.\d+)/);
+                d.osVer = m ? ({ '10.0': '10 u 11', '6.3': '8.1', '6.2': '8', '6.1': '7' }[m[1]] || m[1]) : '';
+                if (d.osVer === '10 u 11') d.exact = false;
+            } else if (/CrOS/.test(ua)) {
+                d.os = 'ChromeOS'; d.model = 'Chromebook';
+            } else if (/Mac OS X/.test(ua)) {
+                d.os = 'macOS';
+                m = ua.match(/Mac OS X (\d+)[_.](\d+)/);
+                // macOS dice siempre "10.15.7" desde hace años: ese número no sirve
+                d.osVer = m && !(m[1] === '10' && Number(m[2]) >= 15) ? `${m[1]}.${m[2]}` : '';
+                d.model = 'Mac';
+            } else if (/Linux/.test(ua)) d.os = 'Linux';
+            if (d.kind === 'computadora' && !d.model) d.model = 'Computadora';
+            // Navegador (en iPhone todos usan el motor de Safari, aunque se llamen Chrome o Edge)
+            const B = [
+                [/FBAN|FBAV|FB_IAB/, 'Facebook', '', 'Facebook'], [/Instagram/, 'Instagram', '', 'Instagram'],
+                [/musical_ly|BytedanceWebview|TikTok/i, 'TikTok', '', 'TikTok'], [/\bLine\//, 'LINE', '', 'LINE'],
+                [/GSA\/(\d+)/, 'App de Google', 1, 'Google'],
+                [/EdgiOS\/(\d+)|EdgA\/(\d+)|Edg\/(\d+)/, 'Edge', 1], [/OPiOS\/(\d+)|OPR\/(\d+)|OPX\/(\d+)/, 'Opera', 1],
+                [/SamsungBrowser\/(\d+(?:\.\d+)?)/, 'Samsung Internet', 1], [/HuaweiBrowser\/(\d+)/, 'Huawei Browser', 1],
+                [/MiuiBrowser\/(\d+)|XiaoMi\/MiuiBrowser\/(\d+)/, 'Navegador Xiaomi', 1], [/UCBrowser\/(\d+)/, 'UC Browser', 1],
+                [/DuckDuckGo\/(\d+)/, 'DuckDuckGo', 1], [/YaBrowser\/(\d+)/, 'Yandex', 1],
+                [/FxiOS\/(\d+)|Firefox\/(\d+)/, 'Firefox', 1], [/CriOS\/(\d+)|Chrome\/(\d+)/, 'Chrome', 1]
+            ];
+            for (const [rx, name, hasVer, inApp] of B) {
+                const x = ua.match(rx);
+                if (!x) continue;
+                d.br = name; d.brVer = hasVer ? (x.slice(1).find(Boolean) || '') : '';
+                if (inApp) d.inApp = inApp;
+                break;
+            }
+            if (d.br === 'Navegador' && /Safari/.test(ua)) { d.br = 'Safari'; d.brVer = safariVer; }
+            else if (d.br === 'Navegador' && d.apple) { d.br = 'App (navegador interno)'; d.inApp = 'otra app'; }
+            if (d.br === 'Chrome' && nav.brave) d.br = 'Brave';
+            if (/; wv\)/.test(ua) && !d.inApp) { d.inApp = 'otra app'; d.br = 'App (navegador interno)'; d.brVer = ''; }
+            // Lo que dice el propio navegador (Chrome, Edge, Samsung, Opera): versión y modelo reales
+            if (ch) {
+                const pv = String(ch.platformVersion || '');
+                const major = Number(pv.split('.')[0]);
+                if (d.os === 'Android' && pv) { d.osVer = pv.replace(/(\.0)+$/, ''); d.exact = true; }
+                if (d.os === 'Android' && ch.model) d.model = String(ch.model).trim();
+                if (d.os === 'Windows' && pv) { d.osVer = major >= 13 ? '11' : major > 0 ? '10' : '7 u 8'; d.exact = true; }
+                if (d.os === 'macOS' && pv && major >= 11) d.osVer = pv.split('.').slice(0, 2).join('.').replace(/\.0$/, '');
+                if (typeof ch.mobile === 'boolean' && d.os === 'Android') d.kind = ch.mobile ? 'teléfono' : 'tableta';
+                const fl = Array.isArray(ch.fullVersionList) ? ch.fullVersionList : [];
+                const pick = (rx) => fl.find(b => rx.test(b.brand || ''));
+                const hit = pick(/Edge/) || pick(/Opera/) || pick(/Samsung/) || pick(/Brave/) || pick(/^Google Chrome$/) || null;
+                if (hit && !d.inApp) {
+                    const nm = /Edge/.test(hit.brand) ? 'Edge' : /Opera/.test(hit.brand) ? 'Opera' : /Samsung/.test(hit.brand) ? 'Samsung Internet' : /Brave/.test(hit.brand) ? 'Brave' : 'Chrome';
+                    d.br = nm; d.brVer = String(hit.version || d.brVer).split('.').slice(0, nm === 'Samsung Internet' ? 2 : 1).join('.');
+                }
+            }
+            if (d.os === 'Android' && d.model) {
+                const brand = androidBrand(d.model);
+                const low = d.model.toLowerCase();
+                d.model = !brand || low.startsWith(brand.split(' ')[0].toLowerCase()) || brand.toLowerCase().includes(low)
+                    ? (brand && brand.toLowerCase().includes(low) ? brand : d.model)
+                    : `${brand} (${d.model})`;
+            } else if (d.os === 'Android') d.model = d.kind === 'tableta' ? 'Tableta Android' : 'Teléfono Android';
+            return d;
+        }
+        function deviceLabel(d) {
+            return [d.model, `${d.os} ${d.osVer}`.trim(), `${d.br} ${d.brVer}`.trim() + (d.inApp ? ' (dentro de otra app)' : ''), d.installed ? 'instalada' : '']
+                .filter(Boolean).join(' · ').replace(/\s+/g, ' ');
+        }
+        // ===== DETECCIÓN DEL APARATO (fin) =====
+        let deviceCH = null;
+        function currentDevice() {
+            const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+            return parseDevice(navigator.userAgent, { maxTouchPoints: navigator.maxTouchPoints, brave: navigator.brave },
+                { width: screen.width, height: screen.height, dpr: window.devicePixelRatio }, standalone, deviceCH);
+        }
+        // Chrome, Edge, Samsung y Opera dan la versión real de Android/Windows y el modelo del teléfono si se les pregunta
+        try {
+            if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+                navigator.userAgentData.getHighEntropyValues(['platformVersion', 'model', 'fullVersionList'])
+                    .then(v => { deviceCH = { platformVersion: v.platformVersion, model: v.model, fullVersionList: v.fullVersionList, mobile: navigator.userAgentData.mobile }; })
+                    .catch(() => {});
+            }
+        } catch (_) {}
+        function diagDevice() { return currentDevice(); }
 
         window.openDiagnosticModal = () => {
             if (!(isAdminUser() || diagGlobal || diagMine)) return;
@@ -11558,7 +11696,7 @@
                 const d = diagDevice();
                 document.getElementById('diagBody').innerHTML = `
                     <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
-                        <p class="font-bold text-navy-900 text-sm">Este aparato: ${escapeAttr(d.os)} ${escapeAttr(d.osVer)} · ${escapeAttr(d.br)} ${escapeAttr(d.brVer)}</p>
+                        <p class="font-bold text-navy-900 text-sm">Este aparato: ${escapeAttr(deviceLabel(d))}</p>
                         <p class="text-slate-600">La revisión tarda unos 20 segundos. Le pedirá permiso para usar la <b>cámara</b> y el <b>micrófono</b> (solo para comprobar que funcionan; no se graba nada) y sonará un tono corto.</p>
                         <p class="text-slate-600">Hágala en el lugar donde usa la app, con el internet de siempre.</p>
                     </div>`;
@@ -11605,10 +11743,12 @@
             const stopTracks = (stream) => { try { stream.getTracks().forEach(t => t.stop()); } catch (_) {} };
 
             await step('Aparato', async () => {
-                const parts = [`${dev.os} ${dev.osVer}`.trim(), `${dev.br} ${dev.brVer}`.trim(), dev.installed ? 'instalada en la pantalla de inicio' : 'abierta en el navegador', `versión de la app ${APP_VERSION}`];
+                const parts = [dev.model, `${dev.os} ${dev.osVer}`.trim(), `${dev.br} ${dev.brVer}`.trim(), dev.installed ? 'instalada en la pantalla de inicio' : 'abierta en el navegador', `versión de la app ${APP_VERSION}`];
                 if (navigator.deviceMemory) parts.push(`${navigator.deviceMemory} GB de memoria`);
                 if (navigator.hardwareConcurrency) parts.push(`${navigator.hardwareConcurrency} núcleos`);
-                return ['info', parts.join(' · ')];
+                parts.push(`pantalla ${screen.width}×${screen.height}`);
+                if (dev.inApp) return ['warn', parts.filter(Boolean).join(' · ') + `. La app está abierta dentro de ${dev.inApp === 'otra app' ? 'otra aplicación' : dev.inApp}: ahí la cámara y el micrófono pueden fallar. Ábrala en ${dev.apple ? 'Safari' : 'Chrome'}.`];
+                return ['info', parts.filter(Boolean).join(' · ')];
             });
             await step('Internet y nube (Firebase)', async () => {
                 if (!navigator.onLine) return ['fail', 'El aparato dice que no tiene internet. La app guarda en el teléfono y sube cuando vuelva la señal.'];
@@ -15586,11 +15726,13 @@
             return typeof currentMainTab === 'function' ? currentMainTab() : '';
         }
         function errHash(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+        // Avisos que solo indican un paso que falta o un dato mal escrito: no son fallas de la app y no se anotan
+        const ERR_NOT_A_FAILURE = /^(Solo (el|los|la) |Sal del modo|Selecciona|Seleccione|Escribe|Escriba|Ingresa|Marca |Marque|Elige|Espera|Firme |La firma es muy|Primero selecciona|Corrija|Crea un cuadro|Registra rostros|Ya existe|Esta función está reservada|Estás viendo|Los alumnos retirados|Este grado no tiene|Esta sección no tiene|No hay alumnos activos|No hay cuadros|Correo o contraseña|No se entendió la nota|No se detectó ninguna frase|No se reconoció ningún alumno|La Comisión de Evaluación te devolvió|Acción no permitida|Esa sección no está|El archivo de respaldo|No se encontraron datos de|El respaldo no tiene|La imagen es demasiado|Tu cuadro cambió en otro aparato|El maestro reenvió|Este cuadro tiene unidades|Este cuadro ya no existe|Sin conexión|Demasiadas solicitudes|No se escuchó nada)/i;
         function reportAppError(mensaje, area) {
             try {
                 if (!currentUser || !db) return;
                 const msg = String(mensaje || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-                if (!msg) return;
+                if (!msg || ERR_NOT_A_FAILURE.test(msg)) return;
                 const zona = String(area || errCurrentArea() || '').slice(0, 40);
                 const key = errHash(zona + '|' + msg);
                 const now = Date.now();
@@ -15605,7 +15747,7 @@
                 const nombre = (document.getElementById('currentTeacherName')?.textContent || currentUser.displayName || currentUser.email || '').trim().slice(0, 150);
                 setDoc(doc(db, 'errores_app', `${currentUser.uid}_${dia}_${key}`), {
                     uid: currentUser.uid, nombre, area: zona, mensaje: msg,
-                    aparato: `${d.os} ${d.osVer} · ${d.br} ${d.brVer}${d.installed ? ' · instalada' : ''}`.replace(/\s+/g, ' ').slice(0, 120),
+                    aparato: deviceLabel(d).slice(0, 120),
                     version: String(APP_VERSION).slice(0, 20), dia, ultima: serverTimestamp(), veces: increment(1)
                 }, { merge: true }).catch(() => {});
             } catch (_) {}
@@ -15636,7 +15778,7 @@
                 const old = await getDocs(query(collection(db, 'errores_app'), where('ultima', '<', cutoff), limit(200)));
                 await Promise.all(old.docs.map(x => deleteDoc(x.ref).catch(() => {})));
                 const snap = await getDocs(query(collection(db, 'errores_app'), orderBy('ultima', 'desc'), limit(50)));
-                const rows = snap.docs.map(x => ({ id: x.id, ...x.data() }));
+                const rows = snap.docs.map(x => ({ id: x.id, ...x.data() })).filter(r => !ERR_NOT_A_FAILURE.test(r.mensaje || ''));
                 hint.textContent = rows.length
                     ? `Últimos ${rows.length} errores de los últimos ${ERR_DIAS_GUARDAR} días. Un error repetido en el mismo aparato y día se cuenta una sola vez.`
                     : 'No hay errores registrados. Todo bien.';
