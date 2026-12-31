@@ -10785,12 +10785,16 @@
                     });
                     const courses = perArea.filter(c => c.nota !== null);
                     if (courses.length === 0) return;
-                    // Cada unidad: suma de las notas de los cursos ÷ 10. Luego: suma de unidades ÷ número de unidades.
+                    // Cada unidad: suma de las notas de los cursos que tienen nota ÷ cuántos son (un curso sin nota
+                    // no cuenta como 0, solo no entra). Luego: suma de unidades ÷ número de unidades.
                     const unitResults = UNIT_KEYS.map((u, i) => {
                         if (!unitsInUse.includes(u)) return null;
-                        const sum = perArea.reduce((acc, c) => acc + (typeof c.units[i] === 'number' ? roundGrade(c.units[i]) : 0), 0);
-                        return { unit: u, sum, value: roundGrade(sum / EV_TOP_DIVISOR) };   // redondeada, igual que la tarjeta
+                        const withGrade = perArea.filter(c => typeof c.units[i] === 'number');
+                        if (!withGrade.length) return null;
+                        const sum = withGrade.reduce((acc, c) => acc + roundGrade(c.units[i]), 0);
+                        return { unit: u, sum, count: withGrade.length, value: roundGrade(sum / withGrade.length) };   // redondeada, igual que la tarjeta
                     }).filter(Boolean);
+                    if (!unitResults.length) return;
                     const exact = unitResults.reduce((acc, r) => acc + r.value, 0) / unitResults.length;
                     const low = courses.reduce((m, c) => (c.nota < m.nota ? c : m), courses[0]);
                     // Cursos perdidos: nota menor de 60 en la unidad elegida o, con "todas las unidades",
@@ -10840,7 +10844,7 @@
 
         function evTopNotes(r) {
             const out = [];
-            if (r.missing) out.push(`⚠️ Sin nota en ${r.missing} curso${r.missing > 1 ? 's' : ''} (cuenta como 0)`);
+            if (r.missing) out.push(`⚠️ Sin nota en ${r.missing} curso${r.missing > 1 ? 's' : ''} (no cuenta en su nota)`);
             return out;
         }
 
@@ -10877,7 +10881,7 @@
                         </div>
                     </summary>
                     <div class="px-3 pt-2 text-[11px] text-navy-900 border-t border-slate-100 space-y-0.5">
-                        ${r.unitResults.map(u => `<div>${escapeAttr(u.unit)}: suma <b>${evFormatSum(u.sum)}</b> ÷ ${EV_TOP_DIVISOR} = <b>${evFormatSum(u.value)}</b></div>`).join('')}
+                        ${r.unitResults.map(u => `<div>${escapeAttr(u.unit)}: suma <b>${evFormatSum(u.sum)}</b> ÷ ${u.count} curso${u.count === 1 ? '' : 's'} = <b>${evFormatSum(u.value)}</b></div>`).join('')}
                         <div class="font-bold">Nota: (${r.unitResults.map(u => evFormatSum(u.value)).join(' + ')}) ÷ ${r.unitResults.length} = ${evFormatSum(r.exact)}</div>
                     </div>
                     <div class="px-3 pb-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] pt-1.5">
@@ -10901,7 +10905,7 @@
                     <button type="button" onclick="evDownloadTopPdf()" class="px-2.5 py-1.5 rounded-lg bg-navy-900 text-white font-bold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</button>
                     <button type="button" onclick="evDownloadTopExcel()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold inline-flex items-center gap-1"><i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel</button>
                 </div>
-                <p class="text-[11px] text-slate-600 mb-2">🏅 Alumnos con la <b>nota más alta</b> ${evSectionFilter ? 'de esta sección' : 'de todo el instituto'}, según ${escapeAttr(evTopBaseLabel())}. <b>Cómo se calcula:</b> en cada unidad se suman las notas de los ${EV_TOP_DIVISOR} cursos y se divide entre ${EV_TOP_DIVISOR}${evTopBase === 'promedio' ? '; luego se suman los resultados de las unidades que ya aparecen y se divide entre cuántas son (1, 2, 3 o 4)' : ''}. Un curso sin nota cuenta como 0. Toque un alumno para ver la cuenta.</p>
+                <p class="text-[11px] text-slate-600 mb-2">🏅 Alumnos con la <b>nota más alta</b> ${evSectionFilter ? 'de esta sección' : 'de todo el instituto'}, según ${escapeAttr(evTopBaseLabel())}. <b>Cómo se calcula:</b> en cada unidad se suman las notas de los cursos que tienen nota y se divide entre cuántos son${evTopBase === 'promedio' ? '; luego se suman los resultados de las unidades que ya aparecen y se divide entre cuántas son (1, 2, 3 o 4)' : ''}. Un curso sin nota no cuenta como 0: simplemente no entra en la cuenta (aparece el aviso para revisarlo con el maestro). Toque un alumno para ver la cuenta.</p>
                 <div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 mb-2 text-[11px] text-navy-900">📌 <b>Regla del instituto:</b> solo puede ser abanderado el alumno que <b>no ha perdido ningún curso</b>${evTopBase === 'promedio' ? ' en ninguna unidad' : ''}. Aunque tenga el promedio más alto, si perdió un curso no aparece en esta lista.</div>
                 ${dipPanelHtml()}
                 <div class="space-y-2">${cards || '<p class="text-slate-500 py-4 text-center">Ningún alumno ganó todos sus cursos con este filtro.</p>'}</div>
@@ -11734,7 +11738,7 @@
             const showSec = !evSectionFilter;
             evMakePdf({
                 title: 'ALUMNOS DISTINGUIDOS — CUADRO DE HONOR',
-                subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase} • ${t.limit} • Nota = (suma de los ${EV_TOP_DIVISOR} cursos ÷ ${EV_TOP_DIVISOR}) por unidad, ÷ número de unidades • Solo alumnos que no han perdido ningún curso`,
+                subtitle: `${t.scope} • Según: ${evTopBase === 'promedio' ? 'todas las unidades' : evTopBase} • ${t.limit} • Nota = (suma de los cursos con nota ÷ cuántos son) por unidad, ÷ número de unidades • Un curso sin nota no cuenta • Solo alumnos que no han perdido ningún curso`,
                 columns: [{ label: 'Puesto', w: 7 }, { label: 'Alumno', w: 34, align: 'left' }, ...(showSec ? [{ label: 'Sección', w: 14 }] : []), { label: 'Nota', w: 9 }, { label: 'Desempate', w: 9 }, { label: 'Cursos', w: 7 }, { label: 'Nota más baja', w: 22, align: 'left' }, { label: 'Observación', w: 18, align: 'left' }],
                 rows: evTopRows(),
                 signatures: ['Comisión de Evaluación', 'Director(a)']
