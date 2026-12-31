@@ -11057,17 +11057,17 @@
             pdf.setFillColor(...WHITE); pdf.circle(P(150), P(131), P(75), 'F');
             if (imgs.logo) { try { pdf.addImage(imgs.logo, 'PNG', P(86), P(67), P(128), P(128), undefined, 'FAST'); } catch (_) {} }
             // "INEB" en vertical, solo contorno
-            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(64));
+            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(86));
             const ineb = 'INEB';
             const cs = P(14);
             const wIneb = pdf.getTextWidth(ineb) + cs * (ineb.length - 1);
             pdf.setTextColor(...WHITE);
-            pdf.text(ineb, P(150) + P(22), P(408) + wIneb / 2, { angle: 90, charSpace: cs });
+            pdf.text(ineb, P(150) + P(29), P(392) + wIneb / 2, { angle: 90, charSpace: cs });
             // Pie de la franja
             pdf.setTextColor(...WHITE); pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(16));
             pdf.text('CENTRO CAJOLÁ', P(150), P(744), { align: 'center', charSpace: P(2.5) });
             pdf.setFont('helvetica', 'normal'); pdf.setFontSize(ptOf(12)); pdf.setTextColor(201, 211, 230);
-            pdf.text('Cajolá, Quetzaltenango', P(150), P(766), { align: 'center' });
+            pdf.text('QUETZALTENANGO', P(150), P(768), { align: 'center', charSpace: P(2) });
             // Filetes
             pdf.setFillColor(...RED); pdf.rect(P(300), 0, P(10), P(816), 'F');
             pdf.setFillColor(...NAVY); pdf.rect(P(314), 0, P(2), P(816), 'F');
