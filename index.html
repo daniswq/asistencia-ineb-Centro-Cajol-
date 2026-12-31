@@ -12501,6 +12501,12 @@
         let voiceTrace = null, lastVoiceTrace = null;
         // Cada dictado tiene su número: los relojes de un dictado anterior ya no pueden cortar uno nuevo
         let voiceSessionId = 0, voiceSilenceTimer = null, iosRecShared = null;
+        // Computadora: el dictado de Chrome usa el micrófono predeterminado de Windows, que puede ser otro distinto
+        // del que el maestro eligió en Chrome. Se abre el micrófono elegido y se le pasa al dictado.
+        let voiceMicStream = null;
+        function releaseVoiceMic() {
+            if (voiceMicStream) { try { voiceMicStream.getTracks().forEach(t => t.stop()); } catch (_) {} voiceMicStream = null; }
+        }
         function vt(tag) {
             const T = voiceTrace;
             if (!T || T.done) return;
@@ -12711,6 +12717,7 @@
                     clearTimeout(voiceSilenceTimer);
                     // En iPhone tampoco suena el tono final: después de cualquier sonido de la página, iOS deja el
                     // micrófono silenciado y el SIGUIENTE dictado ya no oye nada (el primero sí funcionaba).
+                    releaseVoiceMic();
                     const hadSession = isListeningVoice;
                     isListeningVoice = false;
                     btnText.textContent = 'Voz';
@@ -12734,10 +12741,20 @@
             };
             speechRecognition = makeRec();
             if (iosVoice && sid > 1) vt('reusa');
-            const startRec = (rec, retry) => {
+            const startRec = (rec, retry, track) => {
                 if (rec !== speechRecognition || !isListeningVoice) return;
                 try {
-                    vt('abre'); rec.start(); armSilence(rec, 8000);
+                    vt('abre');
+                    if (track) {
+                        try { rec.start(track); }
+                        catch (e) {
+                            // Chrome antiguo: no acepta el micrófono elegido; se usa el predeterminado
+                            vt('sin-pista(' + String(e && e.name || e).slice(0, 20) + ')');
+                            releaseVoiceMic();
+                            rec.start();
+                        }
+                    } else rec.start();
+                    armSilence(rec, 8000);
                     // Si el teléfono no responde en 5 segundos, el micrófono se trabó: se anota (sin cortar al maestro)
                     const WT = voiceTrace;
                     setTimeout(() => { if (sid === voiceSessionId && voiceTrace === WT && WT && !WT.done && !WT.ev.some(e => /^(listo|audio|oye|error|corte)/.test(e))) { vt('sin-respuesta'); const T = WT; T.out = 'se trabó (no respondió en 5 s)'; if (!T.sent) { T.sent = true; reportAppError(voiceTraceText(T, false), 'voz', { manual: true }); } } }, 5000);
@@ -12764,6 +12781,19 @@
                     // Si quedó abierto el audio del tono final de un dictado anterior, se cierra antes de abrir el micrófono.
                     if (voiceBeepCtx) { const c = voiceBeepCtx; voiceBeepCtx = null; try { c.close(); } catch (_) {} vt('cierra-audio'); }
                     startRec(speechRecognition);
+                } else if (!/Android/i.test(navigator.userAgent) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    releaseVoiceMic();
+                    const rec0 = speechRecognition;
+                    navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => {
+                        if (sid !== voiceSessionId || !isListeningVoice || speechRecognition !== rec0) { st.getTracks().forEach(t => t.stop()); return; }
+                        voiceMicStream = st;
+                        const tr = st.getAudioTracks()[0];
+                        vt('mic:' + String((tr && tr.label) || '?').replace(/[|@]/g, ' ').slice(0, 28));
+                        startRec(rec0, false, tr);
+                    }).catch((e) => {
+                        vt('mic-falla(' + String(e && e.name || e).slice(0, 20) + ')');
+                        startRec(rec0);
+                    });
                 } else {
                     startRec(speechRecognition);
                 }
@@ -12778,6 +12808,7 @@
         }
 
         window.stopVoiceAttendance = () => {
+            releaseVoiceMic();
             const wasListening = isListeningVoice;
             if (wasListening) voiceTraceEnd('cancelado');
             clearTimeout(voiceSilenceTimer);
