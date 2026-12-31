@@ -8528,6 +8528,7 @@
         let evTopBase = null;         // null = unidad más reciente; 'promedio' = todas las unidades (tarjeta)
         let evTopLimit = 10;
         let evTopView = [];
+        let evTopAll = [];
         let evTopExcluded = [];
         let evData = null;          // { sections: [{ cls, items }], loadedAt }
         let evLoading = null;
@@ -10845,6 +10846,7 @@
 
         function evRenderTop() {
             const { list: all, excluded } = evComputeTop();
+            evTopAll = all;
             evTopView = evTopLimit ? all.filter(r => r.pos <= evTopLimit) : all;
             evTopExcluded = excluded;
             const showSec = !evSectionFilter;
@@ -10932,15 +10934,27 @@
         }
         window.dipToggle = (key, on) => {
             if (on) {
-                const r = evTopView.find(x => dipKey(x) === key);
+                const r = evTopAll.find(x => dipKey(x) === key);
                 if (r) dipPick.set(key, { name: r.st.name, cls: r.sec.cls, pos: r.pos });
             } else dipPick.delete(key);
             dipCfg.open = true;
             renderEvaluationBody();
         };
+        // La comisión escribe cuántos (los primeros 10, 90…) y la app marca sola a esos alumnos de la lista.
         window.dipMarkTop = (n) => {
-            evTopView.filter(r => r.pos <= n).forEach(r => dipPick.set(dipKey(r), { name: r.st.name, cls: r.sec.cls, pos: r.pos }));
+            n = Math.floor(Number(n));
+            if (!(n >= 1)) { showToast('Escriba cuántos alumnos (por ejemplo 10).', 'info'); return; }
+            dipCfg.cuantos = String(n);
+            const pick = evTopAll.filter(r => r.pos <= n);
+            if (!pick.length) { showToast('No hay alumnos en la lista con este filtro.', 'info'); return; }
+            dipPick.clear();
+            pick.forEach(r => dipPick.set(dipKey(r), { name: r.st.name, cls: r.sec.cls, pos: r.pos }));
+            if (evTopLimit && n > evTopLimit) evTopLimit = 0;   // para que se vean todos los marcados en la lista
             dipCfg.open = true; renderEvaluationBody();
+            const extra = pick.length > n ? ` (hay empates en el último puesto, por eso son ${pick.length})` : '';
+            const uno = pick.length === 1;
+            const falta = pick.length < n ? ` En la lista solo ${uno ? 'hay 1 alumno que ganó' : `hay ${pick.length} alumnos que ganaron`} todos sus cursos.` : '';
+            showToast(`${uno ? 'Se marcó 1 alumno' : `Se marcaron ${pick.length} alumnos`}${extra}.${falta}`, 'success');
         };
         window.dipClear = () => { dipPick.clear(); dipExtra = []; renderEvaluationBody(); };
         window.dipSet = (k, v) => {
@@ -10985,9 +10999,12 @@
                 <details class="rounded-xl border border-navy-800/20 bg-slate-50 mb-3" ${dipCfg.open || chosen.length ? 'open' : ''} ontoggle="dipCfg_open(this.open)">
                     <summary class="px-3 py-2.5 font-bold text-navy-900 cursor-pointer text-[13px] flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-crimson-600"></i> Diplomas de alumnos distinguidos <span class="ml-auto shrink-0 whitespace-nowrap text-[11px] font-extrabold ${chosen.length ? 'bg-crimson-600 text-white' : 'bg-slate-200 text-slate-600'} rounded-full px-2 py-0.5">${chosen.length} elegido${chosen.length === 1 ? '' : 's'}</span></summary>
                     <div class="px-3 pb-3 space-y-3 text-[12px]">
-                        <p class="text-slate-600">Marque <b>Diploma</b> en los alumnos de la lista (la app ya los ordena por nota) o agregue otro alumno abajo. Se descarga un PDF con un diploma por hoja, en tamaño carta horizontal.</p>
+                        <p class="text-slate-600">Escriba cuántos alumnos (por ejemplo los primeros 10) y toque <b>Marcar</b>: la app los elige sola según la lista por nota. También puede marcar o quitar <b>Diploma</b> en cada alumno, o agregar otro alumno abajo. Se descarga un PDF con un diploma por hoja, en tamaño carta horizontal.</p>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="dipMarkTop(3)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">Marcar los 3 primeros puestos</button>
+                            <label class="flex items-center gap-1.5 font-semibold text-slate-700">Los primeros
+                                <input id="dipCuantos" type="number" min="1" max="999" inputmode="numeric" value="${escapeAttr(dipCfg.cuantos || '')}" placeholder="10" onkeydown="if(event.key==='Enter'){event.preventDefault();dipMarkTop(this.value);}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-navy-900 text-center font-bold">
+                                alumnos</label>
+                            <button type="button" onclick="dipMarkTop(document.getElementById('dipCuantos').value)" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">Marcar</button>
                             ${chosen.length ? '<button type="button" onclick="dipClear()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-crimson-700">Quitar todos</button>' : ''}
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
