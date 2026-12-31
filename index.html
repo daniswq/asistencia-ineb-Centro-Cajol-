@@ -11022,13 +11022,11 @@
         }
         function dipReason(c) {
             const mot = (c.motivo || dipCfg.motivo || 'excelencia académica').trim();
-            const cls = c.cls;
-            const where = `${cls.grade}, sección ${cls.section}`;
             let first;
             if (c.motivo) first = /^(por|al|a)\b/i.test(mot) ? mot : `por ${mot}`;
             else if (dipCfg.puesto && c.pos) first = `por obtener el ${DIP_ORD[c.pos] ? DIP_ORD[c.pos] + ' Lugar' : c.pos + '.º Lugar'} en ${mot}`;
             else first = `por su ${mot}`;
-            return `${first}, en ${where}, durante el ciclo escolar ${dipCfg.anio || new Date().getFullYear()}.`;
+            return `${first}, durante el ciclo escolar ${dipCfg.anio || new Date().getFullYear()}.`;
         }
 
         // Dibuja un diploma en la hoja actual (carta horizontal). Se mide en "px" del diseño (1056 x 816) y se pasa a mm.
