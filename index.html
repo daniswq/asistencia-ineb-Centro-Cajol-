@@ -2087,6 +2087,7 @@
         const db = getFirestore(app);
         const ADMIN_UID = 'rT0NToC3vnQ6MvuAT0HMdip3sd13';
         const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+        const TF_WASM_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/';
         const MODEL_URL_FALLBACK = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/';
 
         let currentUser = null;
@@ -13547,7 +13548,16 @@
                     document.getElementById('loadingOverlay').classList.add('hidden');
                 }
                 try {
-                    await loadSharedCatalogAndPrivateAttendance();
+                    try {
+                        await loadSharedCatalogAndPrivateAttendance();
+                    } catch (err0) {
+                        // "Sin permiso" justo al entrar suele ser una sesión vencida (la computadora estuvo suspendida
+                        // o su reloj está atrasado): se pide una sesión nueva a Firebase y se intenta una vez más.
+                        if (!err0 || err0.code !== 'permission-denied' || currentUser !== user) throw err0;
+                        await user.getIdToken(true);
+                        if (currentUser !== user) return;
+                        await loadSharedCatalogAndPrivateAttendance();
+                    }
                 } catch (err) {
                     console.error('Error carga inicial:', err);
                     if (!cached) showToast('Carga parcial por red o permisos.', 'error');
@@ -14224,13 +14234,16 @@
                 text.textContent = 'Cargando IA...';
                 setFaceStatus('loading');
                 if (faceapi.tf && faceapi.tf.setBackend) {
-                    try {
-                        await faceapi.tf.setBackend('webgl');
-                        await faceapi.tf.ready();
-                    } catch (_) {
-                        await faceapi.tf.setBackend('cpu');
-                        await faceapi.tf.ready();
+                    // Computadoras sin tarjeta de video (WebGL): se usa WebAssembly, que se descarga del mismo
+                    // servidor de la librería (antes la buscaba en la app y fallaba). Si nada sirve, el procesador.
+                    try { if (faceapi.tf.setWasmPaths) faceapi.tf.setWasmPaths(TF_WASM_URL); } catch (_) {}
+                    let backendOk = false;
+                    for (const be of ['webgl', 'wasm', 'cpu']) {
+                        try {
+                            if (await faceapi.tf.setBackend(be)) { await faceapi.tf.ready(); backendOk = true; break; }
+                        } catch (_) {}
                     }
+                    if (!backendOk) throw new Error('El reconocimiento facial no puede funcionar en este aparato.');
                 }
                 try {
                     await Promise.all([
