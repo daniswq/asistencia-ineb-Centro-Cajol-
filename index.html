@@ -924,13 +924,25 @@
                                     Escuchando... di por ejemplo: "Todos están aquí menos clave 03" o "Nadie asistió hoy"
                                 </span>
                                 <div class="flex items-center gap-2 shrink-0">
-                                    <button type="button" onclick="applyVoiceNow()" class="text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg">Aplicar</button>
+                                    <button type="button" id="voiceApplyBtn" onclick="applyVoiceNow()" class="text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg">Aplicar</button>
                                     <button type="button" onclick="stopVoiceAttendance()" class="text-[11px] font-bold text-crimson-600 hover:underline">Cerrar</button>
                                 </div>
                             </div>
                             <p id="voiceTranscriptText" class="text-xs italic text-slate-600">Esperando tu voz...</p>
                             <p id="voiceResultSummary" class="text-xs font-semibold text-emerald-700"></p>
                         </div>
+                        <!-- Solo iPhone: el dictado del teclado de Apple no pide permiso a la página ni se queda mudo -->
+                        <div id="kbdDictBox" class="hidden rounded-xl border border-navy-800/20 bg-slate-50 p-3 space-y-2">
+                            <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5"><i data-lucide="keyboard" class="w-4 h-4 text-navy-700"></i> Dictar con el teclado</p>
+                            <p class="text-[11px] text-slate-500 leading-snug">Toque el cuadro, luego el <b>micrófono del teclado</b> (junto a la barra espaciadora) y diga, por ejemplo: "Todos presentes menos Pedro". Después toque <b>Aplicar</b>.</p>
+                            <div class="flex items-stretch gap-2">
+                                <textarea id="kbdDictText" rows="2" maxlength="500" enterkeyhint="done" autocomplete="off" spellcheck="false" placeholder="Toque aquí y use el micrófono del teclado" class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-700/30 resize-none"></textarea>
+                                <button type="button" onclick="applyKeyboardDictation()" class="btn-primary shrink-0 px-3">Aplicar</button>
+                            </div>
+                        </div>
+                        <script>
+                            try { if (CSS.supports('-webkit-touch-callout', 'none')) document.getElementById('kbdDictBox').classList.remove('hidden'); } catch (_) {}
+                        </script>
                         <div class="video-wrapper aspect-[4/3] sm:aspect-video max-h-[58vh] xl:max-w-2xl xl:mx-auto flex items-center justify-center">
                             <video id="attendanceVideo" autoplay muted playsinline></video>
                             <canvas id="attendanceCanvas"></canvas>
@@ -12182,6 +12194,26 @@
             await applyVoiceAttendanceCommand(spoken);
         };
 
+        // iPhone: aplica lo escrito o dictado con el micrófono del teclado (mismos comandos que el botón Voz)
+        window.applyKeyboardDictation = async () => {
+            const box = document.getElementById('kbdDictText');
+            const txt = (box.value || '').replace(/\s+/g, ' ').trim();
+            if (txt.length < 2) { showToast('Toque el cuadro y dicte con el micrófono del teclado.', 'info'); box.focus(); return; }
+            if (isListeningVoice) window.stopVoiceAttendance();
+            box.blur();
+            const panel = document.getElementById('voicePanel');
+            panel.classList.remove('hidden');
+            document.getElementById('voiceStatusLabel').textContent = 'Dictado con el teclado:';
+            document.getElementById('voiceApplyBtn')?.classList.add('hidden');
+            document.getElementById('voiceTranscriptText').textContent = `"${txt}"`;
+            document.getElementById('voiceResultSummary').textContent = '';
+            await applyVoiceAttendanceCommand(txt);
+            box.value = '';
+        };
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.id === 'kbdDictText') { e.preventDefault(); window.applyKeyboardDictation(); }
+        });
+
         window.toggleVoiceAttendance = () => {
             if (isListeningVoice) finishVoiceAttendance();
             else startVoiceAttendance();
@@ -12265,7 +12297,7 @@
 
         // iPhone: si deja de dar sonido al micrófono, se recarga la app y se vuelve al Escáner (el primer dictado siempre oye)
         function showVoiceReactivate(label) {
-            label.innerHTML = '<span class="flex flex-col gap-1.5"><span>El iPhone dejó de pasar el sonido al micrófono.</span><button type="button" onclick="reactivateVoiceMic()" class="self-start px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Reactivar micrófono</button></span>';
+            label.innerHTML = '<span class="flex flex-col gap-1.5"><span>El iPhone dejó de pasar el sonido al micrófono. Use "Dictar con el teclado" (abajo) o:</span><button type="button" onclick="reactivateVoiceMic()" class="self-start px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold">Reactivar micrófono</button></span>';
         }
         window.reactivateVoiceMic = () => {
             try { sessionStorage.setItem('ineb_tras_recarga', 'voz'); } catch (_) {}
@@ -12316,6 +12348,7 @@
             const statusLabel = document.getElementById('voiceStatusLabel');
             const btnText = document.getElementById('btnVoiceText');
             panel.classList.remove('hidden');
+            document.getElementById('voiceApplyBtn')?.classList.remove('hidden');
             transcriptEl.textContent = 'Escuchando...';
             summaryEl.textContent = '';
             statusLabel.innerHTML = '<span class="w-2 h-2 rounded-full bg-crimson-600 animate-ping shrink-0"></span> Escuchando... di por ejemplo: "Todos están aquí menos clave 03" o "Nadie asistió hoy"';
