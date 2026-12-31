@@ -12539,6 +12539,7 @@
                     await applyVoiceAttendanceCommand(spoken);
                     if (statusLabel) statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
                 } else if (statusLabel && T0 && T0.ios && voiceSessionId > 1 && !T0.ev.some(e => /^(sonido|habla|oye)/.test(e))) showVoiceReactivate(statusLabel);
+                else if (statusLabel && T0 && !T0.ios && !T0.ev.some(e => /^(habla|oye)/.test(e))) statusLabel.textContent = 'El dictado no recibió su voz. En Windows: Configuración > Sistema > Sonido > Entrada, elija el micrófono que usa, y revise el internet. Luego toque "Voz" otra vez.';
                 else if (statusLabel) statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
             };
             if (!rec) { applyNow(); return; }
@@ -12593,7 +12594,7 @@
             vt('fin:' + out);
             T.done = true; T.out = out; T.at = Date.now();
             lastVoiceTrace = T;
-            const gotAudio = T.ev.some(e => /^(audio|oye)/.test(e));
+            const gotAudio = T.ev.some(e => /^oye/.test(e));   // solo cuenta si oyó palabras
             const bad = out !== 'bien' && !(out === 'cancelado' && gotAudio);
             if (bad && !T.sent) { T.sent = true; reportAppError(voiceTraceText(T, false), 'voz', { manual: true }); }
         }
@@ -12672,10 +12673,15 @@
             if (voiceTrace) voiceTrace.info.push('n.º ' + sid);
             clearTimeout(voiceSilenceTimer);
             const armSilence = (rec, ms) => {
-                if (!iosVoice) return;
+                // Computadora/Android: el navegador termina solo. Pero si se queda en "Escuchando..." sin oír
+                // ninguna palabra (pasa en Windows), a los 12 segundos se termina y se anota el rastro.
+                if (!iosVoice) { if (ms !== 8000) return; ms = 12000; }
                 clearTimeout(voiceSilenceTimer);
                 voiceSilenceTimer = setTimeout(() => {
-                    if (sid === voiceSessionId && speechRecognition && isListeningVoice && !voiceFinishing) finishVoiceAttendance();
+                    if (sid === voiceSessionId && speechRecognition && isListeningVoice && !voiceFinishing && (iosVoice || !voiceLatestHeard)) {
+                        if (!iosVoice) vt('sin-palabras-12s');
+                        finishVoiceAttendance();
+                    }
                 }, ms);
             };
             const makeRec = () => {
@@ -12778,6 +12784,8 @@
                         statusLabel.textContent = 'Comando aplicado. Puedes pulsar "Voz" para otro dictado.';
                     } else if (iosVoice && sid > 1 && T && !T.ev.some(e => /^(sonido|habla|oye)/.test(e))) {
                         showVoiceReactivate(statusLabel);
+                    } else if (!iosVoice && T && !T.ev.some(e => /^(habla|oye)/.test(e))) {
+                        statusLabel.textContent = 'El dictado no recibió su voz. En Windows: Configuración > Sistema > Sonido > Entrada, elija el micrófono que usa, y revise el internet. Luego toque "Voz" otra vez.';
                     } else {
                         statusLabel.textContent = 'No se detectó voz. Intenta de nuevo.';
                     }
