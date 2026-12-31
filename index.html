@@ -11017,21 +11017,21 @@
             op(1);
             // Encabezado del texto
             const X = 376, W = 616;
-            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(ptOf(12)); pdf.setTextColor(...RED);
-            pdf.text('INSTITUTO NACIONAL DE EDUCACIÓN BÁSICA', P(X), P(70), { charSpace: P(3) });
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(ptOf(15)); pdf.setTextColor(...RED);
+            pdf.text('INSTITUTO NACIONAL DE EDUCACIÓN BÁSICA', P(X), P(72), { charSpace: P(2.6) });
             pdf.setFont('times', 'italic'); pdf.setFontSize(ptOf(24)); pdf.setTextColor(51, 65, 92);
-            pdf.text('otorga el presente', P(X), P(104));
-            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(92)); pdf.setTextColor(...NAVY);
-            pdf.text('DIPLOMA', P(X - 4), P(186), { charSpace: P(4) });
-            pdf.setFillColor(...RED); pdf.rect(P(X), P(208), P(48), P(3), 'F');
-            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(22)); pdf.setTextColor(...RED);
-            const honor = 'DE HONOR';
-            pdf.text(honor, P(X + 62), P(217), { charSpace: P(8) });
-            const honorEnd = X + 62 + (pdf.getTextWidth(honor) + P(8) * (honor.length - 1)) / K;
-            pdf.setDrawColor(213, 219, 230); pdf.setLineWidth(0.3); pdf.line(P(honorEnd + 14), P(209.5), P(X + W), P(209.5));
+            pdf.text('Otorga el presente', P(X), P(108));
+            // "RECONOCIMIENTO" ocupa todo el ancho: la letra se ajusta para que quepa
+            const titulo = 'RECONOCIMIENTO';
+            pdf.setFont('times', 'bold'); pdf.setTextColor(...NAVY);
+            let tfs = 80, tcs = P(2);
+            do { pdf.setFontSize(ptOf(tfs)); if (pdf.getTextWidth(titulo) + tcs * (titulo.length - 1) <= P(W)) break; tfs -= 1; } while (tfs > 40);
+            pdf.text(titulo, P(X - 2), P(180), { charSpace: tcs });
+            pdf.setFillColor(...RED); pdf.rect(P(X), P(202), P(48), P(3), 'F');
+            pdf.setDrawColor(213, 219, 230); pdf.setLineWidth(0.3); pdf.line(P(X + 62), P(203.5), P(X + W), P(203.5));
             // A quién
-            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(ptOf(14)); pdf.setTextColor(74, 86, 112);
-            pdf.text('a la alumna / al alumno', P(X), P(268));
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(ptOf(16)); pdf.setTextColor(74, 86, 112);
+            pdf.text('A:', P(X), P(268));
             let fs = 54;
             pdf.setFont('times', 'bold');
             do { pdf.setFontSize(ptOf(fs)); if (pdf.getTextWidth(c.name) <= P(W)) break; fs -= 2; } while (fs > 26);
@@ -11045,7 +11045,7 @@
             lines.slice(0, 4).forEach((ln) => { pdf.text(ln, P(X), P(y)); y += 25.6; });
             pdf.setFont('times', 'italic'); pdf.setFontSize(ptOf(19)); pdf.setTextColor(74, 86, 112);
             const fecha = dipFechaTexto(dipCfg.fecha);
-            pdf.text(`Cajolá, Quetzaltenango${fecha ? ', ' + fecha : ''}.`, P(X), P(y + 14));
+            pdf.text(`Cajolá, Quetzaltenango${fecha ? ', ' + fecha : ''}.`, P(X), P(Math.max(y + 40, 486)));
             // Firmas
             const lineY = 716;
             pdf.setDrawColor(...NAVY); pdf.setLineWidth(0.3);
