@@ -3649,6 +3649,7 @@
         // Mis Cursos: un toque selecciona, doble toque/doble clic abre (Android, iOS y PC)
         let lastMyCourseTap = { key: '', time: 0 };
         window.tapMyCourseItem = (sheetKey) => {
+            kbdListLast = 'mis';
             const now = Date.now();
             const isDouble = lastMyCourseTap.key === sheetKey && (now - lastMyCourseTap.time) < 450;
             lastMyCourseTap = isDouble ? { key: '', time: 0 } : { key: sheetKey, time: now };
@@ -5547,7 +5548,7 @@
                         const isCurrent = !loadedReadOnlyItem && activeSheetId === item.key;
                         const jsKey = escapeJsSingle(item.key);
                         return `
-                        <div onclick="tapMyCourseItem('${jsKey}')" title="Clic para seleccionar, doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
+                        <div data-course-key="${escapeAttr(item.key)}" onclick="tapMyCourseItem('${jsKey}')" title="Clic para seleccionar, doble clic para abrir el curso" style="touch-action: manipulation;" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs cursor-pointer select-none transition-colors ${isCurrent ? 'bg-sky-50 border-2 border-sky-500 ring-2 ring-sky-200' : 'bg-white border border-slate-200 hover:border-slate-400'}">
                             <div class="min-w-0 flex items-center gap-2 flex-1">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${badgeColor};"></span>
                                 <div class="min-w-0">
@@ -6896,6 +6897,7 @@
             return isNew ? FOLDER_ITEM_NEW : FOLDER_ITEM_NORMAL;
         }
         window.tapUnitFolderItem = (unit, id) => {
+            kbdListLast = 'folder';
             const key = unit + '|' + id;
             const now = Date.now();
             const isDouble = lastFolderTap.key === key && (now - lastFolderTap.time) < 450;
@@ -6912,6 +6914,56 @@
             }
             if (isDouble) window.openCuadroFromUnitFolder(unit, id);
         };
+
+        // Teclado de la computadora: flechas ↑ ↓ para moverse en la lista (Mis Cursos o carpetas de cuadros)
+        // y Enter para abrir lo elegido, igual que el doble clic.
+        let kbdListLast = '';
+        function kbdListUsable(el) {
+            if (!el || el.offsetParent === null) return false;
+            const r = el.getBoundingClientRect();
+            const x = r.left + Math.min(20, r.width / 2), y = r.top + r.height / 2;
+            if (y < 0 || y > window.innerHeight || x < 0 || x > window.innerWidth) return true;
+            const top = document.elementFromPoint(x, y);
+            return Boolean(top && el.contains(top));   // no hay una ventana encima tapando la lista
+        }
+        document.addEventListener('keydown', (e) => {
+            if (!['ArrowUp', 'ArrowDown', 'Enter'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+            const t = e.target;
+            if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+            if (e.key === 'Enter' && t && /^(BUTTON|A)$/.test(t.tagName)) return;
+            if (document.querySelector('.sent-item-menu:not(.hidden)')) return;
+            const dir = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+            const misRows = Array.from(document.querySelectorAll('#myCoursesList > [data-course-key]'));
+            const misOk = misRows.length > 0 && kbdListUsable(misRows[0]);
+            const selFolder = selectedFolderItemKey ? Array.from(document.querySelectorAll('[data-folder-item]')).find(el => el.dataset.folderItem === selectedFolderItemKey) : null;
+            const folderOk = Boolean(selFolder && kbdListUsable(selFolder));
+            const useFolder = folderOk && (kbdListLast === 'folder' || !misOk);
+            if (useFolder) {
+                const rows = Array.from(selFolder.parentElement.querySelectorAll(':scope > [data-folder-item]'));
+                const i = rows.indexOf(selFolder);
+                const [unit, ...rest] = selFolder.dataset.folderItem.split('|');
+                if (!dir) { e.preventDefault(); window.openCuadroFromUnitFolder(unit, rest.join('|')); return; }
+                const next = rows[i + dir];
+                e.preventDefault();
+                if (!next) return;
+                const [nu, ...nr] = next.dataset.folderItem.split('|');
+                window.tapUnitFolderItem(nu, nr.join('|'));
+                lastFolderTap = { key: '', time: 0 };
+                next.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            if (!misOk) return;
+            const keys = misRows.map(el => el.dataset.courseKey);
+            const cur = loadedReadOnlyItem ? -1 : keys.indexOf(activeSheetId);
+            if (!dir) { if (cur < 0) return; e.preventDefault(); window.selectCourseFromMyCourses(keys[cur]); return; }
+            e.preventDefault();
+            const ni = cur < 0 ? (dir > 0 ? 0 : keys.length - 1) : cur + dir;
+            if (ni < 0 || ni >= keys.length) return;
+            window.activateCourseInMyCourses(keys[ni]);
+            kbdListLast = 'mis';
+            const el = Array.from(document.querySelectorAll('#myCoursesList > [data-course-key]')).find(x => x.dataset.courseKey === keys[ni]);
+            if (el) el.scrollIntoView({ block: 'nearest' });
+        });
 
         function renderUnitFolders(cls, items, visible) {
             const box = document.getElementById('unitFoldersContainer');
