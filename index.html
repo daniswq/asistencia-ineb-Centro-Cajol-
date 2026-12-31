@@ -10806,9 +10806,9 @@
                             <div class="text-[10px] font-bold text-emerald-700">✅ Ganó todos sus cursos</div>
                             ${notes.length ? `<div class="text-[10px] font-bold text-amber-700">${notes.join(' • ')} — revisar con el maestro</div>` : ''}
                         </div>
-                        <label class="shrink-0 flex flex-col items-center gap-0.5 cursor-pointer px-1 py-1 rounded-lg hover:bg-slate-100" onclick="event.stopPropagation()" title="Hacer diploma">
-                            <input type="checkbox" class="w-5 h-5 " style="accent-color:#B3122E" ${dipPick.has(dipKey(r)) ? 'checked' : ''} onchange="dipToggle('${escapeJsSingle(dipKey(r))}', this.checked)" aria-label="Diploma para ${escapeAttr(r.st.name)}">
-                            <span class="text-[9px] font-bold text-slate-600">Diploma</span>
+                        <label class="shrink-0 flex flex-col items-center gap-0.5 cursor-pointer px-1 py-1 rounded-lg hover:bg-slate-100" onclick="event.stopPropagation()" title="Hacer reconocimiento">
+                            <input type="checkbox" class="w-5 h-5 " style="accent-color:#B3122E" ${dipPick.has(dipKey(r)) ? 'checked' : ''} onchange="dipToggle('${escapeJsSingle(dipKey(r))}', this.checked)" aria-label="Reconocimiento para ${escapeAttr(r.st.name)}">
+                            <span class="text-[9px] font-bold text-slate-600 leading-tight text-center">Recono-<br>cimiento</span>
                         </label>
                         <div class="shrink-0 text-center rounded-lg px-2.5 py-1 bg-navy-900 text-white">
                             <div class="text-lg font-extrabold leading-none">${evTopAvgText(r)}</div>
@@ -10903,7 +10903,7 @@
             if (k === 'addSec') dipCfg.addSt = '';
             if (k === 'director') {
                 setDoc(doc(db, 'evaluacion_config', 'diploma'), { director: dipCfg.director }, { merge: true })
-                    .then(() => showToast('Se guardó el nombre del director(a) para los diplomas.', 'success'))
+                    .then(() => showToast('Se guardó el nombre del director(a) para los reconocimientos.', 'success'))
                     .catch((e) => showToast('No se pudo guardar el nombre del director(a): ' + (e.code || e.message), 'error'));
             }
             dipCfg.open = true;
@@ -10914,7 +10914,7 @@
             const st = sec && sec.cls.students.find(x => x.id === dipCfg.addSt);
             if (!sec || !st) { showToast('Elija la sección y el alumno.', 'info'); return; }
             const mot = (document.getElementById('dipAddMot')?.value || '').replace(/\s+/g, ' ').trim();
-            if (mot.length < 3) { showToast('Escriba el motivo del diploma (por ejemplo: su destacada participación en el concurso de oratoria).', 'info'); return; }
+            if (mot.length < 3) { showToast('Escriba el motivo del reconocimiento (por ejemplo: Por su destacada participación en el concurso de oratoria).', 'info'); return; }
             const key = `${sec.cls.id}|${st.id}|extra`;
             dipExtra = dipExtra.filter(x => x.key !== key).concat({ key, name: st.name, cls: sec.cls, motivo: mot.slice(0, 160) });
             dipCfg.addSt = ''; dipCfg.addMot = '';
@@ -10937,9 +10937,9 @@
             const inp = 'px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-navy-900 w-full';
             return `
                 <details class="rounded-xl border border-navy-800/20 bg-slate-50 mb-3" ${dipCfg.open || chosen.length ? 'open' : ''} ontoggle="dipCfg_open(this.open)">
-                    <summary class="px-3 py-2.5 font-bold text-navy-900 cursor-pointer text-[13px] flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-crimson-600"></i> Diplomas de alumnos distinguidos <span class="ml-auto shrink-0 whitespace-nowrap text-[11px] font-extrabold ${chosen.length ? 'bg-crimson-600 text-white' : 'bg-slate-200 text-slate-600'} rounded-full px-2 py-0.5">${chosen.length} elegido${chosen.length === 1 ? '' : 's'}</span></summary>
+                    <summary class="px-3 py-2.5 font-bold text-navy-900 cursor-pointer text-[13px] flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-crimson-600"></i> Reconocimientos de alumnos distinguidos <span class="ml-auto shrink-0 whitespace-nowrap text-[11px] font-extrabold ${chosen.length ? 'bg-crimson-600 text-white' : 'bg-slate-200 text-slate-600'} rounded-full px-2 py-0.5">${chosen.length} elegido${chosen.length === 1 ? '' : 's'}</span></summary>
                     <div class="px-3 pb-3 space-y-3 text-[12px]">
-                        <p class="text-slate-600">Escriba cuántos alumnos (por ejemplo los primeros 10) y toque <b>Marcar</b>: la app los elige sola según la lista por nota. También puede marcar o quitar <b>Diploma</b> en cada alumno, o agregar otro alumno abajo. Se descarga un PDF con un diploma por hoja, en tamaño carta horizontal.</p>
+                        <p class="text-slate-600">Escriba cuántos alumnos (por ejemplo los primeros 10) y toque <b>Marcar</b>: la app los elige sola según la lista por nota. También puede marcar o quitar <b>Reconocimiento</b> en cada alumno, o agregar otro alumno abajo. Se descarga un PDF con un reconocimiento por hoja, en tamaño carta horizontal.</p>
                         <div class="flex flex-wrap gap-2">
                             <label class="flex items-center gap-1.5 font-semibold text-slate-700">Los primeros
                                 <input id="dipCuantos" type="number" min="1" max="999" inputmode="numeric" value="${escapeAttr(dipCfg.cuantos || '')}" placeholder="10" onkeydown="if(event.key==='Enter'){event.preventDefault();dipMarkTop(this.value);}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-navy-900 text-center font-bold">
@@ -10950,7 +10950,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <label class="space-y-1 sm:col-span-2"><span class="font-semibold text-slate-600">Motivo <span class="font-normal text-slate-500">(sale en el reconocimiento tal como lo escriba)</span></span><textarea id="dipMotivo" rows="2" maxlength="160" onchange="dipSet('motivo', this.value)" class="${inp}">${escapeAttr(dipCfg.motivo)}</textarea></label>
                             <label class="space-y-1"><span class="font-semibold text-slate-600">Director(a) que firma</span><input id="dipDirector" type="text" maxlength="120" value="${escapeAttr(dipCfg.director)}" placeholder="Nombre completo" onchange="dipSet('director', this.value)" class="${inp}"></label>
-                            <label class="space-y-1"><span class="font-semibold text-slate-600">Fecha del diploma</span><input id="dipFecha" type="date" value="${escapeAttr(dipCfg.fecha)}" onchange="dipSet('fecha', this.value)" class="${inp}"></label>
+                            <label class="space-y-1"><span class="font-semibold text-slate-600">Fecha del reconocimiento</span><input id="dipFecha" type="date" value="${escapeAttr(dipCfg.fecha)}" onchange="dipSet('fecha', this.value)" class="${inp}"></label>
                         </div>
                         <div class="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
                             <p class="font-bold text-navy-900">Agregar otro alumno <span class="font-normal text-slate-500">(por ejemplo, por un concurso o por su conducta)</span></p>
@@ -10962,7 +10962,7 @@
                             <button type="button" onclick="dipAddExtra()" class="px-2.5 py-1.5 rounded-lg border border-navy-900 text-navy-900 font-bold">Agregar</button>
                         </div>
                         ${chosen.length ? `<div class="flex flex-wrap gap-1.5">${chosen.map(c => `<span class="inline-flex items-center gap-1 rounded-full bg-white border border-slate-300 pl-2.5 pr-1 py-0.5"><span class="font-semibold text-navy-900">${c.pos ? c.pos + '.º ' : ''}${escapeAttr(c.name)}</span><button type="button" onclick="dipRemove('${escapeJsSingle(c.key)}')" class="w-6 h-6 rounded-full hover:bg-slate-100 text-slate-500 font-bold" aria-label="Quitar a ${escapeAttr(c.name)}">×</button></span>`).join('')}</div>` : ''}
-                        <button type="button" onclick="dipDownload()" ${chosen.length ? '' : 'disabled'} class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-4 h-4"></i> Descargar ${chosen.length || ''} diploma${chosen.length === 1 ? '' : 's'} (PDF)</button>
+                        <button type="button" onclick="dipDownload()" ${chosen.length ? '' : 'disabled'} class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-4 h-4"></i> Descargar ${chosen.length || ''} reconocimiento${chosen.length === 1 ? '' : 's'} (PDF)</button>
                     </div>
                 </details>`;
         }
@@ -11072,18 +11072,18 @@
             const chosen = dipChosen();
             if (!chosen.length) { showToast('Marque al menos un alumno.', 'info'); return; }
             if (chosen.some(c => dipReason(c).length < 3)) { showToast('Escriba el motivo del reconocimiento.', 'info'); document.getElementById('dipMotivo')?.focus(); return; }
-            if (!dipCfg.director) { if (!confirm('No escribió el nombre del director(a). El diploma saldrá con la línea de firma en blanco. ¿Continuar?')) return; }
-            showToast(`Preparando ${chosen.length} diploma${chosen.length === 1 ? '' : 's'}…`, 'info');
+            if (!dipCfg.director) { if (!confirm('No escribió el nombre del director(a). El reconocimiento saldrá con la línea de firma en blanco. ¿Continuar?')) return; }
+            showToast(`Preparando ${chosen.length} reconocimiento${chosen.length === 1 ? '' : 's'}…`, 'info');
             try {
                 const JsPDF = await loadJsPdf();
                 const logo = await loadImageAsDataUrl('logoineb.png');
                 const pdf = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
                 chosen.forEach((c, i) => { if (i) pdf.addPage('letter', 'landscape'); dipDrawPage(pdf, c, { logo }); });
                 const tag = chosen.length === 1 ? evFileSafe(chosen[0].name) : `${chosen.length}_alumnos`;
-                pdf.save(`Diplomas_${tag}.pdf`.replace(/\s+/g, '_'));
-                showToast('Diplomas listos.', 'success');
+                pdf.save(`Reconocimientos_${tag}.pdf`.replace(/\s+/g, '_'));
+                showToast('Reconocimientos listos.', 'success');
             } catch (err) {
-                showToast('No se pudieron hacer los diplomas: ' + (err && (err.message || err)), 'error');
+                showToast('No se pudieron hacer los reconocimientos: ' + (err && (err.message || err)), 'error');
             }
         };
 
