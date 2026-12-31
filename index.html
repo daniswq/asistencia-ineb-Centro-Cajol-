@@ -10859,7 +10859,7 @@
         // La lista de Alumnos distinguidos sugiere; la comisión marca a quiénes y puede agregar otros alumnos.
         const dipPick = new Map();   // clave -> { name, cls, pos }
         let dipExtra = [];           // { key, name, cls, motivo }
-        const dipCfg = { motivo: 'excelencia académica', puesto: true, director: '', fecha: '', anio: String(new Date().getFullYear()), addSec: '', addSt: '', addMot: '', loaded: false, open: false };
+        const dipCfg = { motivo: `Por su excelencia académica durante el ciclo escolar ${new Date().getFullYear()}.`, puesto: false, director: '', fecha: '', anio: String(new Date().getFullYear()), addSec: '', addSt: '', addMot: '', loaded: false, open: false };
         function dipKey(r) { return `${r.sec.cls.id}|${r.st.id}`; }
         function dipTodayIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
         async function dipLoadCfg() {
@@ -10931,18 +10931,16 @@
                             ${chosen.length ? '<button type="button" onclick="dipClear()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-crimson-700">Quitar todos</button>' : ''}
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <label class="space-y-1"><span class="font-semibold text-slate-600">Motivo</span><input id="dipMotivo" type="text" maxlength="160" value="${escapeAttr(dipCfg.motivo)}" onchange="dipSet('motivo', this.value)" class="${inp}"></label>
+                            <label class="space-y-1 sm:col-span-2"><span class="font-semibold text-slate-600">Motivo <span class="font-normal text-slate-500">(sale en el reconocimiento tal como lo escriba)</span></span><textarea id="dipMotivo" rows="2" maxlength="160" onchange="dipSet('motivo', this.value)" class="${inp}">${escapeAttr(dipCfg.motivo)}</textarea></label>
                             <label class="space-y-1"><span class="font-semibold text-slate-600">Director(a) que firma</span><input id="dipDirector" type="text" maxlength="120" value="${escapeAttr(dipCfg.director)}" placeholder="Nombre completo" onchange="dipSet('director', this.value)" class="${inp}"></label>
                             <label class="space-y-1"><span class="font-semibold text-slate-600">Fecha del diploma</span><input id="dipFecha" type="date" value="${escapeAttr(dipCfg.fecha)}" onchange="dipSet('fecha', this.value)" class="${inp}"></label>
-                            <label class="space-y-1"><span class="font-semibold text-slate-600">Ciclo escolar</span><input id="dipAnio" type="text" inputmode="numeric" maxlength="9" value="${escapeAttr(dipCfg.anio)}" onchange="dipSet('anio', this.value)" class="${inp}"></label>
                         </div>
-                        <label class="flex items-start gap-2"><input type="checkbox" class="w-4 h-4 mt-0.5 " style="accent-color:#B3122E" ${dipCfg.puesto ? 'checked' : ''} onchange="dipSet('puesto', this.checked)"><span>Poner el puesto en el diploma <span class="text-slate-500">(“por obtener el Primer Lugar en ${escapeAttr(dipCfg.motivo || 'excelencia académica')}”). El puesto es el de esta lista: ${evSectionFilter ? 'de la sección elegida' : 'de todo el instituto'}.</span></span></label>
                         <div class="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
                             <p class="font-bold text-navy-900">Agregar otro alumno <span class="font-normal text-slate-500">(por ejemplo, por un concurso o por su conducta)</span></p>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <select onchange="dipSet('addSec', this.value)" class="${inp}" aria-label="Sección"><option value="">Sección…</option>${secs.map(x => `<option value="${escapeAttr(x.cls.id)}" ${x.cls.id === dipCfg.addSec ? 'selected' : ''}>${escapeAttr(evSectionLabel(x.cls))}</option>`).join('')}</select>
                                 <select onchange="dipSet('addSt', this.value)" class="${inp}" aria-label="Alumno" ${addSec ? '' : 'disabled'}><option value="">Alumno…</option>${studs.map(x => `<option value="${escapeAttr(x.id)}" ${x.id === dipCfg.addSt ? 'selected' : ''}>${escapeAttr(x.name)}</option>`).join('')}</select>
-                                <input id="dipAddMot" type="text" maxlength="160" placeholder="Motivo: su destacada participación en…" value="${escapeAttr(dipCfg.addMot)}" onchange="dipSet('addMot', this.value)" class="${inp}">
+                                <input id="dipAddMot" type="text" maxlength="160" placeholder="Motivo: Por su destacada participación en…" value="${escapeAttr(dipCfg.addMot)}" onchange="dipSet('addMot', this.value)" class="${inp}">
                             </div>
                             <button type="button" onclick="dipAddExtra()" class="px-2.5 py-1.5 rounded-lg border border-navy-900 text-navy-900 font-bold">Agregar</button>
                         </div>
@@ -10960,13 +10958,9 @@
             if (!m) return '';
             return `${Number(m[3])} de ${DIP_MESES[Number(m[2]) - 1]} de ${m[1]}`;
         }
+        // En el reconocimiento va solo el motivo que escribe la comisión, tal como lo escribe.
         function dipReason(c) {
-            const mot = (c.motivo || dipCfg.motivo || 'excelencia académica').trim();
-            let first;
-            if (c.motivo) first = /^(por|al|a)\b/i.test(mot) ? mot : `por ${mot}`;
-            else if (dipCfg.puesto && c.pos) first = `por obtener el ${DIP_ORD[c.pos] ? DIP_ORD[c.pos] + ' Lugar' : c.pos + '.º Lugar'} en ${mot}`;
-            else first = `por su ${mot}`;
-            return `${first}, durante el ciclo escolar ${dipCfg.anio || new Date().getFullYear()}.`;
+            return String(c.motivo || dipCfg.motivo || '').replace(/\s+/g, ' ').trim();
         }
 
         // Dibuja un diploma en la hoja actual (carta horizontal). Se mide en "px" del diseño (1056 x 816) y se pasa a mm.
@@ -11060,6 +11054,7 @@
         window.dipDownload = async () => {
             const chosen = dipChosen();
             if (!chosen.length) { showToast('Marque al menos un alumno.', 'info'); return; }
+            if (chosen.some(c => dipReason(c).length < 3)) { showToast('Escriba el motivo del reconocimiento.', 'info'); document.getElementById('dipMotivo')?.focus(); return; }
             if (!dipCfg.director) { if (!confirm('No escribió el nombre del director(a). El diploma saldrá con la línea de firma en blanco. ¿Continuar?')) return; }
             showToast(`Preparando ${chosen.length} diploma${chosen.length === 1 ? '' : 's'}…`, 'info');
             try {
