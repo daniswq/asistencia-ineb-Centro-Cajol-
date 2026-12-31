@@ -10864,6 +10864,10 @@
                             <div class="text-[10px] font-bold text-emerald-700">✅ Ganó todos sus cursos</div>
                             ${notes.length ? `<div class="text-[10px] font-bold text-amber-700">${notes.join(' • ')} — revisar con el maestro</div>` : ''}
                         </div>
+                        <label class="shrink-0 flex flex-col items-center gap-0.5 cursor-pointer px-1 py-1 rounded-lg hover:bg-slate-100" onclick="event.stopPropagation()" title="Hacer diploma">
+                            <input type="checkbox" class="w-5 h-5 " style="accent-color:#B3122E" ${dipPick.has(dipKey(r)) ? 'checked' : ''} onchange="dipToggle('${escapeJsSingle(dipKey(r))}', this.checked)" aria-label="Diploma para ${escapeAttr(r.st.name)}">
+                            <span class="text-[9px] font-bold text-slate-600">Diploma</span>
+                        </label>
                         <div class="shrink-0 text-center rounded-lg px-2.5 py-1 bg-navy-900 text-white">
                             <div class="text-lg font-extrabold leading-none">${evTopAvgText(r)}</div>
                             <div class="text-[9px] font-bold leading-tight">nota</div>
@@ -10897,6 +10901,7 @@
                 </div>
                 <p class="text-[11px] text-slate-600 mb-2">🏅 Alumnos con la <b>nota más alta</b> ${evSectionFilter ? 'de esta sección' : 'de todo el instituto'}, según ${escapeAttr(evTopBaseLabel())}. <b>Cómo se calcula:</b> en cada unidad se suman las notas de los ${EV_TOP_DIVISOR} cursos y se divide entre ${EV_TOP_DIVISOR}${evTopBase === 'promedio' ? '; luego se suman los resultados de las unidades que ya aparecen y se divide entre cuántas son (1, 2, 3 o 4)' : ''}. Un curso sin nota cuenta como 0. Toque un alumno para ver la cuenta.</p>
                 <div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 mb-2 text-[11px] text-navy-900">📌 <b>Regla del instituto:</b> solo puede ser abanderado el alumno que <b>no ha perdido ningún curso</b>${evTopBase === 'promedio' ? ' en ninguna unidad' : ''}. Aunque tenga el promedio más alto, si perdió un curso no aparece en esta lista.</div>
+                ${dipPanelHtml()}
                 <div class="space-y-2">${cards || '<p class="text-slate-500 py-4 text-center">Ningún alumno ganó todos sus cursos con este filtro.</p>'}</div>
                 ${excluded.length ? `
                 <details class="mt-4 border border-red-200 rounded-xl bg-red-50/40">
@@ -10909,6 +10914,250 @@
                     </div>
                 </details>` : ''}`;
         }
+
+        // ---------- Diplomas de alumnos distinguidos (Comisión de Evaluación y administrador) ----------
+        // La lista de Alumnos distinguidos sugiere; la comisión marca a quiénes y puede agregar otros alumnos.
+        const dipPick = new Map();   // clave -> { name, cls, pos }
+        let dipExtra = [];           // { key, name, cls, motivo }
+        const dipCfg = { motivo: 'excelencia académica', puesto: true, director: '', fecha: '', anio: String(new Date().getFullYear()), addSec: '', addSt: '', addMot: '', loaded: false, open: false };
+        function dipKey(r) { return `${r.sec.cls.id}|${r.st.id}`; }
+        function dipTodayIso() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+        async function dipLoadCfg() {
+            if (dipCfg.loaded) return;
+            dipCfg.loaded = true;
+            try {
+                const snap = await getDoc(doc(db, 'evaluacion_config', 'diploma'));
+                if (snap.exists() && typeof snap.data().director === 'string') { dipCfg.director = snap.data().director.slice(0, 120); renderEvaluationBody(); }
+            } catch (_) {}
+        }
+        window.dipToggle = (key, on) => {
+            if (on) {
+                const r = evTopView.find(x => dipKey(x) === key);
+                if (r) dipPick.set(key, { name: r.st.name, cls: r.sec.cls, pos: r.pos });
+            } else dipPick.delete(key);
+            dipCfg.open = true;
+            renderEvaluationBody();
+        };
+        window.dipMarkTop = (n) => {
+            evTopView.filter(r => r.pos <= n).forEach(r => dipPick.set(dipKey(r), { name: r.st.name, cls: r.sec.cls, pos: r.pos }));
+            dipCfg.open = true; renderEvaluationBody();
+        };
+        window.dipClear = () => { dipPick.clear(); dipExtra = []; renderEvaluationBody(); };
+        window.dipSet = (k, v) => {
+            if (k === 'puesto') dipCfg.puesto = Boolean(v);
+            else dipCfg[k] = String(v || '').slice(0, k === 'director' ? 120 : 160);
+            if (k === 'addSec') dipCfg.addSt = '';
+            if (k === 'director') {
+                setDoc(doc(db, 'evaluacion_config', 'diploma'), { director: dipCfg.director }, { merge: true })
+                    .then(() => showToast('Se guardó el nombre del director(a) para los diplomas.', 'success'))
+                    .catch((e) => showToast('No se pudo guardar el nombre del director(a): ' + (e.code || e.message), 'error'));
+            }
+            dipCfg.open = true;
+            if (k === 'addSec' || k === 'puesto') renderEvaluationBody();
+        };
+        window.dipAddExtra = () => {
+            const sec = (evData ? evData.sections : []).find(x => x.cls.id === dipCfg.addSec);
+            const st = sec && sec.cls.students.find(x => x.id === dipCfg.addSt);
+            if (!sec || !st) { showToast('Elija la sección y el alumno.', 'info'); return; }
+            const mot = (document.getElementById('dipAddMot')?.value || '').replace(/\s+/g, ' ').trim();
+            if (mot.length < 3) { showToast('Escriba el motivo del diploma (por ejemplo: su destacada participación en el concurso de oratoria).', 'info'); return; }
+            const key = `${sec.cls.id}|${st.id}|extra`;
+            dipExtra = dipExtra.filter(x => x.key !== key).concat({ key, name: st.name, cls: sec.cls, motivo: mot.slice(0, 160) });
+            dipCfg.addSt = ''; dipCfg.addMot = '';
+            dipCfg.open = true; renderEvaluationBody();
+        };
+        window.dipRemove = (key) => { dipPick.delete(key); dipExtra = dipExtra.filter(x => x.key !== key); renderEvaluationBody(); };
+        function dipChosen() {
+            const out = [];
+            dipPick.forEach((v, key) => out.push({ key, name: v.name, cls: v.cls, pos: v.pos, motivo: null }));
+            out.sort((a, b) => a.pos - b.pos || a.name.localeCompare(b.name, 'es'));
+            return out.concat(dipExtra.map(x => ({ ...x, pos: null })));
+        }
+        function dipPanelHtml() {
+            dipLoadCfg();
+            if (!dipCfg.fecha) dipCfg.fecha = dipTodayIso();
+            const chosen = dipChosen();
+            const secs = evData ? evData.sections : [];
+            const addSec = secs.find(x => x.cls.id === dipCfg.addSec);
+            const studs = addSec ? addSec.cls.students.filter(x => x.active !== false).slice().sort((a, b) => a.name.localeCompare(b.name, 'es')) : [];
+            const inp = 'px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-navy-900 w-full';
+            return `
+                <details class="rounded-xl border border-navy-800/20 bg-slate-50 mb-3" ${dipCfg.open || chosen.length ? 'open' : ''} ontoggle="dipCfg_open(this.open)">
+                    <summary class="px-3 py-2.5 font-bold text-navy-900 cursor-pointer text-[13px] flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-crimson-600"></i> Diplomas de alumnos distinguidos <span class="ml-auto shrink-0 whitespace-nowrap text-[11px] font-extrabold ${chosen.length ? 'bg-crimson-600 text-white' : 'bg-slate-200 text-slate-600'} rounded-full px-2 py-0.5">${chosen.length} elegido${chosen.length === 1 ? '' : 's'}</span></summary>
+                    <div class="px-3 pb-3 space-y-3 text-[12px]">
+                        <p class="text-slate-600">Marque <b>Diploma</b> en los alumnos de la lista (la app ya los ordena por nota) o agregue otro alumno abajo. Se descarga un PDF con un diploma por hoja, en tamaño carta horizontal.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="dipMarkTop(3)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-navy-900">Marcar los 3 primeros puestos</button>
+                            ${chosen.length ? '<button type="button" onclick="dipClear()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-crimson-700">Quitar todos</button>' : ''}
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="space-y-1"><span class="font-semibold text-slate-600">Motivo</span><input id="dipMotivo" type="text" maxlength="160" value="${escapeAttr(dipCfg.motivo)}" onchange="dipSet('motivo', this.value)" class="${inp}"></label>
+                            <label class="space-y-1"><span class="font-semibold text-slate-600">Director(a) que firma</span><input id="dipDirector" type="text" maxlength="120" value="${escapeAttr(dipCfg.director)}" placeholder="Nombre completo" onchange="dipSet('director', this.value)" class="${inp}"></label>
+                            <label class="space-y-1"><span class="font-semibold text-slate-600">Fecha del diploma</span><input id="dipFecha" type="date" value="${escapeAttr(dipCfg.fecha)}" onchange="dipSet('fecha', this.value)" class="${inp}"></label>
+                            <label class="space-y-1"><span class="font-semibold text-slate-600">Ciclo escolar</span><input id="dipAnio" type="text" inputmode="numeric" maxlength="9" value="${escapeAttr(dipCfg.anio)}" onchange="dipSet('anio', this.value)" class="${inp}"></label>
+                        </div>
+                        <label class="flex items-start gap-2"><input type="checkbox" class="w-4 h-4 mt-0.5 " style="accent-color:#B3122E" ${dipCfg.puesto ? 'checked' : ''} onchange="dipSet('puesto', this.checked)"><span>Poner el puesto en el diploma <span class="text-slate-500">(“por obtener el Primer Lugar en ${escapeAttr(dipCfg.motivo || 'excelencia académica')}”). El puesto es el de esta lista: ${evSectionFilter ? 'de la sección elegida' : 'de todo el instituto'}.</span></span></label>
+                        <div class="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
+                            <p class="font-bold text-navy-900">Agregar otro alumno <span class="font-normal text-slate-500">(por ejemplo, por un concurso o por su conducta)</span></p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <select onchange="dipSet('addSec', this.value)" class="${inp}" aria-label="Sección"><option value="">Sección…</option>${secs.map(x => `<option value="${escapeAttr(x.cls.id)}" ${x.cls.id === dipCfg.addSec ? 'selected' : ''}>${escapeAttr(evSectionLabel(x.cls))}</option>`).join('')}</select>
+                                <select onchange="dipSet('addSt', this.value)" class="${inp}" aria-label="Alumno" ${addSec ? '' : 'disabled'}><option value="">Alumno…</option>${studs.map(x => `<option value="${escapeAttr(x.id)}" ${x.id === dipCfg.addSt ? 'selected' : ''}>${escapeAttr(x.name)}</option>`).join('')}</select>
+                                <input id="dipAddMot" type="text" maxlength="160" placeholder="Motivo: su destacada participación en…" value="${escapeAttr(dipCfg.addMot)}" onchange="dipSet('addMot', this.value)" class="${inp}">
+                            </div>
+                            <button type="button" onclick="dipAddExtra()" class="px-2.5 py-1.5 rounded-lg border border-navy-900 text-navy-900 font-bold">Agregar</button>
+                        </div>
+                        ${chosen.length ? `<div class="flex flex-wrap gap-1.5">${chosen.map(c => `<span class="inline-flex items-center gap-1 rounded-full bg-white border border-slate-300 pl-2.5 pr-1 py-0.5"><span class="font-semibold text-navy-900">${c.pos ? c.pos + '.º ' : ''}${escapeAttr(c.name)}</span><button type="button" onclick="dipRemove('${escapeJsSingle(c.key)}')" class="w-6 h-6 rounded-full hover:bg-slate-100 text-slate-500 font-bold" aria-label="Quitar a ${escapeAttr(c.name)}">×</button></span>`).join('')}</div>` : ''}
+                        <button type="button" onclick="dipDownload()" ${chosen.length ? '' : 'disabled'} class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-1.5"><i data-lucide="download" class="w-4 h-4"></i> Descargar ${chosen.length || ''} diploma${chosen.length === 1 ? '' : 's'} (PDF)</button>
+                    </div>
+                </details>`;
+        }
+        window.dipCfg_open = (o) => { dipCfg.open = Boolean(o); };
+
+        const DIP_ORD = ['', 'Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo'];
+        const DIP_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        function dipFechaTexto(iso) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+            if (!m) return '';
+            return `${Number(m[3])} de ${DIP_MESES[Number(m[2]) - 1]} de ${m[1]}`;
+        }
+        function dipReason(c) {
+            const mot = (c.motivo || dipCfg.motivo || 'excelencia académica').trim();
+            const cls = c.cls;
+            const where = `${cls.grade}, sección ${cls.section}`;
+            let first;
+            if (c.motivo) first = /^(por|al|a)\b/i.test(mot) ? mot : `por ${mot}`;
+            else if (dipCfg.puesto && c.pos) first = `por obtener el ${DIP_ORD[c.pos] ? DIP_ORD[c.pos] + ' Lugar' : c.pos + '.º Lugar'} en ${mot}`;
+            else first = `por su ${mot}`;
+            return `${first}, en ${where}, durante el ciclo escolar ${dipCfg.anio || new Date().getFullYear()}.`;
+        }
+
+        // Dibuja un diploma en la hoja actual (carta horizontal). Se mide en "px" del diseño (1056 x 816) y se pasa a mm.
+        function dipDrawPage(pdf, c, imgs) {
+            const K = 279.4 / 1056;
+            const P = (v) => v * K;
+            const NAVY = [11, 31, 63], RED = [179, 18, 46], WHITE = [255, 255, 255];
+            const op = (a) => { try { pdf.setGState(new pdf.GState({ opacity: a, 'stroke-opacity': a })); } catch (_) {} };
+            const poly = (pts, color) => {
+                pdf.setFillColor(...color);
+                const [x0, y0] = pts[0];
+                pdf.lines(pts.slice(1).map((p, i) => [P(p[0] - pts[i][0]), P(p[1] - pts[i][1])]), P(x0), P(y0), [1, 1], 'F', true);
+            };
+            const ptOf = (px) => px * 0.75;   // px a puntos
+            // Franja azul
+            pdf.setFillColor(...NAVY); pdf.rect(0, 0, P(300), P(816), 'F');
+            op(0.08); pdf.setDrawColor(...WHITE); pdf.setLineWidth(0.25);
+            for (let r = 60; r <= 390; r += 30) pdf.circle(P(150), P(408), P(r), 'S');
+            op(1);
+            // Lo que de los círculos cae fuera de la franja queda tapado por el papel
+            pdf.setFillColor(...WHITE); pdf.rect(P(300), 0, P(756), P(816), 'F');
+            poly([[0, 640], [300, 520], [300, 560], [0, 680]], RED);
+            op(0.9); poly([[0, 700], [300, 580], [300, 588], [0, 708]], WHITE); op(1);
+            // Escudo en círculo blanco
+            op(0.15); pdf.setFillColor(...WHITE); pdf.circle(P(150), P(131), P(81), 'F'); op(1);
+            pdf.setFillColor(...WHITE); pdf.circle(P(150), P(131), P(75), 'F');
+            if (imgs.logo) { try { pdf.addImage(imgs.logo, 'PNG', P(86), P(67), P(128), P(128), undefined, 'FAST'); } catch (_) {} }
+            // "INEB" en vertical, solo contorno
+            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(64));
+            const ineb = 'INEB';
+            const cs = P(14);
+            const wIneb = pdf.getTextWidth(ineb) + cs * (ineb.length - 1);
+            op(0.55); pdf.setDrawColor(...WHITE); pdf.setLineWidth(0.35);
+            pdf.text(ineb, P(150) + P(22), P(408) + wIneb / 2, { angle: 90, charSpace: cs, renderingMode: 'stroke' });
+            op(1);
+            // Pie de la franja
+            pdf.setTextColor(...WHITE); pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(16));
+            pdf.text('CENTRO CAJOLÁ', P(150), P(744), { align: 'center', charSpace: P(2.5) });
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(ptOf(12)); pdf.setTextColor(201, 211, 230);
+            pdf.text('Cajolá, Quetzaltenango', P(150), P(766), { align: 'center' });
+            // Filetes
+            pdf.setFillColor(...RED); pdf.rect(P(300), 0, P(10), P(816), 'F');
+            pdf.setFillColor(...NAVY); pdf.rect(P(314), 0, P(2), P(816), 'F');
+            // Círculos rojos de la esquina
+            op(0.18); pdf.setDrawColor(...RED); pdf.setLineWidth(0.25);
+            for (let r = 40; r <= 190; r += 30) pdf.circle(P(996), P(60), P(r), 'S');
+            op(1);
+            // Encabezado del texto
+            const X = 376, W = 616;
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(ptOf(12)); pdf.setTextColor(...RED);
+            pdf.text('INSTITUTO NACIONAL DE EDUCACIÓN BÁSICA', P(X), P(70), { charSpace: P(3) });
+            pdf.setFont('times', 'italic'); pdf.setFontSize(ptOf(24)); pdf.setTextColor(51, 65, 92);
+            pdf.text('otorga el presente', P(X), P(104));
+            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(92)); pdf.setTextColor(...NAVY);
+            pdf.text('DIPLOMA', P(X - 4), P(186), { charSpace: P(4) });
+            pdf.setFillColor(...RED); pdf.rect(P(X), P(208), P(48), P(3), 'F');
+            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(22)); pdf.setTextColor(...RED);
+            const honor = 'DE HONOR';
+            pdf.text(honor, P(X + 62), P(217), { charSpace: P(8) });
+            const honorEnd = X + 62 + (pdf.getTextWidth(honor) + P(8) * (honor.length - 1)) / K;
+            pdf.setDrawColor(213, 219, 230); pdf.setLineWidth(0.3); pdf.line(P(honorEnd + 14), P(209.5), P(X + W), P(209.5));
+            // A quién
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(ptOf(14)); pdf.setTextColor(74, 86, 112);
+            pdf.text('a la alumna / al alumno', P(X), P(268));
+            let fs = 54;
+            pdf.setFont('times', 'bold');
+            do { pdf.setFontSize(ptOf(fs)); if (pdf.getTextWidth(c.name) <= P(W)) break; fs -= 2; } while (fs > 26);
+            pdf.setTextColor(...NAVY);
+            pdf.text(c.name, P(X), P(322));
+            pdf.setDrawColor(...NAVY); pdf.setLineWidth(P(2)); pdf.line(P(X), P(338), P(X + W), P(338));
+            // Motivo
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(ptOf(16)); pdf.setTextColor(51, 65, 92);
+            const lines = pdf.splitTextToSize(dipReason(c), P(600));
+            let y = 378;
+            lines.slice(0, 4).forEach((ln) => { pdf.text(ln, P(X), P(y)); y += 25.6; });
+            pdf.setFont('times', 'italic'); pdf.setFontSize(ptOf(19)); pdf.setTextColor(74, 86, 112);
+            const fecha = dipFechaTexto(dipCfg.fecha);
+            pdf.text(`Cajolá, Quetzaltenango${fecha ? ', ' + fecha : ''}.`, P(X), P(y + 14));
+            // Firmas
+            const lineY = 716;
+            pdf.setDrawColor(...NAVY); pdf.setLineWidth(0.3);
+            pdf.line(P(376), P(lineY), P(592), P(lineY));
+            pdf.line(P(776), P(lineY), P(992), P(lineY));
+            pdf.setTextColor(...NAVY); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(ptOf(14));
+            if (dipCfg.director) pdf.text(dipCfg.director, P(484), P(lineY + 22), { align: 'center', maxWidth: P(216) });
+            pdf.text('Comisión de Evaluación', P(884), P(lineY + 22), { align: 'center' });
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(ptOf(12)); pdf.setTextColor(74, 86, 112);
+            pdf.text('Director(a)', P(484), P(lineY + 40), { align: 'center' });
+            pdf.text('INEB Centro Cajolá', P(884), P(lineY + 40), { align: 'center' });
+            if (imgs.sello) drawSignatureOnPdf(pdf, imgs.sello, P(884), P(lineY - 2), P(150), P(96));
+            // Sello circular del instituto
+            const cx = 684, cy = 700;
+            pdf.setFillColor(...RED); pdf.circle(P(cx), P(cy), P(62), 'F');
+            pdf.setDrawColor(...WHITE); pdf.setLineWidth(0.4); pdf.circle(P(cx), P(cy), P(57), 'S');
+            pdf.setFillColor(...WHITE); pdf.circle(P(cx), P(cy), P(37), 'F');
+            if (imgs.logo) { try { pdf.addImage(imgs.logo, 'PNG', P(cx - 30), P(cy - 30), P(60), P(60), undefined, 'FAST'); } catch (_) {} }
+            pdf.setFont('times', 'bold'); pdf.setFontSize(ptOf(9.5)); pdf.setTextColor(...WHITE);
+            const ring = 'INEB · CENTRO CAJOLÁ · EXCELENCIA · ';
+            const R = P(43.5);
+            const widths = Array.from(ring).map(ch => pdf.getTextWidth(ch));
+            const total = widths.reduce((a, b) => a + b, 0);
+            const gap = (2 * Math.PI * R - total) / ring.length;
+            let t = 0;
+            Array.from(ring).forEach((ch, i) => {
+                const th = Math.PI + t / R;   // empieza a la izquierda y sigue por arriba
+                const x = P(cx) + R * Math.cos(th), yy = P(cy) + R * Math.sin(th);
+                const deg = -((th + Math.PI / 2) * 180 / Math.PI);
+                if (ch.trim()) pdf.text(ch, x, yy, { angle: deg });
+                t += widths[i] + gap;
+            });
+        }
+
+        window.dipDownload = async () => {
+            const chosen = dipChosen();
+            if (!chosen.length) { showToast('Marque al menos un alumno.', 'info'); return; }
+            if (!dipCfg.director) { if (!confirm('No escribió el nombre del director(a). El diploma saldrá con la línea de firma en blanco. ¿Continuar?')) return; }
+            showToast(`Preparando ${chosen.length} diploma${chosen.length === 1 ? '' : 's'}…`, 'info');
+            try {
+                const JsPDF = await loadJsPdf();
+                const [logo, sello] = await Promise.all([loadImageAsDataUrl('logoineb.png'), sealImageDataUrl().catch(() => null)]);
+                const pdf = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
+                chosen.forEach((c, i) => { if (i) pdf.addPage('letter', 'landscape'); dipDrawPage(pdf, c, { logo, sello }); });
+                const tag = chosen.length === 1 ? evFileSafe(chosen[0].name) : `${chosen.length}_alumnos`;
+                pdf.save(`Diplomas_${tag}.pdf`.replace(/\s+/g, '_'));
+                showToast('Diplomas listos.', 'success');
+            } catch (err) {
+                showToast('No se pudieron hacer los diplomas: ' + (err && (err.message || err)), 'error');
+            }
+        };
 
         // ---------- Exportaciones ----------
         async function evDownloadExcel(fileName, sheets) {
