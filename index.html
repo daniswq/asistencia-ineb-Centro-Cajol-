@@ -12215,6 +12215,19 @@
         });
 
         window.toggleVoiceAttendance = () => {
+            // iPhone: el dictado de la página a veces queda mudo y pide permiso en cada apertura.
+            // "Voz" abre el cuadro "Dictar con el teclado" (micrófono del teclado de Apple), que sí funciona siempre.
+            const kbd = document.getElementById('kbdDictText');
+            if (!isListeningVoice && kbd && CSS.supports && CSS.supports('-webkit-touch-callout', 'none')) {
+                const box = document.getElementById('kbdDictBox');
+                box.classList.remove('hidden');
+                kbd.focus();   // en el mismo toque, para que el iPhone abra el teclado
+                try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+                box.classList.add('ring-2', 'ring-crimson-600');
+                setTimeout(() => box.classList.remove('ring-2', 'ring-crimson-600'), 2500);
+                showToast('Toque el micrófono del teclado y dicte. Luego toque Aplicar.', 'info');
+                return;
+            }
             if (isListeningVoice) finishVoiceAttendance();
             else startVoiceAttendance();
         };
