@@ -16234,6 +16234,7 @@
         // Un mismo error del mismo aparato en el mismo día se junta en un solo registro con un contador ("veces").
         // No se guardan notas, alumnos ni datos de salud: solo el mensaje, la parte de la app y el aparato.
         const ERR_MAX_DIA = 20;          // máximo de registros nuevos por aparato al día
+        const ERR_MAX_REPORTES_DIA = 10; // reportes escritos por el maestro: límite aparte
         const ERR_DIAS_GUARDAR = 30;     // los de más de 30 días se borran al abrir la lista
         const errRecent = new Map();
         const ERR_AREAS = {
@@ -16266,9 +16267,11 @@
                 if (!opts.manual && errRecent.has(key) && now - errRecent.get(key) < 60000) return Promise.resolve(false);   // el mismo error en el mismo minuto cuenta una vez
                 errRecent.set(key, now);
                 const dia = getTodayStr();
-                const lk = 'ineb_err_' + dia;
+                // Los reportes que escribe el maestro tienen su propio límite: no se quedan sin lugar
+                // porque el aparato ya mandó muchos errores automáticos ese día.
+                const lk = (opts.report ? 'ineb_rep_' : 'ineb_err_') + dia;
                 let n = 0; try { n = Number(localStorage.getItem(lk)) || 0; } catch (_) {}
-                if (n >= ERR_MAX_DIA) return Promise.resolve(false);
+                if (n >= (opts.report ? ERR_MAX_REPORTES_DIA : ERR_MAX_DIA)) return Promise.resolve(opts.report ? 'limite' : false);
                 try { localStorage.setItem(lk, String(n + 1)); } catch (_) {}
                 const pasos = errSteps.length ? ' · pasos: ' + errSteps.join(' › ') : '';
                 const d = diagDevice();
@@ -16370,13 +16373,14 @@
             if (txt.length < 5) { showToast('Escriba un poco más de lo que pasó.', 'info'); return; }
             const btn = document.getElementById('reportSendBtn');
             btn.disabled = true; btn.textContent = 'Enviando…';
-            const res = await Promise.race([reportAppError('Reporte del maestro: ' + txt, reportArea, { manual: true }), new Promise(r => setTimeout(() => r('lento'), 8000))]);
+            const res = await Promise.race([reportAppError('Reporte del maestro: ' + txt, reportArea, { manual: true, report: true }), new Promise(r => setTimeout(() => r('lento'), 8000))]);
             btn.disabled = false; btn.textContent = 'Enviar';
             const T = lastVoiceTrace;
-            if (res !== false && T && Date.now() - T.at < 10 * 60000 && !T.withReport) { T.withReport = true; T.out = T.out + ' (con reporte)'; reportAppError(voiceTraceText(T, true), 'voz', { manual: true }); }
+            if ((res === true || res === 'lento') && T && Date.now() - T.at < 10 * 60000 && !T.withReport) { T.withReport = true; T.out = T.out + ' (con reporte)'; reportAppError(voiceTraceText(T, true), 'voz', { manual: true, report: true }); }
             if (res === true) { closeReportModal(); showToast('Se envió su reporte al administrador. Gracias.', 'success'); }
             else if (res === 'lento') { closeReportModal(); showToast('Se guardó y se enviará cuando haya internet.', 'info'); }
-            else showToast('No se pudo enviar el reporte. Si mandó varios hoy, intente mañana.', 'info');
+            else if (res === 'limite') showToast(`Ya envió ${ERR_MAX_REPORTES_DIA} reportes hoy desde este aparato. Podrá enviar más mañana.`, 'info');
+            else showToast('No se pudo enviar el reporte. Revise el internet e intente otra vez.', 'error');
         };
 
         // Administrador: ver y borrar los errores
