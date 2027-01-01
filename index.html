@@ -611,18 +611,22 @@
             /* Barra flotante */
             body #appHeader > .hdr-row { width: calc(100% - 32px); margin-top: 16px; padding: 7px 8px 7px 10px; gap: 14px; background: rgba(7,20,41,.85); border: 1px solid #22365C; border-radius: 28px; box-shadow: 0 8px 32px rgba(0,0,0,.25); flex-wrap: wrap; }
             body #appHeader > .hdr-row > .flex-1 { flex: 0 0 auto; }
-            body .hdr-logo { width: 36px; height: 36px; padding: 3px; box-shadow: none; }
-            body .hdr-who { display: flex; align-items: center; gap: 10px; }
-            body .hdr-who .hdr-title { font-size: 16px; font-weight: 700; }
-            body .hdr-who > p { margin: 0; background: #E41E26; border-radius: 40px; padding: 2px 10px; }
+            body .hdr-logo { width: 44px; height: 44px; padding: 3px; box-shadow: none; }
+            body .hdr-who { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+            body .hdr-who .hdr-title { font-size: 20px; font-weight: 700; }
+            body .hdr-who > p { margin: 0; background: #E41E26; border-radius: 40px; padding: 3px 12px; }
             body .hdr-who > p > span:first-child { display: none; }
-            body .hdr-who #currentTeacherName { color: #fff !important; font-size: 11px; font-weight: 600; }
+            body .hdr-who #currentTeacherName { color: #fff !important; font-size: 13px; font-weight: 600; }
+            body .hdr-who > p { max-width: 260px; }
+            body .hdr-who .hdr-title { line-height: 1.1; }
+            @media (max-width: 1300px) { body #mainTabs .tab-btn { padding: 0 10px; gap: 7px; } body #mainTabs .tab-btn .tab-lbl { font-size: 16px; } }
             body #mainTabs.main-tabs { width: auto; flex: 1 1 auto; background: transparent !important; border: 0; box-shadow: none; }
             body #mainTabs > div { max-width: none; margin: 0; padding: 0; gap: 2px; }
-            body #mainTabs .tab-btn { height: 36px; padding: 0 12px; border-radius: 8px; color: #8A9BB8; gap: 7px; }
+            body #mainTabs .tab-btn { height: 44px; padding: 0 13px; border-radius: 10px; color: #8A9BB8; gap: 8px; }
+            body #mainTabs .tab-btn .tab-ico svg { width: 22px; height: 22px; }
             body #mainTabs .tab-btn::after { display: none; }
             body #mainTabs .tab-btn:hover { color: #fff; }
-            body #mainTabs .tab-btn .tab-lbl { font-size: 14px; font-weight: 500; }
+            body #mainTabs .tab-btn .tab-lbl { font-size: 17px; font-weight: 500; }
             body #mainTabs .tab-btn.is-active { background: #14284F; color: #fff !important; }
             body #mainTabs .tab-btn.is-active .tab-ico { color: #fff !important; }
             body #mainTabs .tab-btn.is-active .tab-lbl { font-weight: 600; }
