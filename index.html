@@ -3601,6 +3601,7 @@
             showMyCoursesPanel = true;
             showFirmasPanel = false;
             showReceivedPanel = false;
+            kbdListRelease();
             syncGradesSubtabButtons();
             renderGradesUI();
         };
@@ -6974,6 +6975,12 @@
         // Teclado de la computadora: flechas ↑ ↓ para moverse en la lista (Mis Cursos o carpetas de cuadros)
         // y Enter para abrir lo elegido, igual que el doble clic.
         let kbdListLast = '';
+        // Después de tocar un botón (Voz, Mis Cursos…) el teclado se queda en ese botón y Enter lo volvería a
+        // presionar. Al abrir la lista o moverse con las flechas, se suelta el botón para que Enter abra el curso.
+        function kbdListRelease() {
+            const a = document.activeElement;
+            if (a && a !== document.body && /^(BUTTON|A)$/.test(a.tagName)) { try { a.blur(); } catch (_) {} }
+        }
         function kbdListUsable(el) {
             if (!el || el.offsetParent === null) return false;
             const r = el.getBoundingClientRect();
@@ -6989,6 +6996,7 @@
             if (e.key === 'Enter' && t && /^(BUTTON|A)$/.test(t.tagName)) return;
             if (document.querySelector('.sent-item-menu:not(.hidden)')) return;
             const dir = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+            if (dir) kbdListRelease();
             const misRows = Array.from(document.querySelectorAll('#myCoursesList > [data-course-key]'));
             const misOk = misRows.length > 0 && kbdListUsable(misRows[0]);
             const selFolder = selectedFolderItemKey ? Array.from(document.querySelectorAll('[data-folder-item]')).find(el => el.dataset.folderItem === selectedFolderItemKey) : null;
