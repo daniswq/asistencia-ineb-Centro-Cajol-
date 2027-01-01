@@ -578,6 +578,15 @@
             #sealModalBody .seal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
             #sealModalBody .seal-actions > * { margin-top: 0 !important; }
             #sealModalBody .seal-actions > #sealDoButton { padding-top: 14px; padding-bottom: 14px; font-size: 14px; }
+            /* Consolidados, Tarjetas y Asistencia en Evaluación: igual que el cuadro, a pantalla completa */
+            #docSealModal { padding: 24px; }
+            #docSealModal > div { max-width: 1600px; height: 100%; max-height: none !important; border-radius: 20px; }
+            #docSealModal #docSealTitle { font-size: 20px; }
+            #docSealBody { flex: 1 1 auto; padding: 16px 20px; font-size: 13px; }
+            #docSealBody table.min-w-full { font-size: 13px; }
+            #docSealBody table.min-w-full th, #docSealBody table.min-w-full td { padding: 7px 10px; }
+            #docSealBody table.min-w-full thead th { font-size: 12px; padding-top: 10px; padding-bottom: 10px; border-bottom: 3px solid var(--brass); }
+            #docSealBody .overflow-x-auto:has(> table.min-w-full) { border-radius: 16px; }
             #cuadroViewModal { padding: 24px; }
             #cuadroViewModal > div { max-width: 1600px; height: 100%; max-height: none !important; border-radius: 20px; }
             #cuadroViewModal #cuadroViewTitle { font-size: 20px; }
