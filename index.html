@@ -9353,10 +9353,6 @@
         let docSealCtx = null;      // { kind: 'consol'|'tarj'|'asis', clsId, unit (unidad o año), id, huella }
         let docSealBusy = false;
 
-        function evViewBtn(kind, clsId, unit, id) {
-            const a = [kind, clsId, unit, id].map(x => `'${escapeAttr(escapeJsSingle(x || ''))}'`).join(', ');
-            return `<button type="button" onclick="evOpenDocSeal(${a}, true)" class="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-navy-900 font-bold text-[10px] inline-flex items-center gap-1" title="Ver sin sellar"><i data-lucide="eye" class="w-3 h-3"></i> Ver</button>`;
-        }
         function evStateChip(st, click, extraTitle = '') {
             const t = escapeAttr(extraTitle);
             if (st === 'sellado') return `<button type="button" ${click} title="${t}" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-extrabold text-[10px]">✓ Sellado</button>`;
@@ -9407,7 +9403,7 @@
                 counts[st]++;
                 const click = d ? `onclick="evOpenDocSeal('consol', '${escapeAttr(escapeJsSingle(sec.cls.id))}', '${escapeAttr(escapeJsSingle(evUnit))}')"` : '';
                 const tip = tipBase + (d ? (asisSentMs(d) ? ' • enviado ' + new Date(asisSentMs(d)).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit' }) : '') : ` • todavía no ha enviado ${evUnit}`);
-                return tableFor(sec, `<tr><td class="px-2 py-2 font-bold text-navy-900 whitespace-nowrap cursor-help select-none" title="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-center" title="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}"><span class="inline-flex items-center gap-1">${d ? evViewBtn('consol', sec.cls.id, evUnit, '') : ''}${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'consol' && e.clsId === sec.cls.id && e.unit === evUnit), 'notif-inline')}</span></td></tr>`, tip);
+                return tableFor(sec, `<tr><td class="px-2 py-2 font-bold text-navy-900 whitespace-nowrap cursor-help select-none" title="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}">${escapeAttr(evSectionLabel(sec.cls))}</td><td class="px-2 py-2 text-center" title="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}"><span class="inline-flex items-center gap-1">${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'consol' && e.clsId === sec.cls.id && e.unit === evUnit), 'notif-inline')}</span></td></tr>`, tip);
             }).join('');
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">${evUnitSelectHtml('evSetUnit(this.value)')}${evSectionSelectHtml(true)}</div>
@@ -9461,7 +9457,7 @@
                 const jsCls = escapeAttr(escapeJsSingle(sec.cls.id));
                 const click = d ? `onclick="evOpenDocSeal('tarj', '${jsCls}', '${escapeAttr(escapeJsSingle(tid))}')"` : '';
                 const sent = d && asisSentMs(d) ? `<div class="text-[10px] text-slate-500">enviadas ${new Date(asisSentMs(d)).toLocaleDateString('es-GT', { day: '2-digit', month: '2-digit' })} • ${(d.cards || []).length} alumnos</div>` : '';
-                return `<tr class="border-b border-slate-100">${label}<td class="px-2 py-2 text-center"><span class="inline-flex items-center gap-1">${d ? evViewBtn('tarj', sec.cls.id, tid, '') : ''}${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'tarj' && e.clsId === sec.cls.id && e.tid === tid), 'notif-inline')}</span>${sent}</td></tr>`;
+                return `<tr class="border-b border-slate-100">${label}<td class="px-2 py-2 text-center"><span class="inline-flex items-center gap-1">${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'tarj' && e.clsId === sec.cls.id && e.tid === tid), 'notif-inline')}</span>${sent}</td></tr>`;
             }).join('');
             return `
                 <div class="flex flex-wrap items-center gap-2 mb-2">${evUnitSelectHtml('evSetUnit(this.value)')}${evSectionSelectHtml(true)}<span class="text-[11px] font-bold text-navy-900">Tarjeta ${TARJ_ROMAN[ui]} • ${escapeAttr(year)}</span></div>
@@ -9563,7 +9559,7 @@
                     const click = `onclick="evOpenDocSeal('asis', '', '', '${escapeAttr(escapeJsSingle(d.id))}')"`;
                     return `<div class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2">
                         <span class="flex-1 min-w-0"><b class="text-navy-900">${escapeAttr(evAsisClassLabel(d))}</b> <span class="text-slate-500">• ${days} ${days === 1 ? 'día' : 'días'}</span></span>
-                        ${evViewBtn('asis', '', '', d.id)}${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'asis' && e.asisId === d.id), 'notif-inline')}
+                        ${evStateChip(st, click)}${avBadge(avCount(e => e.sub === 'asis' && e.asisId === d.id), 'notif-inline')}
                     </div>`;
                 }).join('');
                 const nNew = avCount(e => e.sub === 'asis' && list.some(d => d.id === e.asisId));
