@@ -803,8 +803,9 @@
                         </button>
                     </div>
                     <div class="relative shrink-0" id="hdrMenuWrap">
-                        <button type="button" id="hdrMenuBtn" onclick="toggleHeaderMenu(event)" class="hdr-icon-btn" title="Menú" aria-label="Menú" aria-haspopup="true" aria-expanded="false">
+                        <button type="button" id="hdrMenuBtn" onclick="toggleHeaderMenu(event)" class="hdr-icon-btn relative" title="Menú" aria-label="Menú" aria-haspopup="true" aria-expanded="false">
                             <i data-lucide="menu" class="w-5 h-5"></i>
+                            <span id="repMenuBadge" class="notif-badge hidden" title="Reportes de problemas nuevos">0</span>
                         </button>
                         <div id="hdrMenu" class="hidden menu-pop absolute right-0 top-full mt-2 w-64 z-[60] text-left" role="menu">
                             <button type="button" onclick="toggleDarkMode()" class="menu-item justify-between" role="menuitemcheckbox" id="themeMenuItem" aria-checked="false">
@@ -817,6 +818,7 @@
                             <div class="menu-sep"></div>
                             <button type="button" onclick="closeHeaderMenu(); openAboutModal()" class="menu-item" role="menuitem"><i data-lucide="badge-info" class="w-4 h-4"></i> Acerca de</button>
                             <button type="button" id="menuDiagBtn" onclick="closeHeaderMenu(); openDiagnosticModal()" class="menu-item" role="menuitem" style="display:none"><i data-lucide="stethoscope" class="w-4 h-4"></i> Diagnóstico</button>
+                            <button type="button" id="menuRepAdminBtn" onclick="closeHeaderMenu(); openProblemReports()" class="menu-item hidden" role="menuitem"><i data-lucide="inbox" class="w-4 h-4"></i> Reportes de los maestros <span id="repAdminBadge" class="notif-badge notif-inline hidden ml-auto">0</span></button>
                             <button type="button" id="menuReportBtn" onclick="closeHeaderMenu(); openReportModal()" class="menu-item" role="menuitem"><i data-lucide="flag" class="w-4 h-4"></i> Reportar un problema</button>
                             <button type="button" onclick="closeHeaderMenu(); openTermsModal(false)" class="menu-item" role="menuitem"><i data-lucide="shield-check" class="w-4 h-4"></i> Términos de uso y privacidad</button>
                             <div class="menu-sep"></div>
@@ -1167,7 +1169,7 @@
             <div class="max-w-5xl xl:max-w-7xl 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-6">
                 <div id="adminBackupControls" class="hidden flex-wrap items-center justify-center gap-2">
                     <button type="button" onclick="openTeacherAccessModal()" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5">
-                        <i data-lucide="users" class="w-3.5 h-3.5"></i> MAESTROS <span id="pendingTeachersBadge" class="hidden bg-white text-crimson-700 rounded-full px-1.5 text-[10px] font-extrabold">0</span>
+                        <i data-lucide="users" class="w-3.5 h-3.5"></i> MAESTROS <span id="repFooterBadge" class="hidden bg-amber-300 text-navy-900 rounded-full px-1.5 text-[10px] font-extrabold" title="Reportes de problemas nuevos">0</span> <span id="pendingTeachersBadge" class="hidden bg-white text-crimson-700 rounded-full px-1.5 text-[10px] font-extrabold">0</span>
                     </button>
                     <div class="relative">
                         <button type="button" onclick="toggleSentItemMenu('adminBackup', event)" class="px-3 py-1.5 rounded-lg bg-crimson-600 hover:bg-crimson-700 text-white font-bold text-[11px] inline-flex items-center gap-1.5">
@@ -1292,7 +1294,7 @@
                             <div class="font-bold text-navy-900 flex items-center gap-1.5"><i data-lucide="bug" class="w-4 h-4 text-crimson-600 shrink-0"></i> Errores de la app</div>
                             <p id="errHint" class="text-[11px] text-slate-500">Fallas que les salieron a los maestros, con su aparato. Solo usted las ve.</p>
                         </div>
-                        <button type="button" onclick="loadAppErrors()" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-slate-300 bg-white text-navy-900">Ver errores</button>
+                        <button type="button" onclick="loadAppErrors()" class="relative shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-extrabold border border-slate-300 bg-white text-navy-900">Ver errores<span id="repErrBadge" class="notif-badge hidden">0</span></button>
                     </div>
                     <div id="errList" class="hidden space-y-1.5 max-h-80 overflow-y-auto pr-0.5"></div>
                 </div>
@@ -12962,6 +12964,7 @@
 
         window.logoutTeacher = async () => {
             try { errSteps.length = 0; } catch (_) {}
+            try { stopProblemReportWatch(); } catch (_) {}
             try { Object.keys(rosterKnown).forEach(k => delete rosterKnown[k]); if (rosterTimer) clearTimeout(rosterTimer); } catch (_) {}
             document.getElementById('termsModal')?.classList.add('hidden');
             if (termsResolve) { const r = termsResolve; termsResolve = null; r(false); }
@@ -13526,7 +13529,7 @@
                 if (!(await ensureTermsAccepted(user))) return;
                 if (currentUser !== user) return;
                 document.getElementById('appContainer').classList.remove('hidden');
-                if (user.uid === ADMIN_UID) refreshPendingTeachersBadge();
+                if (user.uid === ADMIN_UID) { refreshPendingTeachersBadge(); startProblemReportWatch(); }
                 const cached = loadLocalCache(user.uid);
                 if (cached && cached.catalogClasses.length > 0) {
                     applyLoadedDataToState({
@@ -16387,9 +16390,67 @@
             else showToast('No se pudo enviar el reporte. Revise el internet e intente otra vez.', 'error');
         };
 
+        // ===== Aviso al administrador cuando un maestro envía "Reportar un problema" =====
+        // Se escucha en vivo mientras la app está abierta; lo ya visto se recuerda en este aparato.
+        let repUnsub = null, repUnseen = [], repFirstSnap = true;
+        const repSeenKey = () => 'ineb_rep_visto_' + (currentUser ? currentUser.uid : '');
+        function repSeenMs() { try { return Number(localStorage.getItem(repSeenKey())) || 0; } catch (_) { return 0; } }
+        function repPaint() {
+            const n = repUnseen.length;
+            [['repMenuBadge', true], ['repAdminBadge', true], ['repFooterBadge', true], ['repErrBadge', true]].forEach(([id]) => {
+                const el = document.getElementById(id);
+                if (el) { el.textContent = n > 9 ? '9+' : String(n); el.classList.toggle('hidden', n === 0); }
+            });
+        }
+        function startProblemReportWatch() {
+            stopProblemReportWatch();
+            if (!isAdminUser()) return;
+            document.getElementById('menuRepAdminBtn')?.classList.remove('hidden');
+            repFirstSnap = true;
+            try {
+                const q = query(collection(db, 'errores_app'), where('mensaje', '>=', 'Reporte del maestro:'), where('mensaje', '<', 'Reporte del maestro;'), limit(100));
+                repUnsub = onSnapshot(q, (snap) => {
+                    const seen = repSeenMs();
+                    const before = new Set(repUnseen.map(r => r.id));
+                    repUnseen = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .map(r => ({ ...r, ms: r.ultima && r.ultima.toMillis ? r.ultima.toMillis() : Date.now() }))
+                        .filter(r => r.ms > seen)
+                        .sort((a, b) => b.ms - a.ms);
+                    repPaint();
+                    const nuevos = repUnseen.filter(r => !before.has(r.id));
+                    if (repFirstSnap) {
+                        if (repUnseen.length) showToast(repUnseen.length === 1 ? `Tiene 1 reporte de problema nuevo de ${repUnseen[0].nombre || 'un maestro'}. Véalo en el menú ☰ > Reportes de los maestros.` : `Tiene ${repUnseen.length} reportes de problemas nuevos. Véalos en el menú ☰ > Reportes de los maestros.`, 'info');
+                    } else if (nuevos.length) {
+                        const r = nuevos[0];
+                        const txt = String(r.mensaje || '').replace(/^Reporte del maestro: /, '').split(' · pasos: ')[0].slice(0, 90);
+                        showToast(`Nuevo reporte de ${r.nombre || 'un maestro'}: "${txt}"`, 'info');
+                    }
+                    repFirstSnap = false;
+                }, () => {});
+            } catch (_) {}
+        }
+        function stopProblemReportWatch() {
+            if (repUnsub) { try { repUnsub(); } catch (_) {} repUnsub = null; }
+            repUnseen = [];
+            repPaint();
+            document.getElementById('menuRepAdminBtn')?.classList.add('hidden');
+        }
+        function markProblemReportsSeen() {
+            const max = repUnseen.reduce((m, r) => Math.max(m, r.ms), Date.now());
+            try { localStorage.setItem(repSeenKey(), String(max)); } catch (_) {}
+            repUnseen = [];
+            repPaint();
+        }
+        window.openProblemReports = async () => {
+            await window.openTeacherAccessModal();
+            await window.loadAppErrors();
+            document.getElementById('errBox')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        };
+
         // Administrador: ver y borrar los errores
         window.loadAppErrors = async () => {
             if (!isAdminUser()) return;
+            markProblemReportsSeen();
             const box = document.getElementById('errList');
             const hint = document.getElementById('errHint');
             box.classList.remove('hidden');
