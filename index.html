@@ -11,7 +11,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Aula Virtual">
-    <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="manifest.json" id="appManifest">
+    <script>
+        // En computadora (Windows, Mac, Linux) se usa un manifiesto con el escudo como ícono.
+        // En Android e iPhone se deja el de siempre (arranque de Android solo en azul).
+        try { if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) document.getElementById('appManifest').setAttribute('href', 'manifest-pc.json'); } catch (_) {}
+    </script>
     <script>
         // Registro temprano de fallas: funciona aunque el resto de la app no cargue (por ejemplo, si no baja un archivo).
         // Lo que pase antes de entrar o sin sesión se guarda en el aparato y se manda al administrador al entrar.

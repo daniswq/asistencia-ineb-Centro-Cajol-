@@ -1,0 +1,22 @@
+{
+  "name": "Aula Virtual",
+  "short_name": "Aula Virtual",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0B1F3F",
+  "theme_color": "#0B1F3F",
+  "icons": [
+    {
+      "src": "logoineb-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logoineb-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
